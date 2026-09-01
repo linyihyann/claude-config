@@ -45,6 +45,7 @@ function Set-ClaudeJunction {
         return
     }
 
+    $restoreFrom = $null
     $item = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
     if ($item) {
         if ($item.LinkType -in @('Junction', 'SymbolicLink')) {
@@ -61,6 +62,7 @@ function Set-ClaudeJunction {
             Write-Host "  備份既有目錄: $Link" -ForegroundColor Yellow
             Write-Host "            -> $bak" -ForegroundColor Yellow
             if (-not $DryRun) { Move-Item -LiteralPath $Link -Destination $bak }
+            $restoreFrom = $bak
         }
     }
 
@@ -71,6 +73,24 @@ function Set-ClaudeJunction {
 
     Write-Host "  連結: $Link -> $Target" -ForegroundColor Green
     if (-not $DryRun) { New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null }
+
+    # 備份裡有、但 repo 裡沒有的檔案，補回 repo 工作目錄。
+    # 這些就是被 .gitignore 擋掉的本機專屬檔（AES 金鑰、GitLab PAT），
+    # 不補的話一接上 junction 就等於在這台機器上消失了。
+    if ($restoreFrom -and (Test-Path -LiteralPath $restoreFrom)) {
+        $prefix = $restoreFrom.TrimEnd('\').Length + 1
+        foreach ($f in Get-ChildItem -LiteralPath $restoreFrom -Recurse -File -Force) {
+            if ($f.FullName -match '\\__pycache__\\') { continue }
+            $rel = $f.FullName.Substring($prefix)
+            $dst = Join-Path $Target $rel
+            if (Test-Path -LiteralPath $dst) { continue }
+            Write-Host "  保留本機專屬檔: $rel" -ForegroundColor Cyan
+            if (-not $DryRun) {
+                New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+                Copy-Item -LiteralPath $f.FullName -Destination $dst
+            }
+        }
+    }
 }
 
 # --- 1. settings.json ------------------------------------------------------

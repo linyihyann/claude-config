@@ -71,7 +71,11 @@ Copy-Item "$env:USERPROFILE\.claude\settings.json" D:\claude-config\settings.jso
 | `skills/release-package/keys/AES_function.h` | 韌體 AES 金鑰。`release-package` skill 會先在專案底下找 `AES_function.h`，找不到才用這個 fallback，所以專案裡本來就有的話可以不補。 |
 | `memory/<Cubtek-CMC slug>/gitlab-api-token.md` | GitLab PAT。 |
 
-兩個都從 N442 的 `C:\Users\02172\.claude\` 對應位置複製。
+兩個都從 N442 的 `C:\Users\02172\.claude\` 對應位置複製，放到 repo 工作目錄的
+對應路徑（`.gitignore` 擋著，不會被 commit 出去）。
+
+如果這台機器本來就有這兩個檔（例如 N442 自己），`install.ps1` 會在建 junction 時
+從備份目錄自動把它們補回工作目錄，不用手動處理——只有全新機器才需要手動複製。
 
 ## memory 的 slug 規則
 

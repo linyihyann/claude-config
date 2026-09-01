@@ -2,6 +2,7 @@
 .credentials.json
 settings.local.json
 keys/
+gitlab-api-token.md
 *.pem
 *.key
 
