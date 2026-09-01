@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: dccf2515-8a00-4979-8359-52ee77ba80de
-  modified: 2026-08-21T02:09:41.651Z
+  modified: 2026-08-25T05:41:53.086Z
 ---
 
 The GitLab behind `https://10.10.2.6` (also `rdgitlab.com`) is **14.6.1-ee**, revision
@@ -31,7 +31,8 @@ Things established by testing against it on 2026-08-07, all of which cost time t
   and `only_allow_merge_if_pipeline_succeeds` is now `true`. Before that date neither was set —
   the protected branch was `main`, a stale branch that is not the default. Force-push to master
   still works because it was deliberately left allowed. Settings are recorded in
-  `docs/ci-pipeline.md` §15; read them from the API rather than trusting this line.
+  `docs/ci-pipeline.md` §16 (it was §15 until a section was inserted on 2026-08-25);
+  read them from the API rather than trusting this line.
 - `PUT /projects/:id` needs an explicit `Content-Type: application/json` header, otherwise it
   answers `415 "The provided content-type '' is not supported"`. `POST /protected_branches`
   takes query-string parameters fine without one.

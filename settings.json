@@ -2,5 +2,10 @@
   "theme": "dark",
   "effortLevel": "xhigh",
   "model": "opus",
-  "switchModelsOnFlag": true
+  "switchModelsOnFlag": true,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  }
 }

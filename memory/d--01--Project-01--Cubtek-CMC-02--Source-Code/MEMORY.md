@@ -1,8 +1,7 @@
-- [GitLab Runner setup](gitlab-runner-tls-blocked.md) — works via a pinned loopback proxy; start it before the runner, and never judge this server's TLS from one client
+- [GitLab Runner setup](gitlab-runner-tls-blocked.md) — 2026-08-24 起在 D182；proxy 與 `clone_url` **兩條都是必要的**，設新 runner 前把整份讀完；別用單一客戶端判斷 TLS 或網路
 - [git sslverify disabled globally](git-sslverify-disabled-globally.md) — git succeeds on this machine even when TLS is broken; don't trust it as a health signal
 - [No Co-Authored-By Claude trailer](no-claude-coauthor-trailer.md) — leave it out of every commit message here; it shows up in GitLab's pipeline/MR views
 - [GitLab 14.6 API limits](gitlab-14-6-api-limits.md) — project id 127; no token-self-revoke, no way to delete refs/merge-requests, master unprotected
-- [GitLab needs wired or VPN](gitlab-needs-wired-or-vpn.md) — on Wi-Fi alone there's no route to 10.10.2.6; check the adapter before suspecting the server
 - [GitLab API token](gitlab-api-token.md) — the long-lived PAT to use for all API calls here; never revoke it (SourceTree uses it), and don't bother trying git's cached credential
 - [Reply in Traditional Chinese](language-preference-zh-tw.md) — use 台灣繁體中文 (not Simplified) for Chinese replies in this project
 - [Check the docs after every change](check-docs-after-changes.md) — six markdown files hardcode counts and claims that go stale silently; grep them and report, don't wait to be asked
@@ -13,3 +12,4 @@
 - [燒 Combine 會讓晶片加密](bootloader-fsec-secures-the-part.md) — FSEC=0xFF 在 reset 生效，VSCode 那兩組設定是純燒錄器不是除錯器；load 沒跑完別中止，會留下空白晶片
 - [這台機器的計時不可信](build-machine-timing-unreliable.md) — 建置會間歇性慢 10~100 倍；量測一定要量兩次且確認機器沒別的負載，長指令一律背景執行別放生
 - [拔雷達到報 Error 的 24 秒待 PM 決定](radar-error-delay-pending-pm.md) — 2026-08-21 起等客戶給秒數，在那之前不要動 RADAR_RST_CNT
+- [這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
