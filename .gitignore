@@ -1,0 +1,13 @@
+# 機敏內容 —— 一律不進 repo
+.credentials.json
+settings.local.json
+keys/
+*.pem
+*.key
+
+# Python 編譯產物
+__pycache__/
+*.pyc
+
+# install.ps1 產生的備份
+*.bak.*

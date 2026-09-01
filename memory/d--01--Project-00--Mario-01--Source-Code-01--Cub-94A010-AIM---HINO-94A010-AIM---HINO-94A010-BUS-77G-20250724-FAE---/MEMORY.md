@@ -1,0 +1,2 @@
+- [S32DS 建置方式與失效絕對路徑陷阱](s32ds-build-stale-paths.md) — 用 make 直接建;.args/makefile 內含別台機器的絕對路徑,Release/Debug_RAM 仍待修
+- [BSW 測試框架的 HINO 移植](bsw-test-harness-hino-port.md) — tools/test 原是 Cubtek CMC 的;已移植出 Makefile.hino,含兩個板級陷阱

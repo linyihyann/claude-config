@@ -1,0 +1,130 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+    把這個 repo 裡的 Claude Code 設定接到本機的 ~/.claude。
+
+.DESCRIPTION
+    skills 和每個專案的 memory 目錄都改成指向 repo 的 junction，
+    所以在 Claude Code 裡新增/修改 skill 或 memory 就等於改 repo，
+    只要 git commit / push 就同步得出去，不需要再跑一次這支腳本。
+
+    settings.json 是單一檔案（檔案 symlink 在 Windows 需要管理員權限），
+    所以用複製的。改過 settings.json 之後要手動複製回 repo，或再跑一次
+    這支腳本的反向動作。
+
+    既有的目錄一律先備份成 <名稱>.bak.<時間戳> 才會被取代，不會直接刪。
+
+.EXAMPLE
+    .\install.ps1 -DryRun
+    先看會做什麼，不實際動作。
+
+.EXAMPLE
+    .\install.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$ClaudeHome = (Join-Path $env:USERPROFILE '.claude'),
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot = $PSScriptRoot
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+if ($DryRun) { Write-Host "[DryRun] 只列出動作，不實際修改`n" -ForegroundColor Yellow }
+
+if (-not (Test-Path $ClaudeHome)) {
+    throw "找不到 $ClaudeHome —— 請先在這台機器登入過 Claude Code 一次再跑這支腳本。"
+}
+
+function Set-ClaudeJunction {
+    param([string]$Link, [string]$Target)
+
+    if (-not (Test-Path -LiteralPath $Target)) {
+        Write-Warning "  target 不存在，略過: $Target"
+        return
+    }
+
+    $item = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
+    if ($item) {
+        if ($item.LinkType -in @('Junction', 'SymbolicLink')) {
+            $cur = @($item.Target)[0]
+            if ($cur -eq $Target) {
+                Write-Host "  已連結，略過: $Link"
+                return
+            }
+            Write-Host "  移除舊連結: $Link -> $cur"
+            if (-not $DryRun) { $item.Delete() }
+        }
+        else {
+            $bak = "$Link.bak.$stamp"
+            Write-Host "  備份既有目錄: $Link" -ForegroundColor Yellow
+            Write-Host "            -> $bak" -ForegroundColor Yellow
+            if (-not $DryRun) { Move-Item -LiteralPath $Link -Destination $bak }
+        }
+    }
+
+    $parent = Split-Path $Link -Parent
+    if (-not (Test-Path -LiteralPath $parent)) {
+        if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    }
+
+    Write-Host "  連結: $Link -> $Target" -ForegroundColor Green
+    if (-not $DryRun) { New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null }
+}
+
+# --- 1. settings.json ------------------------------------------------------
+Write-Host "[1/3] settings.json"
+$srcSettings = Join-Path $RepoRoot 'settings.json'
+$dstSettings = Join-Path $ClaudeHome 'settings.json'
+if (Test-Path -LiteralPath $srcSettings) {
+    if (Test-Path -LiteralPath $dstSettings) {
+        $same = (Get-FileHash $srcSettings).Hash -eq (Get-FileHash $dstSettings).Hash
+        if ($same) {
+            Write-Host "  內容相同，略過"
+        }
+        else {
+            $bak = "$dstSettings.bak.$stamp"
+            Write-Host "  備份: $bak" -ForegroundColor Yellow
+            if (-not $DryRun) { Copy-Item -LiteralPath $dstSettings -Destination $bak }
+            Write-Host "  覆蓋: $dstSettings" -ForegroundColor Green
+            if (-not $DryRun) { Copy-Item -LiteralPath $srcSettings -Destination $dstSettings -Force }
+        }
+    }
+    else {
+        Write-Host "  複製: $dstSettings" -ForegroundColor Green
+        if (-not $DryRun) { Copy-Item -LiteralPath $srcSettings -Destination $dstSettings }
+    }
+}
+
+# --- 2. skills -------------------------------------------------------------
+Write-Host "`n[2/3] skills"
+Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'skills') -Target (Join-Path $RepoRoot 'skills')
+
+# --- 3. 各專案的 memory ----------------------------------------------------
+Write-Host "`n[3/3] memory"
+$memRoot = Join-Path $RepoRoot 'memory'
+if (Test-Path -LiteralPath $memRoot) {
+    foreach ($slug in Get-ChildItem -LiteralPath $memRoot -Directory) {
+        $link = Join-Path $ClaudeHome "projects\$($slug.Name)\memory"
+        Set-ClaudeJunction -Link $link -Target $slug.FullName
+    }
+}
+
+# --- 收尾提醒 --------------------------------------------------------------
+Write-Host "`n完成。" -ForegroundColor Green
+Write-Host @"
+
+還有兩個檔案不在 repo 裡（含機敏內容，刻意排除），要手動補：
+
+  1. skills\release-package\keys\AES_function.h
+     韌體 AES 金鑰。release-package skill 會先在專案底下找 AES_function.h，
+     找不到才用這個 fallback。從 N442 的 C:\Users\02172\.claude\skills\
+     release-package\keys\ 複製過來，或確認專案裡本來就有。
+
+  2. Cubtek_CMC 專案的 memory\gitlab-api-token.md
+     GitLab PAT。從 N442 對應的 memory 目錄複製。
+
+memory 目錄名是專案「絕對路徑」編碼出來的 slug。這台機器的專案路徑必須跟
+N442 一樣（D:\01. Project\...），memory 才會被 Claude Code 認到。
+"@

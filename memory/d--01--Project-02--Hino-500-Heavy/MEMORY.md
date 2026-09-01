@@ -1,0 +1,1 @@
+- [CI runner 在 D182](ci-runner-d182.md) — runner 註冊在 Cubtek_CMC 專案底下，目前不接本專案的 job；順帶記下哪些金檔不能在開發機上更新
