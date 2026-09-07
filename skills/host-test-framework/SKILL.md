@@ -254,7 +254,7 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 4. **`g_task_slots[]` 是 `main.c` 的手抄副本，這是已知缺口。** 改了 `main.c` 的排程表，
    測試不會知道（`main.c` 沒有被編進測試）。移植時要在 board 檔的註解裡把這件事寫下來。
 5. **`SURVIVED` 有兩種讀法，先分清楚是哪一種**：測試沒能力抓到（修測試），或
-   **mutant 從來沒被執行到**（修 mutant）。曾經把 mutant 放在報文解碼的某個 `case` 裡，
+   **mutant 從來沒被執行到**（修 mutant）。曾經把 mutant 放在訊息解碼的某個 `case` 裡，
    而那個 `case` 在該情境下根本不會執行——**沒有生效的 mutant 不會抱怨，它只會安靜地給出
    「測試沒用」這個結論**。
 6. **`--kills-only` 只回答一半的問題。** SURVIVED 照樣完整驗證，**COLLATERAL 驗不到**。
