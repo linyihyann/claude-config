@@ -74,20 +74,47 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 
 | Repo | 對應週報列 |
 |---|---|
-| `D:\01. Project\01. Cubtek_CMC\02. Source Code` | 依內容分流：產品端（雷達協定／需求／實車）→ **1 為昇科**；CI／runner／工具鏈 → **3 控制器** |
-| `D:\01. Project\02. Hino 500 Heavy` | **2 Hino 500 Heavy 控制器** |
+| `D:\01. Project\01. Cubtek_CMC\02. Source Code` | 依內容分流：產品端（雷達協定／需求／實車）→ **1 為昇科**；CI／runner／工具鏈／**測試框架** → **3 控制器** |
+| `D:\01. Project\02. Hino 500 Heavy` | 同樣分流：產品端（發行、實車）→ **2 Hino**；CI／**測試框架** → **3 控制器** |
+| `D:\01. Project\99. ci-common` | **3 控制器**（共用 CI repo，2026-08-31 建立） |
+| `louis/ci-runner`（⚠️ **本機沒有 clone**） | **3 控制器**（D182 機器層，2026-09-03 由 ci-common `git subtree split` 分出） |
 | `D:\01. Project\00. Mario\01. Source Code\94A010_BUS_77G` | **3 控制器**（重構計畫） |
-| `D:\01. Project\00. Mario\01. Source Code\S32DS_VS_94G002_bootloader` | **3 控制器** |
+| `D:\01. Project\00. Mario\01. Source Code\S32DS_VS_94G002_bootloader` | **3 控制器**（⚠️ 2026-09-04 起：**這個 repo 沒有 remote**） |
 | `D:\01. Project\98. firmware-workflow` | **3 控制器**（工作流導入計畫與跨專案的流程規範，純文件 repo） |
 
-> ⚠️ **HINO 有兩份 clone，同 remote（`controller-hino-500-heavy`）。**
-> 掃 `D:\01. Project\02. Hino 500 Heavy`——那是現在在動的那份。
-> `00. Mario\01. Source Code\01. Cub\94A010_AIM車隼_HINO\...` 那份停在 `ae2d1d3`（2026-08-28 首次進版控），
-> **不要掃它，也不要兩份都掃**（會重複計算）。兩份的去留還沒決定，見待辦清單。
+> ⚠️ **Hino 那一列不是整包歸第 2 列**——2026-09-04 實測，Hino repo 那週六筆 commit
+> **每一筆都是框架或 CI**，第 2 列因此整列空白。**先看 commit 在做什麼，再決定歸哪一列。**
+
+> ⚠️ **`94A010_BUS_77G` 有兩份真的重複的 clone**（2026-09-04 查證：remote／root commit／
+> HEAD／commit 數／檔案數**五項全部相同**）：
+> `D:\01. Project\94A010_BUS_77G` 與 `D:\01. Project\00. Mario\01. Source Code\94A010_BUS_77G`。
+> **只掃一份**，否則那 10 個未推送的 commit 會被算兩次。去留見待辦清單。
+
+> ⚠️ **`00. Mario\...\01. Cub\94A010_AIM車隼_HINO\...` 那份不要掃**——停在 `ae2d1d3`
+> （2026-08-28 首次進版控），與 `02. Hino 500 Heavy` 同 remote。
 > 每次掃之前先 `git -C <兩份> log --oneline -1` 確認哪一份比較新，別照抄這張表。
+
+> ⚠️ **判斷「是不是重複 clone」要比五項，不能只看資料夾長得像。**
+> 2026-08-28 把 `02. Hino 500 Heavy` 判成 clone 是**錯的**，而且方向危險——照那個建議做
+> 會刪掉一個真的專案。它跟 CMC 是**不同 remote、不同歷史**，只是兩邊的 S32DS 專案內部
+> 名稱都叫 `S32DS_VS_94G002_1u03`。**remote／root commit／HEAD／commit 總數／檔案數
+> 五項全同才算重複。**
 
 新專案會出現，所以每次仍要跑一次
 `Get-ChildItem "D:\01. Project" -Directory -Recurse -Depth 6 -Filter ".git" -Force` 補漏。
+
+> ⚠️ **掃本機資料夾抓不到「只存在於 GitLab 的 repo」。** 2026-09-04 就漏了 `louis/ci-runner`
+> —— 它 09-03 分家出去，本機從來沒有 clone，所以資料夾掃描完全看不到它。
+> **每週補跑一次遠端清單**（唯讀，不會動到任何東西）：
+>
+> ```powershell
+> git ls-remote --heads https://10.10.2.6/louis/ci-runner.git
+> ```
+>
+> 要看它的 commit 就 `git clone --bare` 到 scratchpad 再 `git log`，不要 clone 進 `D:\01. Project`
+> ——那會讓下一週的資料夾掃描把它算成新的工作副本。
+> **`git subtree split` 分出去的 repo 前幾個 commit 是搬過去的歷史，會跟來源 repo 重複計算**，
+> 只有分家之後的才是新工作（那次只有 `9d90da4` 一個）。
 
 > **掃到的 repo 對不到上表任何一列時，就在週報新增一列**（見「表格格式」）。
 > 不要硬塞進現有列——塞進去之後那一列會同時代表兩個產品，讀的人分不出來，
@@ -95,20 +122,28 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 
 ### 4. 排下週規劃
 
-**下週要做什麼由兩份 backlog 決定，不是憑感覺列。順序是固定的：**
+**下週要做什麼由 backlog 決定，不是憑感覺列。順序是固定的：**
 
 | 順序 | 文件 | 對應週報列 |
 |---|---|---|
-| 最先 | `D:\01. Project\98. firmware-workflow\workflow-adoption-plan.md`（repo `ci/firmware-workflow`，2026-09-11 起） | **3 控制器**（工作流導入：HIL 測試台、發版鏈、審查規則） |
-| 再來 | `...\Cubtek_CMC\02. Source Code\S32DS_VS_94G002_1u03\docs\ci-standardization.md` | **3 控制器**（CI／基礎建設） |
-| 最後 | `...\94A010_BUS_77G\docs\refactor_plan.md` | **3 控制器**（94A010_BUS_77G 重構） |
+| 1 | `D:\01. Project\98. firmware-workflow\workflow-adoption-plan.md`（repo `ci/firmware-workflow`，2026-09-11 起） | **3 控制器**（工作流導入：HIL 測試台、發版鏈、審查規則） |
+| 2 | `99. ci-common\docs\TEAM-ROLLOUT.md` | **3 控制器**（團隊化，每項都有可驗證的完成判準） |
+| 3 | `...\Cubtek_CMC\02. Source Code\S32DS_VS_94G002_1u03\docs\ci-standardization.md` | **3 控制器**（CI／基礎建設） |
+| 4 | `D:\00. To-do List\test-framework-scaling.md` | **3 控制器**（測試框架模組化 Phase 0～3） |
+| 5 | `...\94A010_BUS_77G\docs\refactor_plan.md` | **3 控制器**（94A010_BUS_77G 重構） |
 
-**2026-09-14 到 10-08 這一個月，先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才進
-`ci-standardization.md`，那份全部做完才進 `refactor_plan.md`。**
-三份 backlog 都掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
+**2026-09-14 到 10-08 這一個月，先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才依序進
+`TEAM-ROLLOUT.md`、`ci-standardization.md`、`test-framework-scaling.md`，前四份做完才進 `refactor_plan.md`。**
+五份 backlog 全掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
+
+> ⚠️ **`ci-standardization.md` 的 ②④ 與 `test-framework-scaling.md` 互相咬著**：
+> ② `sync_toolkit.py` 的解除條件是「引擎層 diff 為零行」，而那是 Phase 1 的產出。
+> **排 ② 之前先查現在差幾行**（`Get-FileHash` 比 CMC 與 Hino 的
+> `checks.py`／`mutate.py`／`harness.c`／`harness.h`），不要照抄上週的狀態。
 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 backlog 文件**——前者由客戶需求驅動，
-後者跟著發行與 onboarding 走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄。
+後者跟著發行走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄；
+**沒有產品端進度就留空**。
 
 排的時候：
 
@@ -249,12 +284,20 @@ Notion 格式：表格、`>` callout、`- [ ]` checkbox、code block。
 | # | 開案狀態 | 專案名稱 | 涵蓋 | backlog |
 |---|---|---|---|---|
 | 1 | 已開案 | 為昇科<br>CMC DH 控制器 | Cubtek_CMC 的**產品端**工作（雷達協定、需求、實車） | 無，客戶需求驅動 |
-| 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型：發行流程、測試框架、版本交付、CI onboarding | 無，跟著發行走 |
-| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化** | `ci-standardization.md`→`refactor_plan.md` |
+| 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型的**產品端**工作：發行流程、版本交付、實車 | 無，跟著發行走 |
+| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `workflow-adoption-plan.md`→`TEAM-ROLLOUT.md`→`ci-standardization.md`→`test-framework-scaling.md`→`refactor_plan.md` |
 
-> **CI 與基礎建設一律歸第 3 列「控制器」，不要放進為昇科那列**——即使程式碼住在
-> Cubtek_CMC repo 裡。第 1 列只放那個產品自己的進度，所以它**可以整列空白**
-> （2026-08-28 就是：那週 CMC 的工作全是 CI 基礎建設）。
+> **CI、基礎建設與測試框架一律歸第 3 列「控制器」，不要放進為昇科或 Hino 那列**——
+> 即使程式碼住在 Cubtek_CMC 或 Hino 的 repo 裡。第 1、2 列只放那個產品自己的進度，
+> 所以它們**可以整列空白**（2026-08-28 第 1 列就是空的；2026-09-04 第 2 列是空的）。
+
+> ⚠️ **測試框架歸第 3 列，這是 2026-09-04 訂的，之前寫在第 2 列是錯的。**
+> 理由跟 CI 一樣：框架的改動**同時落在 CMC 與 Hino 兩個 repo**，解決的是
+> 「改一次要不要改兩份」，不是任何單一產品的功能進度。掛在 Hino 那列會讓
+> **下次排 backlog 的人找不到它該掛在哪**——而它的 backlog（`test-framework-scaling.md`）
+> 本來就跟 CI 那兩份並列在第 3 列。
+>
+> 判斷方式：**問「這件事做完，受益的是一個產品還是所有專案？」** 所有專案 → 第 3 列。
 
 ### 這張表不是固定的：沒對到的專案就新增一列
 

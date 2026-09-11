@@ -36,6 +36,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fs32k_cipher  # noqa: E402
+import release_notes  # noqa: E402
 
 # ---------------------------------------------------------------- defaults --
 DEFAULTS = {
@@ -76,6 +77,14 @@ DEFAULTS = {
                      "S32K1xx/freescale_s32k144f512m15_pflash_dflash_eeprom.arp",
         "power_voltage": "5.0",
     },
+    # Release notes, the accumulating changelog, and the tag that anchors the
+    # *next* release's commit range. See release_notes.py.
+    "release_notes": True,
+    "changelog": True,
+    "changelog_path": "CHANGELOG.md",   # relative to the repo root
+    "tag_release": True,
+    "tag_name": "v{app_ver}",
+    "tag_pattern": "v*",                # which tags count as previous releases
     # release record, produced by the repo's own tools/ci/checks.py
     "manifest": True,
     "manifest_name": "manifest_[a]{app_ver}[b]{bl_ver}.json",
@@ -321,6 +330,171 @@ def write_manifest(project, cfg, info, outdir, released, sap_recipe=None):
         json.dump(man, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     return dest, None
+
+
+def iso_date(date_stamp):
+    """YYMMDD (filename form) -> YYYY-MM-DD (document form)."""
+    return _dt.datetime.strptime(date_stamp, "%y%m%d").strftime("%Y-%m-%d")
+
+
+def tag_name_for(cfg, info, date_stamp):
+    return (cfg.get("tag_name") or "v{app_ver}").format(
+        app_ver=info["app_ver"], bl_ver=info["bl_ver"], date=date_stamp)
+
+
+def notes_plan(project, cfg, info, args, date_stamp):
+    """What the notes step would do. Returns (lines_to_print, facts_or_None).
+
+    Kept apart from doing it so --check can show the range and the tag before
+    anything is written -- the same reason the filenames are printed first.
+    """
+    lines = []
+    try:
+        repo = release_notes.repo_root(project)
+    except release_notes.Fail:
+        return (["release notes  : skipped -- not a git repository, so there is "
+                 "no history to read"], None)
+
+    rc, status = release_notes.git(repo, ["status", "--porcelain"])
+    clean = rc == 0 and not status.strip()
+    since = args.notes_from or release_notes.previous_tag(
+        repo, cfg.get("tag_pattern") or "v*")
+    _, head = release_notes.git(repo, ["rev-parse", "--short", "HEAD"])
+
+    try:
+        _, _, facts = release_notes.build(
+            project, info["app_ver"], info["bl_ver"], iso_date(date_stamp),
+            since=since, tag_pattern=cfg.get("tag_pattern") or "v*")
+    except release_notes.Fail as exc:
+        return (["release notes  : cannot be produced -- %s" % exc], None)
+
+    lines.append("notes range    : %s..HEAD (%s)  %d commits"
+                 % (since or "(whole history)", head.strip(), facts["count"]))
+    lines.append("                 %d 產品面 / %d 內部 / %d 相容性變更 / %d 無法解析"
+                 % (facts["customer"], facts["internal"],
+                    facts["breaking"], facts["unparsed"]))
+    tag = tag_name_for(cfg, info, date_stamp)
+    rc, _ = release_notes.git(repo, ["rev-parse", "--verify", "--quiet",
+                                     "refs/tags/" + tag])
+    if rc == 0:
+        lines.append("tag            : %s already exists (left alone)" % tag)
+    elif not clean:
+        lines.append("tag            : %s would be SKIPPED -- working tree is dirty"
+                     % tag)
+    else:
+        lines.append("tag            : %s -> HEAD (%s)" % (tag, head.strip()))
+    facts["repo"] = repo
+    facts["clean"] = clean
+    facts["since"] = since
+    facts["tag"] = tag
+    return lines, facts
+
+
+def write_release_docs(project, cfg, info, outdir, args, date_stamp):
+    """Write RELEASE_NOTES.md and CHANGELOG.md, then tag the commit they describe.
+
+    The order is deliberate. Whether the tree is clean is decided *before* the
+    two documents are written, because writing them dirties it. A release tag
+    placed on a tree that was already dirty names a commit that is not what was
+    built, which is the single thing the tag exists to rule out -- and once it
+    is pushed, that claim is what everyone else reads.
+
+    The notes go into the tag's own message, not only into the release folder.
+    That folder is full of binaries and is not in version control, so notes kept
+    only there exist on one machine. An annotated tag is an object in the repo:
+    it travels with every clone, cannot be edited without moving the tag, and is
+    readable anywhere with `git tag -l --format=%(contents)` -- which is exactly
+    how the CI job builds the GitLab Release page, with no script and no
+    checkout of this folder needed.
+
+    The tag is never pushed from here. Pushing publishes the release to everyone
+    watching the repo and triggers the release pipeline; that is a decision for
+    whoever is doing the release, so the command is printed instead.
+    """
+    want_notes = cfg.get("release_notes") and not args.no_notes
+    want_tag = cfg.get("tag_release") and not args.no_tag
+    if not (want_notes or want_tag):
+        return
+
+    try:
+        repo = release_notes.repo_root(project)
+    except release_notes.Fail as exc:
+        print("release notes: skipped -- %s" % exc)
+        return
+
+    rc, status = release_notes.git(repo, ["status", "--porcelain"])
+    clean_before = rc == 0 and not status.strip()
+    pattern = cfg.get("tag_pattern") or "v*"
+    since = args.notes_from or release_notes.previous_tag(repo, pattern)
+
+    print()
+    notes = None
+    if want_notes:
+        notes, entry, facts = release_notes.build(
+            project, info["app_ver"], info["bl_ver"], iso_date(date_stamp),
+            since=since, tag_pattern=pattern)
+        path = os.path.join(outdir, "RELEASE_NOTES.md")
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(notes)
+        print("release notes  : %s  (%d commits: %d 產品面 / %d 內部)"
+              % (os.path.basename(path), facts["count"],
+                 facts["customer"], facts["internal"]))
+        if facts["unparsed"]:
+            print("                 %d 筆不符 Conventional Commits，已原樣放進"
+                  "「其他變更」" % facts["unparsed"])
+
+        if cfg.get("changelog"):
+            cl = os.path.join(repo, cfg.get("changelog_path") or "CHANGELOG.md")
+            print("changelog      : %s"
+                  % release_notes.prepend_changelog(cl, entry, info["app_ver"]))
+
+    if want_tag:
+        tag = tag_name_for(cfg, info, date_stamp)
+        rc, _ = release_notes.git(repo, ["rev-parse", "--verify", "--quiet",
+                                         "refs/tags/" + tag])
+        if rc == 0:
+            _, at = release_notes.git(repo, ["rev-list", "-n", "1", tag])
+            _, head = release_notes.git(repo, ["rev-parse", "HEAD"])
+            if at.strip() == head.strip():
+                print("tag            : %s already points at HEAD" % tag)
+            else:
+                print("WARNING: tag %s exists but points at %s, not HEAD (%s). "
+                      "Left alone -- moving a release tag silently changes what "
+                      "an already-delivered version refers to."
+                      % (tag, at.strip()[:8], head.strip()[:8]))
+        elif not clean_before:
+            print("WARNING: not tagging. The working tree had uncommitted changes "
+                  "before this run, so %s would name a commit that is not what "
+                  "was built. Commit those changes, then tag by hand:" % tag)
+            print("             git tag -a %s -m \"release %s (bootloader %s)\""
+                  % (tag, info["app_ver"], info["bl_ver"]))
+        else:
+            # -F rather than -m: the notes can run to thousands of characters on
+            # a first release, and Windows caps a command line at ~32k. A tag
+            # that silently failed to be created is the worst outcome here --
+            # the release folder would exist with nothing anchoring it.
+            body = notes if notes else ("release %s (bootloader %s)\n"
+                                        % (info["app_ver"], info["bl_ver"]))
+            fd, msg_file = tempfile.mkstemp(suffix=".md", text=False)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(body)
+                # --cleanup=verbatim, or git strips every line starting with '#'
+                # as a comment -- which silently eats the Markdown headings and
+                # leaves the tag holding notes with no section titles.
+                rc, out = release_notes.git(
+                    repo, ["tag", "-a", tag, "--cleanup=verbatim", "-F", msg_file])
+            finally:
+                os.remove(msg_file)
+            if rc != 0:
+                print("WARNING: could not create tag %s: %s" % (tag, out.strip()))
+            else:
+                print("tag            : %s created on HEAD%s"
+                      % (tag, "，發行說明已寫進 tag 訊息" if notes else ""))
+                print("                 未推送。確認後：git push origin %s" % tag)
+
+    if want_notes:
+        print("                 RELEASE_NOTES.md 與 CHANGELOG.md 尚未 commit。")
 
 
 def write_cyclone_config(path, cfg, info, srec_path, sap_name):
@@ -724,6 +898,15 @@ def consistency_checks(info, cfg):
 
 # ------------------------------------------------------------------ main ----
 def main(argv=None):
+    # The console default on these machines is cp950, and the release folder,
+    # the shipped documents and now the notes summary are all Chinese. Without
+    # this they print as mojibake -- which is not merely ugly here: the lines
+    # being mangled are the filenames the operator is meant to check before
+    # agreeing to write them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project", help="S32DS project dir (contains Debug/ and Combine/)")
@@ -740,6 +923,13 @@ def main(argv=None):
                     help="replace an existing release folder whose contents differ")
     ap.add_argument("--no-manifest", action="store_true",
                     help="skip the manifest.json release record")
+    ap.add_argument("--no-notes", action="store_true",
+                    help="skip RELEASE_NOTES.md and CHANGELOG.md")
+    ap.add_argument("--no-tag", action="store_true",
+                    help="do not create the v<app_ver> tag")
+    ap.add_argument("--notes-from", metavar="REV",
+                    help="start the notes range here instead of at the previous "
+                         "release tag")
     ap.add_argument("--force", action="store_true", help="package despite errors")
     args = ap.parse_args(argv)
 
@@ -797,7 +987,15 @@ def main(argv=None):
     print("  %s" % info["name_srec"])
     for src in extras:
         print("  %s" % os.path.basename(src))
+    if cfg.get("release_notes") and not args.no_notes:
+        print("  RELEASE_NOTES.md")
     print()
+
+    if (cfg.get("release_notes") and not args.no_notes) or \
+       (cfg.get("tag_release") and not args.no_tag):
+        for line in notes_plan(project, cfg, info, args, date_stamp)[0]:
+            print(line)
+        print()
 
     problems = consistency_checks(info, cfg)
     for pat, why in extras_missing:
@@ -989,6 +1187,11 @@ def main(argv=None):
     print("\n%d file(s) verified identical to source%s."
           % (checked,
              "; %d recorded only (no source to compare)" % recorded if recorded else ""))
+
+    # Last, and only on a release that verified: documenting and tagging a set
+    # of files that failed their own hash check would put a version number on
+    # something nobody should ship.
+    write_release_docs(project, cfg, info, outdir, args, date_stamp)
     return 0
 
 

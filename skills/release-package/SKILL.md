@@ -1,6 +1,6 @@
 ---
 name: release-package
-description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, and file all three under docs/Release Version/<app version>, verifying each against its source. Use whenever the user is releasing or delivering firmware, or asks to "發行版本", "產生 .04", "release 版本", "打包版本", "出貨", or to produce release files from a build.
+description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, generate the release notes and changelog from the commit history, tag the release, and file it all under docs/Release Version/<app version>, verifying each file against its source. Use whenever the user is releasing or delivering firmware, or asks to "發行版本", "產生 .04", "release 版本", "打包版本", "出貨", "release notes", "發行說明", "產生 changelog", or to produce release files or release notes from a build.
 ---
 
 # Firmware release packaging
@@ -51,6 +51,7 @@ docs/Release Version/94.22.185.2b1/
     94.22.185.2b1-V1.0_withchecksum.04
     [260826][a]94.22.185.2b1[b]94.2.1.1r10.srec
     半成品檢測說明_C001-022NA1-S0_V1.0.pdf
+    RELEASE_NOTES.md
 ```
 
 | File | Name | From |
@@ -59,6 +60,7 @@ docs/Release Version/94.22.185.2b1/
 | Combined image | `[YYMMDD][a]<app_ver>[b]<bl_ver>.srec` | `Combine/*.srec` (bootloader + app) |
 | Test instructions | as named at the source | `extra_files` in config |
 | Cyclone image | `[a]<app_ver>[b]<bl_ver>.SAP` | made by hand, see below |
+| Release notes | `RELEASE_NOTES.md` | the commit history, see below |
 
 `YYMMDD` is the release date. `[a]` tags the app version, `[b]` the bootloader
 version — both read from the images, never typed. The folder name is the app
@@ -100,6 +102,9 @@ Useful flags:
   one; use this after any change to the packing code, and before overwriting a
   release that has already been delivered — it aborts before writing anything
 - `--no-manifest` — skip the `manifest.json` release record
+- `--no-notes` — skip `RELEASE_NOTES.md` and `CHANGELOG.md`
+- `--no-tag` — do not create the `v<app_ver>` tag
+- `--notes-from REV` — start the notes range here instead of at the previous tag
 - `--force` — package despite failed checks (say clearly what is being overridden)
 
 ## The release record
@@ -157,6 +162,72 @@ Two limits to state honestly when reporting a clean verify:
   outside the flow. Its digest was recorded, not verified against the `.srec`
   — and SAP generation is non-deterministic, so it *cannot* be. Provenance for
   that one file rests on `release.sap.source_srec`, not on content.
+
+## Release notes, the changelog, and the tag
+
+Three outputs, one source: the commits between the last release and this one.
+`scripts/release_notes.py` produces them; `release_package.py` calls it after
+verification passes, so nothing gets a version number until its files have been
+hashed back off disk.
+
+| Output | Where | For whom |
+|---|---|---|
+| `RELEASE_NOTES.md` | in the release folder | whoever receives the firmware — no hashes, no CI churn |
+| `CHANGELOG.md` | repo root, newest section on top | us — every commit with scope and short hash |
+| the tag message | `v<app_ver>`, annotated | the CI job that builds the GitLab Release page |
+
+Grouping comes from Conventional Commits, enforced per repo by
+`tools/ci/hooks/commit-msg` + `tools/ci/lint_commit_msg.py`. `feat`, `fix`,
+`perf` and anything breaking describe the product and appear in all three;
+`ci`, `chore`, `test`, `build`, `style`, `docs`, `refactor` are counted in the
+shipped notes and listed only in the changelog. **A commit that does not parse
+is never dropped** — it lands in 其他變更 with its subject intact, which is what
+every commit predating the hook looks like.
+
+Three things about this are deliberate and easy to break:
+
+- **The notes go inside the annotated tag, not only into the release folder.**
+  That folder is binaries and is not in version control, so notes kept only
+  there exist on one machine. The tag is an object every clone has, and the CI
+  job reads it with `git tag -l --format=%(contents)` — no script, no checkout
+  of the release folder. The tag is created with `--cleanup=verbatim`, or git
+  strips every `#` line and silently eats the Markdown headings.
+- **The tag is created but never pushed.** Pushing publishes the release and
+  fires the pipeline; that is the operator's call. The command is printed.
+- **A dirty working tree blocks the tag, not the notes.** Tagging HEAD from a
+  dirty tree names a commit that is not what was built — the one claim the tag
+  exists to make. Cleanliness is judged *before* the documents are written,
+  since writing them dirties the tree.
+
+The range is `<previous v* tag>..HEAD`. On the first release there is no such
+tag and the range is the whole history, which the notes say plainly. If that
+history is long and predates the convention, pass `--notes-from <rev>` to start
+somewhere meaningful.
+
+Preview any of it without writing:
+
+```
+python <skill>/scripts/release_notes.py <project> --version 94.22.186.0b1 --check
+```
+
+### The GitLab Release page
+
+`louis/ci-common` → `templates/release.yml`. A project opts in with an include,
+a `release` stage, and `extends: .release:gitlab`. It runs only on tag pushes
+and POSTs the tag message to the Releases API.
+
+Two things it must not be "cleaned up" into:
+
+- It uses `$GITLAB_API` (`http://127.0.0.1:8088/api/v4`), never
+  `$CI_API_V4_URL` — D182 cannot resolve `rdgitlab.com`, and the failure
+  reads "No such host is known".
+- It sends the body as UTF-8 **bytes**. Windows PowerShell 5.1 encodes a string
+  body as Latin-1, which returns HTTP 201 with a page full of mojibake — a
+  failure nothing reports.
+
+If that GitLab rejects `JOB-TOKEN` on the Releases API, set a masked
+`RELEASE_TOKEN` (api scope) on the project and the job switches to
+`PRIVATE-TOKEN` on its own.
 
 ## How the `.04` gets made
 
@@ -333,6 +404,12 @@ Optional `release.json` in the project directory; every key is optional.
   "sap_required":      false,
   "sap_auto":          true,
   "sap_timeout_sec":   180,
+  "release_notes":     true,
+  "changelog":         true,
+  "changelog_path":    "CHANGELOG.md",
+  "tag_release":       true,
+  "tag_name":          "v{app_ver}",
+  "tag_pattern":       "v*",
   "manifest_name":     "manifest_[a]{app_ver}[b]{bl_ver}.json",
   "cyclone": {
     "device":        "NXP_S32K1xx_S32K144F512M15",
@@ -386,6 +463,9 @@ The procedure is expected to grow. Keep the split that makes that cheap:
   `consistency_checks()`; new outputs go in `collect()` (name) plus `main()`
   (write). Keep it standard-library only: these projects deliberately avoid a
   pip step.
+- **`scripts/release_notes.py`** — the notes, the changelog entry and the tag
+  message. New commit types go in `TYPES`, which also decides whether a type
+  reaches the customer-facing document. It self-tests its parser on every run.
 - **`scripts/fs32k_cipher.py`** — the port of the maker tool's cipher. Touch it
   only if that tool's algorithm changes; the tables are read from the vendor's
   header rather than baked in, so new key material needs no code change.

@@ -1,15 +1,58 @@
 ---
 name: language-preference-zh-tw
-description: "User wants all replies in Traditional Chinese (Taiwan), not Simplified Chinese"
+description: 所有產出一律用台灣繁體中文與台灣用詞，不只是對話，commit message、程式註解、markdown 文件都算
 metadata: 
   node_type: memory
   type: feedback
-  originSessionId: 532bf1e5-bad0-42b7-b233-ac69aeb66f64
-  modified: 2026-08-07T06:35:12.092Z
+  originSessionId: ba4d24dd-3487-4aaf-bb5d-b507f3211bc0
+  modified: 2026-09-07T03:58:02.962Z
 ---
 
-Reply in Traditional Chinese (台灣繁體中文), not Simplified Chinese, for all conversation in this project.
+這個專案**所有**中文產出都要用**台灣繁體中文＋台灣慣用詞**，不得出現中國大陸或香港用詞。
+2026-09-07 使用者再次強調：**範圍不只是對話回覆**，commit message、markdown 文件、
+程式碼註解、測試的需求字串（`tests_common.c` 的 roster）全部都算，**要讓團隊每個人看得懂**。
 
-**Why:** User explicitly corrected after a response came back in Simplified Chinese phrasing/characters — this is a Taiwan-based project (GitLab instance `rdgitlab.com`, S32DS Windows CI runner), so Traditional Chinese matches the working context.
+**Why:** 這是台灣的專案（GitLab `rdgitlab.com`、S32DS Windows runner、客戶是中華汽車），
+文件是要給同事和客戶讀的。第一次是回覆出現簡體用語被糾正，第二次是文件與 commit 也要同一標準。
 
-**How to apply:** Default to Traditional Chinese characters and Taiwan terminology/phrasing conventions for any Chinese-language response, matching the style already used in [CLAUDE.md](../../../../../../d%3A/01.%20Project/01.%20Cubtek_CMC/02.%20Source%20Code/CLAUDE.md) (e.g. 建置, 除錯, 韌體, 匯流排 rather than 构建, 调试, 固件, 总线).
+**How to apply:**
+- 字要繁體，詞也要台灣的：建置(非構建)、除錯(非調試)、韌體(非固件)、匯流排(非總線)、
+  程式碼(非代碼)、資料(非數據)、預設(非默認/缺省)、暫存器(非寄存器)、陣列(非數組)、
+  指標(非指針)、迴圈(非循環)、位元(非比特)、檔案(非文件，「文件」在台灣是 document)、
+  使用者(非用戶)、介面(非界面)、最佳化(非優化)、啟用(非使能/激活)、重置(非復位)。
+- **英文直譯要當心**：字是繁體不代表詞是台灣的。寫過「打死 mutant」「咬得到」這種，
+  已改成「失效」「殺得掉」。拿不準就換成平鋪直敘的講法。
+- **不要為了精簡而犧牲看得懂**。使用者 2026-09-07 特別點名一句寫壞的例子：
+  「**代價記在 vbat_brownout_over_grace**」——那是 "the cost is documented in test X"
+  硬壓成六個字，中文讀起來像「把帳記在某人頭上」，而且沒交代 `vbat_brownout_over_grace`
+  是一個測試案例的名字。改成「關掉重試會有一個副作用，寫在 vbat_brownout_over_grace
+  這個測試裡：……」就沒問題。
+  **原則**：①出現識別字（測試名、函式名、旗標名）時，先說它是什麼東西再用它；
+  ②動詞要挑中文本來就有的搭配，不要照英文動詞直翻；③寧可多寫一句，不要留一句
+  只有自己看得懂的濃縮句。
+- **先照 repo 既有詞彙，不要自創**：`擊殺集合`、`存活`、`殺掉`、`反向驗證`、`棘輪`、
+  `閘門`、`誤發報` 都是這份專案已經在用的，跟著用才一致。下手前先 `grep` 既有文件確認講法。
+- **但「repo 裡有」不等於「使用者看得懂」，也不等於「意思一樣」。**
+  2026-09-07 踩到兩次：
+  - **「板凳測試」**——我把 bench test 照字面翻。這個專案的 `.vscode` 確實有「板凳版」，
+    但那專指 **FSEC=0xFE 的未加密 bootloader 映像檔**，是一種建置變體，不是一種測試活動，
+    借過來用會被誤讀。
+  - **「檯面上」**——我看使用者不懂「板凳」，就改用 `DEVELOPMENT.md` 既有的這個詞，
+    結果**用一個他看不懂的詞去解釋另一個他看不懂的詞**。（那句是 `8cda6ea` 2026-08-20
+    就寫進文件的，`DEVELOPMENT.md` 至今還有。）
+
+  **使用者指定的講法是「平台實測」**（2026-09-07）——控制器接在測試平台上實際量測、
+  還沒裝上車。`DEVELOPMENT.md`、`requirement-traceability.md`、`ci-pipeline.md`
+  三處「檯面」已一併改成這個詞。
+  **原則：與其套一個現成的詞，不如先確認使用者怎麼稱呼那件事；問一句比猜三次快。**
+- **引用程式或文件裡的字串時照抄，不要順手改成口語。** 2026-09-07：測試的需求字串原文是
+  「無Error判決不可**遺失**」，我在對話中改口說成「**弄丟**」。「弄丟」是台灣用詞沒錯，
+  但它帶有「不小心搞掉」的隨意感，而原文描述的是一個明確的失效行為。
+  要解釋就另起一句，**不要改寫被引用的原文**——改寫會讓使用者以為程式裡就是那樣寫的。
+- 專有名詞、指令、識別字保留原文（`RADAR_RETRY_EN`、`mutate --coverage`、`clang-format`）。
+- **掃描範圍要含 commit 訊息，不是只有檔案內容。** 2026-09-07 掃了 607 個檔案卻沒掃
+  `git log`，是使用者自己抓到 commit 裡的「板凳測試」。用
+  `git log --format=%B origin/master..HEAD` 一起掃。
+  **但掃出來要逐一判讀**：用詞修正類的 commit 訊息本來就會引用舊詞
+  （「清零→歸零」「會改就往下沉…改成…」），那是紀錄不是錯誤，改掉會讓訊息讀不通。
+- 相關：[[show-commit-before-committing]]、[[check-docs-after-changes]]

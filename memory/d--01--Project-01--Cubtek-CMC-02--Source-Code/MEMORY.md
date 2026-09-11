@@ -3,7 +3,7 @@
 - [No Co-Authored-By Claude trailer](no-claude-coauthor-trailer.md) — leave it out of every commit message here; it shows up in GitLab's pipeline/MR views
 - [GitLab 14.6 API limits](gitlab-14-6-api-limits.md) — project id 127; no token-self-revoke, no way to delete refs/merge-requests, master unprotected
 - [GitLab API token](gitlab-api-token.md) — the long-lived PAT to use for all API calls here; never revoke it (SourceTree uses it), and don't bother trying git's cached credential
-- [Reply in Traditional Chinese](language-preference-zh-tw.md) — use 台灣繁體中文 (not Simplified) for Chinese replies in this project
+- [一律台灣繁體中文與台灣用詞](language-preference-zh-tw.md) — 範圍含 commit message、文件、註解，不只對話；英文直譯要當心，先照 repo 既有詞彙不要自創
 - [Check the docs after every change](check-docs-after-changes.md) — six markdown files hardcode counts and claims that go stale silently; grep them and report, don't wait to be asked
 - [Uncommitted work lives in this tree](uncommitted-work-and-recovery.md) — never `git checkout --` a file here; %TEMP%\mutate-* holds full tree copies if you already did
 - [CAN net names are swapped on the schematic](can-net-names-swapped-on-schematic.md) — VS-94G008 標的 OBD_CAN 其實是雷達(CAN0/J3 pin 3/4)，韌體才是對的，別去「修正」它
@@ -11,5 +11,6 @@
 - [程式碼一律寫成 MISRA C 合規](misra-c-compliant-code.md) — 第一版就要合規（10.4/12.2/14.4/15.6、`u` 尾綴），cppcheck 基準是只進不退的棘輪
 - [燒 Combine 會讓晶片加密](bootloader-fsec-secures-the-part.md) — FSEC=0xFF 在 reset 生效，VSCode 那兩組設定是純燒錄器不是除錯器；load 沒跑完別中止，會留下空白晶片
 - [這台機器的計時不可信](build-machine-timing-unreliable.md) — 建置會間歇性慢 10~100 倍；量測一定要量兩次且確認機器沒別的負載，長指令一律背景執行別放生
-- [拔雷達到報 Error 的 24 秒待 PM 決定](radar-error-delay-pending-pm.md) — 2026-08-21 起等客戶給秒數，在那之前不要動 RADAR_RST_CNT
 - [這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
+- [拔雷達不重試的測試版](radar-retry-switch-test-build.md) — PM 2026-09-07 拍板，開關是 RADAR_RETRY_EN（關掉不是刪掉）；出貨前要先解掉 §2-5 誤發報
+- [Commit 前先讓我看過](show-commit-before-committing.md) — 攤出完整訊息與納入清單、等同意才執行；**每次還要先問需不需要改版號**（FW_VER 低 6 位，94.8.254.0 b<n>）；多行訊息用 heredoc 不要用 PowerShell here-string

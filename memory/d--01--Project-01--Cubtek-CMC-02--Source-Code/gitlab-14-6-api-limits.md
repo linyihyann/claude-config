@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: dccf2515-8a00-4979-8359-52ee77ba80de
-  modified: 2026-08-25T05:41:53.086Z
+  modified: 2026-09-07T04:05:10.492Z
 ---
 
 The GitLab behind `https://10.10.2.6` (also `rdgitlab.com`) is **14.6.1-ee**, revision
@@ -36,6 +36,11 @@ Things established by testing against it on 2026-08-07, all of which cost time t
 - `PUT /projects/:id` needs an explicit `Content-Type: application/json` header, otherwise it
   answers `415 "The provided content-type '' is not supported"`. `POST /protected_branches`
   takes query-string parameters fine without one.
+
+- **這個 repo 只有使用者一個人在用**（2026-09-07 本人確認）。所以重寫歷史／force push
+  不會弄壞別人的本機——技術風險低。**但這不等於「可以隨便重寫」**：同一天掃出 5 個
+  master 上的 commit 訊息有用詞問題，使用者評估「換到的只有 7 個詞」之後決定**不改**。
+  判斷順序是先問「改了換到什麼」，不是先問「技術上做不做得到」。
 
 See [[gitlab-runner-tls-blocked]] for how the runner reaches this server, and
 [[no-claude-coauthor-trailer]] for the history rewrite that turned all of the above up.
