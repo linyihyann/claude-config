@@ -66,6 +66,7 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 | `D:\01. Project\02. Hino 500 Heavy` | **2 Hino 500 Heavy 控制器** |
 | `D:\01. Project\00. Mario\01. Source Code\94A010_BUS_77G` | **3 控制器**（重構計畫） |
 | `D:\01. Project\00. Mario\01. Source Code\S32DS_VS_94G002_bootloader` | **3 控制器** |
+| `D:\01. Project\98. firmware-workflow` | **3 控制器**（工作流導入計畫與跨專案的流程規範，純文件 repo） |
 
 > ⚠️ **HINO 有兩份 clone，同 remote（`controller-hino-500-heavy`）。**
 > 掃 `D:\01. Project\02. Hino 500 Heavy`——那是現在在動的那份。
@@ -86,17 +87,21 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 
 | 順序 | 文件 | 對應週報列 |
 |---|---|---|
-| 先 | `...\Cubtek_CMC\02. Source Code\S32DS_VS_94G002_1u03\docs\ci-standardization.md` | **3 控制器**（CI／基礎建設） |
-| 後 | `...\94A010_BUS_77G\docs\refactor_plan.md` | **3 控制器**（94A010_BUS_77G 重構） |
+| 最先 | `D:\01. Project\98. firmware-workflow\workflow-adoption-plan.md`（repo `ci/firmware-workflow`，2026-09-11 起） | **3 控制器**（工作流導入：HIL 測試台、發版鏈、審查規則） |
+| 再來 | `...\Cubtek_CMC\02. Source Code\S32DS_VS_94G002_1u03\docs\ci-standardization.md` | **3 控制器**（CI／基礎建設） |
+| 最後 | `...\94A010_BUS_77G\docs\refactor_plan.md` | **3 控制器**（94A010_BUS_77G 重構） |
 
-**`ci-standardization.md` 裡的內容全部做完，才進 `refactor_plan.md`。**
-兩份 backlog 都掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
+**2026-09-14 到 10-08 這一個月，先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才進
+`ci-standardization.md`，那份全部做完才進 `refactor_plan.md`。**
+三份 backlog 都掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 backlog 文件**——前者由客戶需求驅動，
 後者跟著發行與 onboarding 走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄。
 
 排的時候：
 
+0. **先讀 `workflow-adoption-plan.md` §三的週表與 §九最後一列（估時太緊時砍的順序）**——
+   整份不到 30KB，可以整份讀。§十是月底要對的驗收清單，§附錄 D 是每週五要對的四個問題。
 1. **讀 `ci-standardization.md` §十一「後續順序」** —— 那張表已經排好順位並寫了理由，
    照著走。注意**未排號的項目不代表不重要**：`.gitlab-ci.yml` 去專案化沒有編號，
    但文件明寫「做④之前要收掉」，所以它其實排在 ③④ 前面。
