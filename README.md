@@ -13,6 +13,9 @@ install.ps1            這支腳本負責上面三件事
 
 - **skills** — `host-test-framework`、`release-package`、`weekly-report`
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
+- **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
+  放跨專案的通用規則：commit 訊息風格、commit/push 前要先確認、對外文件用語（不用棘輪等行話）。
+  slug 是 home 路徑編出來的，所以**另一台機器的 Windows 帳號也要是 `02172`** 才會對上
 
 專案自己的 `CLAUDE.md`（`D:\01. Project\...\CLAUDE.md`）不在這裡，
 它跟著各專案的 repo 走。

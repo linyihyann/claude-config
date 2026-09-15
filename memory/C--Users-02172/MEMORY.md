@@ -1,0 +1,3 @@
+- [Commit 訊息風格](commit-message-style.md) — Conventional Commits 格式，內容簡短扼要、條列重點
+- [提交前要先確認](confirm-before-commit-push.md) — commit 與 push 都要先列清單等點頭，不可自行執行
+- [不用「棘輪」這個詞](no-ratchet-jargon.md) — 對外文件用白話寫「只准減不准增」，術語先問主管看不看得懂
