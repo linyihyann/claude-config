@@ -1,6 +1,6 @@
 ---
 name: host-test-framework
-description: 把 tools/ 這套主機端韌體測試框架（真韌體原始碼 + 假周邊 + 虛擬時鐘 + mutation 反向驗證 + CI 閘門）移植到另一個韌體專案，或在已經有它的專案裡新增一個測試。Use whenever the user asks to 移植/搬 測試框架、tools 給別的專案用、新專案要加主機端測試、新增一個 BSW 測試、寫 mutant, or to port / reuse tools/test in another firmware repo, set up host-side firmware tests, or onboard a new S32K/S32DS project onto this CI.
+description: 把 tools/ 這套主機端韌體測試框架（真韌體原始碼 + 假周邊 + 虛擬時鐘 + mutation 反向驗證 + CI 檢查）移植到另一個韌體專案，或在已經有它的專案裡新增一個測試。Use whenever the user asks to 移植/搬 測試框架、tools 給別的專案用、新專案要加主機端測試、新增一個 BSW 測試、寫 mutant, or to port / reuse tools/test in another firmware repo, set up host-side firmware tests, or onboard a new S32K/S32DS project onto this CI.
 ---
 
 # 主機端韌體測試框架：移植與擴充
@@ -25,7 +25,7 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 
 | 層 | 檔案 | 移植時 |
 |---|---|---|
-| **A 引擎** | `ci/checks.py`、`ci/check_size.py`、`ci/lint_ci_yaml.py`、`ci/cppcheck_to_codequality.py`、`ci/tests/test_checks.py`、`ci/hooks/*`、`test/runner.c`、`test/mutate.py`、`test/dbc/{gen_dbc.py,dbc.c,dbc.h}`、`test/harness/harness.{c,h}` | **原封不動複製，不准改**。裡面零專案字串，多數還有閘門守（見第七節；`dbc/dbc.{c,h}` 不在掃描名單內，但它們本來就是通用的 DBC 存取層） |
+| **A 引擎** | `ci/checks.py`、`ci/check_size.py`、`ci/lint_ci_yaml.py`、`ci/cppcheck_to_codequality.py`、`ci/tests/test_checks.py`、`ci/hooks/*`、`test/runner.c`、`test/mutate.py`、`test/dbc/{gen_dbc.py,dbc.c,dbc.h}`、`test/harness/harness.{c,h}` | **原封不動複製，不准改**。裡面零專案字串，多數還有檢查擋著（見第七節；`dbc/dbc.{c,h}` 不在掃描名單內，但它們本來就是通用的 DBC 存取層） |
 | **B 平台** | `test/fake/fake_hw.{c,h}`、`fake_flash.{c,h}`、`fake_can.h`（約 850 行含 `fake_firmware.c`） | 同一顆 MCU（S32K144）直接複製；**換 MCU 要重寫這層** |
 | **C 專案** | `ci/project.json`、`test/Makefile`、`test/harness/board_<PCB>.c`、`test/fake/fake_firmware.c`、`test/tests/*`、`test/mutants.json`、各基準 JSON | **每案重寫，這裡才是真正要花腦力的地方** |
 
@@ -43,7 +43,7 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 - 主機編譯器（`C:\MinGW\bin\gcc.exe`）、任一個 `make`（S32DS 內附的 msys make 即可）、`python`。
 - **`C:\MinGW\bin` 必須在 PATH 上**，只給 gcc 的絕對路徑不夠——見第五節第 1 條。
 - 目標韌體是否為 **Cortex-M / ILP32**：`-m32` 是為了讓 host 跟目標同一個資料模型，
-  結構佈局與 bitfield 打包才會一致。不是的話這套的斷言基礎要重新想。
+  結構佈局與 bitfield 排列才會一致。不是的話這套的斷言基礎要重新想。
 
 ### 1. 複製 `tools/` 整棵樹過去
 
@@ -52,18 +52,18 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 ### 2. 立刻跑 `python tools/ci/checks.py selftest`
 
 **在改任何東西之前跑。** 這是唯一能驗證「複製過來的引擎是完好的」的辦法——複製、改名、
-換行字元轉換都可能讓某個閘門安靜地不再判定，而那不會有編譯錯誤。
+換行字元轉換都可能讓某個檢查安靜地不再判定，而那不會有編譯錯誤。
 
 ### 3. 刪掉上一個專案的基準檔（這步最容易被跳過，也最貴）
 
-**照抄過來的基準檔是全綠的，只是它量的是別的專案。** 症狀不是紅燈，是「閘門看起來都在，
+**照抄過來的基準檔是全綠的，只是它量的是別的專案。** 症狀不是紅燈，是「檢查看起來都在，
 而且全綠」。
 
 | 檔案 | 照抄過來會怎樣 |
 |---|---|
-| `ci/cppcheck_baseline.json` | 直接繼承別人的數千筆容忍額度——棘輪還在轉，起點在別人的山頂上 |
+| `ci/cppcheck_baseline.json` | 直接繼承別人的數千筆容忍額度——規則還在運作，起點是別人的違規數 |
 | `ci/flash_layout.json` | 鎖的是別人的 `SYS_CONFIG`，你的結構怎麼移動都不會被擋 |
-| `ci/size_budget.json` | 太寬＝等於沒閘門；太緊＝每個 commit 都紅然後被繞過 |
+| `ci/size_budget.json` | 太寬＝等於沒檢查；太緊＝每個 commit 都紅然後被繞過 |
 | `ci/warning_baseline.json` | 在量別人的編譯警告 |
 | `test/mutants.json` | `find` 是逐字比對別人的原始碼，一條都不會命中（**這個算幸運，它至少會吵**） |
 | DBC / 需求確認表 | 是另一台車的訊號與需求 |
@@ -81,7 +81,7 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
    指向韌體自己宣告的符號。抄第二份就是第二個要同步的東西。
 3. **找不到設定要大聲失敗**，不要用預設值跑。
 
-`portability.project_tokens` 填新專案的 PCB／客戶變體巨集名——那是可攜性閘門用來確認
+`portability.project_tokens` 填新專案的 PCB／客戶變體巨集名——那是可攜性檢查（掃到專案字串就 FAIL）用來確認
 「這些名字沒有漏回引擎層」的依據。
 
 ### 5. 改 `tools/test/Makefile`（**不歸 `checks.py` 管，改 `project.json` 不會影響它**）
@@ -99,7 +99,7 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 **`FW_MODULES` 的取捨是有內容的，不是抄一抄就好。** 判準：**卡在硬體交握上、主機端永遠等不到的
 才換成假件，它上面的邏輯一律用真的**。本專案 `flash.c` 刻意不在裡面（它 `while` 等 `FSTAT.CCIF`），
 由 `fake_flash.c` 頂替，好讓上面的 `log.c` 真的跑；`timer.c` 則刻意留在真的那一側，因為
-「哪一側的燈接哪個 FTM 通道」正是最該被測到的那類缺陷。
+「哪一側的燈接哪個 FTM 通道」正是最該被測到的那類錯誤。
 
 ### 6. 改 `tools/test/fake/fake_firmware.c`
 
@@ -107,7 +107,7 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 這是清單裡最容易一次弄對的一項——連結器會逐個告訴你少了什麼。
 
 裡面也放**資料擁有者**（`sys`、`sys_cfg` 這些全域狀態）與可以照抄的小函式。本專案把
-`can.c` 的 `CAN_fifo_buf_get()` 逐行照抄過來，訊框因此能走真的產線路徑進解碼器；
+`can.c` 的 `CAN_fifo_buf_get()` 逐行照抄過來，封包因此能走真的產線路徑進解碼器；
 **FIFO 以下（郵箱過濾器、ID 遮罩、鮑率、bus-off）依然不存在，測試不能拿來當那些的證據。**
 
 ### 7. 寫 `tools/test/harness/board_<PCB>.c`（照 `board_94G008.c` 改，約 150 行）
@@ -128,13 +128,13 @@ RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後�
 - **階段一**：`hw_boot()` + 一個「開機自檢燈亮 N 秒」的測試。這一個綠了，代表建置、假周邊、
   排程表、腳位對應**四件事同時是對的**——這是移植的真正驗收點。
 - **階段二**：把需求文件逐列翻成測試。
-- **階段三**：mutants、CI 閘門。
+- **階段三**：mutants、CI 檢查。
 
 寫法見第三節。
 
 ### 9. 寫 `tools/test/mutants.json`
 
-跟著測試一條一條寫。`mutate.py --coverage` 這道閘門會逼你寫完。
+跟著測試一條一條寫。`mutate.py --coverage` 這道檢查會逼你寫完。
 
 ### 10. 重新產生基準檔
 
@@ -147,9 +147,9 @@ python tools/ci/checks.py toolchain --update-golden      # 只在換機器/換�
 ```
 
 `ci/size_budget.json` **沒有產生器，是手寫的**：拿第一次成功建置的實測值**加餘裕**。
-卡在實測值上的閘門會每個 commit 都紅，然後就被繞過了。
+卡在實測值上的檢查會每個 commit 都紅，然後就被繞過了。
 
-**每一次放寬或重錄基準都要獨立 commit**，讓「閘門被調鬆了」在歷史裡看得見。
+**每一次調高或重錄基準都要獨立 commit**，讓「檢查標準被調低了」在歷史裡看得見。
 
 ### 11. git 設定（三件不會自己出現的事）
 
@@ -217,7 +217,7 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 
 - `find` 必須在檔案裡**恰好出現一次**。錨點漂走的 mutant 會靜默地停止測試任何東西。
 - 判定是**雙向精確比對**：`kills` 裡的測試活下來 = `SURVIVED`（測試沒在做它宣稱在做的事）；
-  `kills` 以外的測試也死了 = `COLLATERAL`（放寬 `kills` 或縮小 mutant）。
+  `kills` 以外的測試也死了 = `COLLATERAL`（擴大 `kills` 或縮小 mutant）。
 - 跑 `python tools/test/mutate.py --filter <id>` 驗一下，確認它真的紅。
 
 ---
@@ -231,15 +231,15 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 | 韌體原始碼不為測試而改 | 測到的就不是出貨的那份程式碼了 |
 | `-include fake/fake_hw.h` 強制注入 | 韌體會去存取真的周邊位址 |
 | 假周邊先 include 真 CMSIS 再重導巨集 | 暫存器佈局／bit mask 不再與目標逐位元相同 |
-| `-m32` | 結構佈局與 bitfield 打包跟目標不一致 |
-| 輸出從假暫存器讀回，不透過 mock | 「哪一側接哪個通道」這類缺陷會被藏起來 |
+| `-m32` | 結構佈局與 bitfield 排列跟目標不一致 |
+| 輸出從假暫存器讀回，不透過 mock | 「哪一側接哪個通道」這類錯誤會被藏起來 |
 | 每個測試一個行程 | 韌體約 140 個函式內 `static` 沒有 init 會重設，第一個測試污染第二個 |
 | `-MMD -MP` 標頭相依 | 改常數後舊 `.o` 留著，套件對著沒在編的韌體回報 PASS |
-| roster 全覆蓋閘門（`mutate --coverage`） | 「測試有被反向驗證過」會退化成「曾經有過」 |
+| roster 全覆蓋檢查（`mutate --coverage`） | 「測試有被反向驗證過」會退化成「曾經有過」 |
 
 ---
 
-## 五、會踩到的坑（每一條都實際發生過）
+## 五、會遇到的問題（每一條都實際發生過）
 
 1. **`C:\MinGW\bin` 掉出 PATH，症狀完全不指向 PATH。** gcc 會去 `libexec/` 叫 `cc1.exe`，
    而**那支要靠 PATH 找 `libgmp-10.dll`／`libmpfr-4.dll`／`libmpc-3.dll`／`libisl-15.dll`**。
@@ -249,11 +249,11 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 2. **DBC glob 要指名檔名家族。** 裸 `*.dbc` 會撈到別條匯流排的檔案，而那些檔名常有空格，
    make 把它拆成兩個字、整個建置死在「找不到 `V1.0.dbc` 這個目標」。
 3. **標頭檔的 mutant 需要 clean rebuild。** Makefile 的韌體規則沒有標頭相依時，改 `.h` 之後
-   `make` 看不出要重建什麼——症狀跟「測試沒抓到缺陷」一模一樣。`mutate.py` 已經對非 `.c`
+   `make` 看不出要重建什麼——症狀跟「測試沒發現錯誤」一模一樣。`mutate.py` 已經對非 `.c`
    的 mutant 強制 `clean build`，**還原之後再 clean 一次**，別把這段拿掉。
 4. **`g_task_slots[]` 是 `main.c` 的手抄副本，這是已知缺口。** 改了 `main.c` 的排程表，
    測試不會知道（`main.c` 沒有被編進測試）。移植時要在 board 檔的註解裡把這件事寫下來。
-5. **`SURVIVED` 有兩種讀法，先分清楚是哪一種**：測試沒能力抓到（修測試），或
+5. **`SURVIVED` 有兩種讀法，先分清楚是哪一種**：測試沒能力發現（修測試），或
    **mutant 從來沒被執行到**（修 mutant）。曾經把 mutant 放在訊息解碼的某個 `case` 裡，
    而那個 `case` 在該情境下根本不會執行——**沒有生效的 mutant 不會抱怨，它只會安靜地給出
    「測試沒用」這個結論**。
@@ -269,7 +269,7 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 
 | 差異 | 要動什麼 |
 |---|---|
-| **換 MCU** | 重寫 Layer B 的 `fake/`（約 850 行）。作法照舊：先 include 真 CMSIS，再 `#undef` + 重導周邊實例巨集；`ENABLE/DISABLE_INTERRUPTS()` 之類的內嵌組語要中和掉。其餘六～八道閘門照樣能跑 |
+| **換 MCU** | 重寫 Layer B 的 `fake/`（約 850 行）。作法照舊：先 include 真 CMSIS，再 `#undef` + 重導周邊實例巨集；`ENABLE/DISABLE_INTERRUPTS()` 之類的內嵌組語要中和掉。其餘六～八道檢查照樣能跑 |
 | **換 PCB（同 MCU）** | 只寫一個新的 `board_<PCB>.c`。這正是那個檔案存在的理由 |
 | **沒有 DBC** | `TEST_SRC`／`INCLUDES` 拿掉 `dbc/`，刪掉 `$(DBC_HDR)` 規則。期望值改從協定文件來，並在測試檔頭寫明依據 |
 | **沒有 bootloader** | `project.json` 的 `manifest` 省略 `bootloader_dir` 即可（會誠實記成 `"present": false`）；`image.combine` 那組斷言整段不適用 |
@@ -278,7 +278,7 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 
 ---
 
-## 七、可攜性本身有閘門守著，不要繞過它
+## 七、可攜性本身有檢查擋著，不要繞過它
 
 `tools/ci/tests/test_checks.py` 的 `EngineLayerIsPortable` 掃 18 個檔案，禁止引擎層出現
 `app_root` 與 `portability.project_tokens` 裡的名字（`fake/` 與 `harness/` 是**列目錄走訪**的，
@@ -286,5 +286,5 @@ python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第�
 讓腳位、排程表與變體名字有地方住。
 
 **寫死的專案名在寫它的專案裡永遠不會失敗，只會在下一個專案裡安靜地不再匹配。**
-所以這是閘門，不是 review 習慣。要在引擎層加東西而它需要知道專案的名字，答案一律是
+所以這是檢查，不是 review 習慣。要在引擎層加東西而它需要知道專案的名字，答案一律是
 **加進 `project.json`**，不是加一個字串。
