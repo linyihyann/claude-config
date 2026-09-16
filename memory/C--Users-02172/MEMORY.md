@@ -1,3 +1,17 @@
 - [Commit 訊息風格](commit-message-style.md) — Conventional Commits 格式，內容簡短扼要、條列重點
 - [提交前要先確認](confirm-before-commit-push.md) — commit 與 push 都要先列清單等點頭，不可自行執行
-- [不用「棘輪」這個詞](no-ratchet-jargon.md) — 對外文件用白話寫「只准減不准增」，術語先問主管看不看得懂
+- [回覆用台灣繁體中文](reply-in-taiwan-traditional-chinese.md) — 所有回覆與說明都用台灣繁體中文及台灣用語
+- [台灣用語對照](taiwan-chinese-wording.md) — 中文一律台灣用語，附常見對照（軟體／程式／函式／資料…）；repo 內容與回覆都適用
+- [白話寫法](plain-language-writing.md) — 寫到團隊每個人都看得懂，不用炫的或冷僻的說法
+- [禁用詞清單](no-ratchet-jargon.md) — 棘輪、坑、閘門、抓到、缺陷、砍、放寬、打包、訊框等不用，寫「它做了什麼」；文件與對話回覆都適用
+- [repo 裡不留 AI 字樣](no-ai-references-in-repos.md) — commit、程式碼、文件都不寫 AI／助理相關字樣
+- [C 程式要符合 MISRA C:2012](misra-c-compliance-required.md) — 交出去前先在本機跑 checks.py lint --misra，新發現要是空的
+- [週報檔案只留本機](weekly-report-stays-local.md) — md／spec.json／xlsx 放 D 槽，不進 GitLab
+- [內網風險態度](internal-network-risk-posture.md) — 10.10.2.6 視為純內網，憑證出現在對話裡提醒一次就繼續
+- [GitLab 受保護分支實況](gitlab-protected-branches.md) — 哪些主線受保護、force push 看 allow_force_push、ci-common main 現在 Maintainers 可直接推
+- [firmware-workflow repo](firmware-workflow-repo.md) — ci/firmware-workflow（project 135）放導入計畫與跨專案流程文件，是週計畫的待辦來源
+- [claude-config 用 junction 掛進 ~/.claude](claude-config-repo-is-junctioned.md) — skills 與 memory 目錄都指向 D:\claude-config，改了就是 repo 的工作樹變更；D182 專屬的 memory 不追蹤
+- （D182 專屬）[這台是 D182](this-machine-is-d182.md) — 同時是 GitLab CI runner 主機，C:\GitLab-Runner 是正在服務的環境
+- （D182 專屬）[GitLab 走 SSH](gitlab-access-over-ssh-on-d182.md) — HTTPS 憑證在這台驗不過也沒管理員權限，git 一律用 SSH
+- （D182 專屬）[glab CLI](glab-cli-on-d182.md) — 已登入 10.10.2.6；設定檔位置、skip_tls_verify 要留著、API 路徑不加開頭斜線
+- （D182 專屬）[clang-format 固定版本 23.1.1](clang-format-pinned-via-pip.md) — 開發側走 pip，CI 側釘在 C:\GitLab-Runner\tools；升版三件事一起做
