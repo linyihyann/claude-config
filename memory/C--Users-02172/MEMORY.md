@@ -9,6 +9,7 @@
 - [週報檔案只留本機](weekly-report-stays-local.md) — md／spec.json／xlsx 放 D 槽，不進 GitLab
 - [內網風險態度](internal-network-risk-posture.md) — 10.10.2.6 視為純內網，憑證出現在對話裡提醒一次就繼續
 - [GitLab 受保護分支實況](gitlab-protected-branches.md) — 哪些主線受保護、force push 看 allow_force_push、ci-common main 現在 Maintainers 可直接推
+- [CMC test/auto-version 不合併](cmc-test-auto-version-stays-unmerged.md) — 自動版號試驗分支，留在遠端不進 master，盤點時不列待辦
 - [firmware-workflow repo](firmware-workflow-repo.md) — ci/firmware-workflow（project 135）放導入計畫與跨專案流程文件，是週計畫的待辦來源
 - [claude-config 用 junction 掛進 ~/.claude](claude-config-repo-is-junctioned.md) — skills 與 memory 目錄都指向 D:\claude-config，改了就是 repo 的工作樹變更；D182 專屬的 memory 不追蹤
 - （D182 專屬）[這台是 D182](this-machine-is-d182.md) — 同時是 GitLab CI runner 主機，C:\GitLab-Runner 是正在服務的環境
