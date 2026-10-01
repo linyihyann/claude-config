@@ -1,17 +1,19 @@
 # claude-config
 
-Claude Code 的個人設定（skills、專案 memory、settings），在 N442 和 D182 之間共用。
+Claude Code 的個人設定（skills、所有專案共用的規則、專案 memory、settings），在 N442 和 D182 之間共用。
 
 ## 內容
 
 ```
 settings.json          →  ~/.claude/settings.json          （複製）
 skills/                →  ~/.claude/skills/                （junction）
+rules/                 →  ~/.claude/rules/                 （junction）
 memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
-install.ps1            這支腳本負責上面三件事
+install.ps1            這支腳本負責上面四件事
 ```
 
 - **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）
+- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
   放跨專案的通用規則：commit 訊息風格、commit/push 前要先確認、對外文件用語（不用棘輪等行話）。
@@ -20,9 +22,9 @@ install.ps1            這支腳本負責上面三件事
 專案自己的 `CLAUDE.md`（`D:\01. Project\...\CLAUDE.md`）不在這裡，
 它跟著各專案的 repo 走。
 
-使用者層級的 `~/.claude/CLAUDE.md` 也不在這裡。它只寫 `coding-rules` skill 的用法：
-寫程式前先載入、程式寫法的規則寫進這個 skill、改 `.c`／`.h` 只用 Edit／Write。
-新機器要自己補上這個檔。
+使用者層級的 `~/.claude/CLAUDE.md` 不再使用。它是單一檔案，不能用 junction 同步，
+原本的內容已經搬到 `rules/`（`~/.claude/rules/` 裡的檔案作用跟它相同）。
+所有專案共用的新規則，在 `rules/` 新增一個 `.md` 檔；程式寫法的規則則寫進 `coding-rules` skill。
 
 `coding-rules` 搭配一個 hook（`skills/coding-rules/hooks/require_coding_rules.py`）：
 用 Edit／Write 改 `.c`／`.h` 之前，這次對話沒有載入過 `coding-rules` 就擋下。
@@ -57,7 +59,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到四個 skill，
+裝完重開 Claude Code。`/skills` 應該看得到四個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，
@@ -65,7 +67,7 @@ cd D:\claude-config
 
 ## 日常怎麼用
 
-skills 和 memory 是 junction，**在 Claude Code 裡改了就等於改到 repo**，
+skills、rules 和 memory 是 junction，**在 Claude Code 裡改了就等於改到 repo**，
 不用再跑 install.ps1：
 
 ```powershell
@@ -82,7 +84,7 @@ cd D:\claude-config
 git pull
 ```
 
-pull 完新的 skill 和 memory 立刻生效。唯一的例外是**新專案第一次出現 memory**
+pull 完新的 skill、rule 和 memory 立刻生效。唯一的例外是**新專案第一次出現 memory**
 時，另一台需要再跑一次 `install.ps1` 幫那個新 slug 建 junction。
 
 `settings.json` 是複製不是連結，改過之後要手動複製回 repo：
@@ -90,6 +92,19 @@ pull 完新的 skill 和 memory 立刻生效。唯一的例外是**新專案第�
 ```powershell
 Copy-Item "$env:USERPROFILE\.claude\settings.json" D:\claude-config\settings.json
 ```
+
+## 已經裝過的機器：補上 rules
+
+`rules/` 是後來才加的。已經裝過的機器 `git pull` 之後，在 PowerShell 執行一次：
+
+```powershell
+# 舊的 CLAUDE.md 內容已經搬到 rules/，先改名備份，免得同一份規則讀兩次（沒有這個檔就略過這行）
+Rename-Item "$env:USERPROFILE\.claude\CLAUDE.md" "CLAUDE.md.bak"
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\rules" -Target D:\claude-config\rules
+```
+
+不要為了這件事重跑整支 `install.ps1`：它會用 repo 的 `settings.json` 覆蓋本機的檔案，
+本機才有的設定（例如 hook）會不見，只留在 `.bak` 備份裡。
 
 ## 兩個不在 repo 裡的檔案
 

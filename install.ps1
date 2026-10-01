@@ -4,8 +4,8 @@
     把這個 repo 裡的 Claude Code 設定接到本機的 ~/.claude。
 
 .DESCRIPTION
-    skills 和每個專案的 memory 目錄都改成指向 repo 的 junction，
-    所以在 Claude Code 裡新增/修改 skill 或 memory 就等於改 repo，
+    skills、rules 和每個專案的 memory 目錄都改成指向 repo 的 junction，
+    所以在 Claude Code 裡新增/修改 skill、rule 或 memory 就等於改 repo，
     只要 git commit / push 就同步得出去，不需要再跑一次這支腳本。
 
     settings.json 是單一檔案（檔案 symlink 在 Windows 需要管理員權限），
@@ -94,7 +94,7 @@ function Set-ClaudeJunction {
 }
 
 # --- 1. settings.json ------------------------------------------------------
-Write-Host "[1/3] settings.json"
+Write-Host "[1/4] settings.json"
 $srcSettings = Join-Path $RepoRoot 'settings.json'
 $dstSettings = Join-Path $ClaudeHome 'settings.json'
 if (Test-Path -LiteralPath $srcSettings) {
@@ -118,17 +118,27 @@ if (Test-Path -LiteralPath $srcSettings) {
 }
 
 # --- 2. skills -------------------------------------------------------------
-Write-Host "`n[2/3] skills"
+Write-Host "`n[2/4] skills"
 Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'skills') -Target (Join-Path $RepoRoot 'skills')
 
 # --- 3. 各專案的 memory ----------------------------------------------------
-Write-Host "`n[3/3] memory"
+Write-Host "`n[3/4] memory"
 $memRoot = Join-Path $RepoRoot 'memory'
 if (Test-Path -LiteralPath $memRoot) {
     foreach ($slug in Get-ChildItem -LiteralPath $memRoot -Directory) {
         $link = Join-Path $ClaudeHome "projects\$($slug.Name)\memory"
         Set-ClaudeJunction -Link $link -Target $slug.FullName
     }
+}
+
+# --- 4. 所有專案共用的規則 -------------------------------------------------
+# ~/.claude/rules/ 裡的 .md 每次對話開始都會讀，作用跟 ~/.claude/CLAUDE.md 相同。
+# CLAUDE.md 是單一檔案，不能用 junction，所以共用的規則放這裡
+Write-Host "`n[4/4] rules"
+Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'rules') -Target (Join-Path $RepoRoot 'rules')
+$oldClaudeMd = Join-Path $ClaudeHome 'CLAUDE.md'
+if (Test-Path -LiteralPath $oldClaudeMd) {
+    Write-Warning "  $oldClaudeMd 還在。共用的規則已改放 rules\，內容重複的話請刪掉或改名，免得同一份規則讀兩次"
 }
 
 # --- 收尾提醒 --------------------------------------------------------------
