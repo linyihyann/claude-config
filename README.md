@@ -11,7 +11,7 @@ memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
 install.ps1            這支腳本負責上面三件事
 ```
 
-- **skills** — `host-test-framework`、`release-package`、`weekly-report`
+- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
   放跨專案的通用規則：commit 訊息風格、commit/push 前要先確認、對外文件用語（不用棘輪等行話）。
@@ -19,6 +19,32 @@ install.ps1            這支腳本負責上面三件事
 
 專案自己的 `CLAUDE.md`（`D:\01. Project\...\CLAUDE.md`）不在這裡，
 它跟著各專案的 repo 走。
+
+使用者層級的 `~/.claude/CLAUDE.md` 也不在這裡。它只寫 `coding-rules` skill 的用法：
+寫程式前先載入、程式寫法的規則寫進這個 skill、改 `.c`／`.h` 只用 Edit／Write。
+新機器要自己補上這個檔。
+
+`coding-rules` 搭配一個 hook（`skills/coding-rules/hooks/require_coding_rules.py`）：
+用 Edit／Write 改 `.c`／`.h` 之前，這次對話沒有載入過 `coding-rules` 就擋下。
+hook 的設定只在本機的 `~/.claude/settings.json`，repo 裡的 `settings.json` 沒有，
+新機器要自己把下面這段加進 `~/.claude/settings.json`：
+
+```json
+"hooks": {
+  "PreToolUse": [
+    {
+      "matcher": "Edit|Write",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"C:/Users/02172/.claude/skills/coding-rules/hooks/require_coding_rules.py\"",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}
+```
 
 ## 第一次安裝（新機器）
 
@@ -31,7 +57,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到三個 skill，
+裝完重開 Claude Code。`/skills` 應該看得到四個 skill，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，
