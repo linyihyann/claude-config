@@ -12,3 +12,10 @@ __pycache__/
 
 # install.ps1 產生的備份
 *.bak.*
+
+# 只適用 D182 的 memory，不同步到其他電腦
+memory/C--Users-02172/this-machine-is-d182.md
+memory/C--Users-02172/clang-format-pinned-via-pip.md
+memory/C--Users-02172/gitlab-access-over-ssh-on-d182.md
+memory/C--Users-02172/glab-cli-on-d182.md
+memory/d--01--Project-01--Cubtek-CMC-02--Source-Code/this-machine-toolchain-layout.md

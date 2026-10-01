@@ -11,7 +11,7 @@
 - [GitLab 受保護分支實況](gitlab-protected-branches.md) — 哪些主線受保護、force push 看 allow_force_push、ci-common main 現在 Maintainers 可直接推
 - [CMC test/auto-version 不合併](cmc-test-auto-version-stays-unmerged.md) — 自動版號試驗分支，留在遠端不進 master，盤點時不列待辦
 - [firmware-workflow repo](firmware-workflow-repo.md) — ci/firmware-workflow（project 135）放導入計畫與跨專案流程文件，是週計畫的待辦來源
-- [claude-config 用 junction 掛進 ~/.claude](claude-config-repo-is-junctioned.md) — skills 與 memory 目錄都指向 D:\claude-config，改了就是 repo 的工作樹變更；D182 專屬的 memory 不追蹤
+- [claude-config 用 junction 掛進 ~/.claude](claude-config-repo-is-junctioned.md) — skills、rules 與 memory 目錄都指向 D:\claude-config，改了就是 repo 的工作樹變更；D182 專屬的 memory 列在 .gitignore
 - （D182 專屬）[這台是 D182](this-machine-is-d182.md) — 同時是 GitLab CI runner 主機，C:\GitLab-Runner 是正在服務的環境
 - （D182 專屬）[GitLab 走 SSH](gitlab-access-over-ssh-on-d182.md) — HTTPS 憑證在這台驗不過也沒管理員權限，git 一律用 SSH
 - （D182 專屬）[glab CLI](glab-cli-on-d182.md) — 已登入 10.10.2.6；設定檔位置、skip_tls_verify 要留著、API 路徑不加開頭斜線

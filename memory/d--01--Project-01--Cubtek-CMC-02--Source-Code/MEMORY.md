@@ -11,6 +11,6 @@
 - [程式碼一律寫成 MISRA C 合規](misra-c-compliant-code.md) — 第一版就要合規（10.4/12.2/14.4/15.6、`u` 尾綴），cppcheck 基準是只進不退的棘輪
 - [燒 Combine 會讓晶片加密](bootloader-fsec-secures-the-part.md) — FSEC=0xFF 在 reset 生效，VSCode 那兩組設定是純燒錄器不是除錯器；load 沒跑完別中止，會留下空白晶片
 - [這台機器的計時不可信](build-machine-timing-unreliable.md) — 建置會間歇性慢 10~100 倍；量測一定要量兩次且確認機器沒別的負載，長指令一律背景執行別放生
-- [這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
+- （D182 專屬）[這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
 - [拔雷達不重試的測試版](radar-retry-switch-test-build.md) — PM 2026-09-07 拍板，開關是 RADAR_RETRY_EN（關掉不是刪掉）；出貨前要先解掉 §2-5 誤發報
 - [Commit 前先讓我看過](show-commit-before-committing.md) — 攤出完整訊息與納入清單、等同意才執行；**每次還要先問需不需要改版號**（FW_VER 低 6 位，94.8.254.0 b<n>）；多行訊息用 heredoc 不要用 PowerShell here-string

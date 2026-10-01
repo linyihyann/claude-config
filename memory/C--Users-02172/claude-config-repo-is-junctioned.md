@@ -1,6 +1,6 @@
 ---
 name: claude-config-repo-is-junctioned
-description: ~/.claude/skills and most project memory dirs are junctions into D:\claude-config — editing them edits a git repo
+description: ~/.claude/skills, ~/.claude/rules and most project memory dirs are junctions into D:\claude-config — editing them edits a git repo
 metadata: 
   node_type: memory
   type: project
@@ -13,6 +13,9 @@ both) is mounted into `~/.claude` as **junctions**, set up 2026-09-01:
 
 - `~/.claude/skills` → `claude-config/skills`
 - `~/.claude/projects/<slug>/memory` → `claude-config/memory/<slug>` (5 slugs)
+- `~/.claude/rules` → `claude-config/rules` (since 2026-10-01): the rules for every project.
+  They used to be in `~/.claude/CLAUDE.md`, which is a single file and cannot be a junction,
+  so it is no longer used
 
 `settings.json` is a **copy**, not a link — changing it means copying back to the repo by
 hand, and `install.ps1` overwrites the local one from the repo.
@@ -22,16 +25,16 @@ in a git repo that gets pushed to a machine that is not this one.
 
 **How to apply:** before `git add -A` in that repo (the README's own daily workflow says
 exactly that), check `git status` for machine-local files. `.gitignore` covers the secrets
-(`gitlab-api-token.md`, `keys/`, `*.pem`), but **not** notes that are only true of D182 —
-`this-machine-toolchain-layout.md` is untracked there for that reason and should stay
-untracked. New project memory only reaches the other machine after `install.ps1` runs
+(`gitlab-api-token.md`, `keys/`, `*.pem`) and, since 2026-10-01, the five notes that are only
+true of D182 (this-machine-is-d182, clang-format, ssh, glab, and the CMC
+this-machine-toolchain-layout). A new note that is only true of one machine goes into
+`.gitignore` too, and its MEMORY.md line gets the （D182 專屬） prefix. New project memory only reaches the other machine after `install.ps1` runs
 there to junction the new slug.
 
 The `C--Users-02172` home-directory memory (this one included) **is also a junction**
-since 2026-09-15 (commit db259ab "feat(memory): 加入 home 目錄的通用規則 memory"). Only
-MEMORY.md and the four general-rule files are tracked; the D182-specific notes
-(glab, ssh, clang-format, this file…) sit untracked in the working tree — decide per file
-whether it should reach N442 before `git add`. Verified with `fsutil reparsepoint query`
+since 2026-09-15 (commit db259ab "feat(memory): 加入 home 目錄的通用規則 memory"). Its
+general-rule and reference notes are tracked; the D182-specific ones are in `.gitignore`
+(see above). Verified with `fsutil reparsepoint query`
 on 2026-09-16.
 
 **Not every project slug is linked.** As of 2026-09-07 there are 7 slugs under
