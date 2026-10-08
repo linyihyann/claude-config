@@ -20,11 +20,21 @@ description: 產出每週週報（對外 xlsx + 自用 Notion 格式詳細版 md
 > 「下週打算做什麼」，兩者都是**當週的快照**；待辦清單是**當前狀態**，兩件事不一樣。
 > 每次做完週報都要把待辦清單同步更新。
 
+> ⚠️ **D182 沒有 `01. Weekly Report` 與 `D:\00. To-do List\`**（2026-10-02 實測）。
+> 使用者會把當週要交的 xlsx 放在 `00. Report for myself`（2026-10-02 那份已填好其他列），
+> 在那一份上做外科式修改（見最後一節），不要用 `build_weekly_xlsx.py` 重建；待辦清單到另一台電腦更新。
+> 當週還沒有使用者提供的 xlsx 時（2026-10-08）：複製上週交出的那份成新日期的檔名，只替換「智慧號誌」那一格；
+> C2 那一格清成空白的「本週：／下週：」讓使用者填（不要留上週的內容），沒有進度的列維持原樣。
+
 > **對外週報是 .xlsx 不是 .docx**，即使指令說 docx 也一樣 —— 那個資料夾裡每一份都是 xlsx，
 > 內容是一張表格不是文件。要照範本走就得是 xlsx。若使用者確實要 docx，先問清楚再轉。
 
 > **兩份的內容都用四段式**（2026-09-11 起，主管的「高效週報撰寫」要求）：
 > 本週重點亮點 → 專案執行進度 → 遭遇問題與解法 → 下週目標。寫法見〈內容結構〉。
+>
+> **例外：xlsx 的「智慧號誌」那一格照使用者自己改過的寫法**（2026-10-02 交出的版本）：
+> 「本週：」下面編號條列，子項寫成「做了什麼 → 效益」（例如「修正更新的 4 個問題 → 避免更新失敗而須派人到現場」），
+> 接著「下週目標：」3 項左右；沒有亮點、問題這兩段。詳細版 md 仍用四段式。
 
 > **用詞一律台灣習慣**，不用中國大陸或香港說法。常踩的：模板→template／範本、清零→歸零、
 > 復位→復歸、代碼→程式碼、數據→資料、服務器→伺服器、內存→記憶體、固件→韌體、
@@ -50,7 +60,9 @@ description: 產出每週週報（對外 xlsx + 自用 Notion 格式詳細版 md
 
 ### 1. 界定週期
 
-上一份週報的日期**隔天** ～ 今天。上週報告當天的 commit 已經計入上週，不要重複。
+上一份週報**完成的時間** ～ 現在（2026-10-08 使用者指定：「從上週五 1 點後開始整理，整理到現在時間」）。
+上週報告寫完之後才做的 commit（例如 10/02 下午的 9 筆）沒有計入上週，要算進本週；寫完之前的已計入上週，不要重複。
+完成時間看上一份詳細版 md 與 xlsx 的 mtime，或直接問使用者。
 
 ```powershell
 Get-ChildItem "D:\03. Documents\01. Weekly Report" | Sort-Object Name -Descending | Select-Object -First 3 Name
@@ -93,6 +105,8 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 | `D:\01. Project\00. Mario\01. Source Code\94A010_BUS_77G` | **3 控制器**（重構計畫） |
 | `D:\01. Project\00. Mario\01. Source Code\S32DS_VS_94G002_bootloader` | **3 控制器**（⚠️ 2026-09-04 起：**這個 repo 沒有 remote**） |
 | `D:\01. Project\98. firmware-workflow`（⚠️ 2026-09-11 實測**資料夾是空的**，repo 只在 GitLab `ci/firmware-workflow`） | **3 控制器**（工作流導入計畫與跨專案的流程規範，純文件 repo） |
+| `D:\01. Project\smart-road-active-warning-system_controller`（remote `Enni/smart-road-active-warning-system_controller`，工作分支 `mqtt_issue`，A/B 用 `AB_Bank`） | **4 智慧號誌**（2026-10-02 加進這張表。⚠️ `D:\01. Project\V3_nonTrustZone` 是同一個 remote 的舊 clone，停在 9/03，不要掃。`D:\01. Project\smart-road-active-warning-system_controller_AB` 是同一個 repo 的 worktree（`AB_Bank`），用 `git log --all` 掃主 repo 就涵蓋，不要重複計算） |
+| `D:\01. Project\smart-road-active-warning-system_bootloader`（工作分支 `AB_Bank`，2026-10-05 起有原始碼） | **4 智慧號誌**（A/B bank 的 bootloader 端。2026-10-08 加進這張表；10/02 的 `9bbf486 up to git` 是 owner 的第一筆，不是我們的工作） |
 
 > ⚠️ **本機 clone 會落後遠端，而且不會告訴你。** 2026-09-11 實測 `99. ci-common` 本機停在 v2.5.1，
 > 遠端 `main` 已到 v3.2.0（差 15 版、兩天的工作）；`Controller_Refactor` 本機的 `origin/master` 也是舊的。
@@ -168,6 +182,12 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 backlog 文件**——前者由客戶需求驅動，
 後者跟著發行走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄；
 **沒有產品端進度就留空**。
+
+**第 4 列（智慧號誌）的 backlog 是 `smart-road-active-warning-system_controller\docs\MQTT斷線問題分析與修正.md` §7「待辦」**，
+不在上面的排序裡。排它的下週時讀 §7 的未勾選項與 §6.7 最後幾筆測試結果。2026-10-05 起還有 A/B bank 的 backlog：
+bootloader repo `V3_nonTrustZone_changegroup\docs\AB_bank更新.md` §8（驗證項目、待決定事項）、§10.7，與同目錄的 `AB_bank_app端修改.md`。
+修改範圍（2026-10-08 起）：app 端除了 `lora_cmd.c`、`flash.c`、`main.c` 都可以改，bootloader repo 除了 `Core/sx126x` 都可以改；
+這三個檔案的問題只能列給 owner（Enni，陳恩妮），不能排成自己的工作。
 
 排的時候：
 
@@ -259,6 +279,10 @@ python "$env:USERPROFILE\.claude\skills\weekly-report\scripts\build_weekly_xlsx.
 腳本會自己抓資料夾裡日期最新那份當範本，**只重寫 sharedStrings 與 sheetData**，
 其餘 zip entry 逐位元組原樣寫回 —— 樣式、欄寬、框線、列印設定全部保留。
 列高依行數自動算（15.75pt/行）。`#` 欄自動編號。寫入後會讀回驗證。
+
+> ⚠️ **15.75 pt/行只夠螢幕顯示，列印或轉 PDF 時最後一行會被切掉**（2026-10-02 用 Excel 匯出 PDF 實測，
+> 微軟正黑體 12pt 每行約需 18 pt）。另外，沒有 `customHeight="1"` 的列，Excel 開檔時會自己重算列高、
+> 忽略 `ht`。內容多的格子：列高設成「行數 × 18」並加上 `customHeight="1"`。腳本目前沒有這樣做。
 同名檔案預設不覆蓋（要取代加 `"overwrite": true`）。
 
 只有兩三格要改時，直接改也可以，但務必用同樣的手法（複製範本 → 換字串 → 調列高），
@@ -303,13 +327,15 @@ Notion 格式：表格、`>` callout、`- [ ]` checkbox、code block。
 
 欄位：`開案狀態 | # | 專案名稱 | 擔當vs團隊成員 | 本週進度vs下週規劃 | 檢核點/里程碑 | 備註`
 
-目前三列（`#` 依序遞增；2026-08-28 起由兩列拆成三列）：
+目前五列（`#` 依序遞增；2026-08-28 起由兩列拆成三列；2026-10-02 使用者的檔案已有第 4、5 列）：
 
 | # | 開案狀態 | 專案名稱 | 涵蓋 | backlog |
 |---|---|---|---|---|
 | 1 | 已開案 | 為昇科<br>CMC DH 控制器 | Cubtek_CMC 的**產品端**工作（雷達協定、需求、實車） | 無，客戶需求驅動 |
 | 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型的**產品端**工作：發行流程、版本交付、實車 | 無，跟著發行走 |
 | 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `workflow-adoption-plan.md`→`TEAM-ROLLOUT.md`→`ci-standardization.md`→`test-framework-scaling.md`→`refactor_plan.md` |
+| 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改） | `docs/MQTT斷線問題分析與修正.md` §7；bootloader repo `AB_bank更新.md` §8、§10.7 |
+| 5 | 未立案 | C2<br>（擔當：Scott、林義晏） | C2 軟體與 C2 Sensor。沒有 repo，內容由使用者提供，不要自己補 | 無 |
 
 > **CI、基礎建設與測試框架一律歸第 3 列「控制器」，不要放進為昇科或 Hino 那列**——
 > 即使程式碼住在 Cubtek_CMC 或 Hino 的 repo 裡。第 1、2 列只放那個產品自己的進度，
@@ -407,3 +433,15 @@ rich text 的 `<rPr>` 通常只是編輯痕跡（實測是 `Microsoft JhengHei U
 改別人動過的檔案時，**不要用 `build_weekly_xlsx.py` 整份重建**（它會用自己的 style
 規則覆蓋掉手調過的地方），改成只替換目標 `<si>` 的外科式修改，並加一道
 「換掉的格數不等於預期就中止、不寫入」的防呆。
+
+> 2026-10-02 使用者提供的檔案，style id 與腳本的 `DATA_STYLES` 不同（檔案：A 9、B～D 12、E 13、F 10、G 11、
+> 第一列 A 19；腳本：B～D 13、E 14、F 11、G 12、第一列 A 21），用腳本重建會套錯格式。
+> 那次的做法：確認目標 `<si>` 只被一格引用、原文是預期的內容，才替換文字與那一列的列高；
+> 寫入後比對其他 zip 項目逐 byte 相同，再用 Excel 唯讀開啟、匯出 PDF 看實際的樣子。
+>
+> 2026-10-08 用 Python `zipfile` 做同樣的事時遇到三個問題：
+> - `dst.writestr(info, data)` 直接用來源的 `ZipInfo`，寫入時會改掉它的位移與壓縮大小，之後再讀來源檔會出現
+>   `Bad CRC-32`。寫入時傳 `copy.copy(info)`，比對前重新開啟來源檔。
+> - 刪除列的 `ht=` 屬性要寫 `\sht="…"`（前面一定有空白），寫 `\s*ht=` 會把 `customHeight="1"` 切成 `customHeig`。
+> - 匯出 PDF 時，E 欄（寬 133）一行約 45 個中文字就會自動換行，換行的那幾行不在「行數 × 18」裡，最後幾行會被切掉。
+>   超過的句子改短，不要只加列高。
