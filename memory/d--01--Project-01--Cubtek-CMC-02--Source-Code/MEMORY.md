@@ -14,3 +14,6 @@
 - （D182 專屬）[這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
 - [拔雷達不重試的測試版](radar-retry-switch-test-build.md) — PM 2026-09-07 拍板，開關是 RADAR_RETRY_EN（關掉不是刪掉）；出貨前要先解掉 §2-5 誤發報
 - [Commit 前先讓我看過](show-commit-before-committing.md) — 攤出完整訊息與納入清單、等同意才執行；**每次還要先問需不需要改版號**（FW_VER 低 6 位，94.8.254.0 b<n>）；多行訊息用 heredoc 不要用 PowerShell here-string
+- [tab 縮排舊函式插程式碼，格式檢查會不通過](format-gate-tab-functions-prep-commit.md) — 先開純重排的 prep commit，用 hash-object/update-index 從 scratch 暫存不動工作樹；subject 上限 72 顯示欄（中文算 2）
+- [測試要先攤開狀態 × 事件矩陣](tests-must-cover-state-event-matrix.md) — 不從乾淨開機測單一功能、要跨過計時器、斷言從需求與不變量寫不從自己的設計寫；2026-09-21 六個上機問題全是選題的洞
+- [P&E 探棒 attach 讀板子](pemicro-attach-peek.md) — 不加 `-attachonly` 會 reset 板子；console server 沒有不 reset 的 halt，RAM 快照倒是能撐過 reset
