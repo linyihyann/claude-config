@@ -19,3 +19,7 @@ memory/C--Users-02172/clang-format-pinned-via-pip.md
 memory/C--Users-02172/gitlab-access-over-ssh-on-d182.md
 memory/C--Users-02172/glab-cli-on-d182.md
 memory/d--01--Project-01--Cubtek-CMC-02--Source-Code/this-machine-toolchain-layout.md
+
+# Claude Code 從帳號同步下來的官方 skill 與它移出的舊版，由程式自己管理
+skills/synced/
+skills/.trash/
