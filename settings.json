@@ -7,5 +7,31 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/check_after_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
   }
 }
