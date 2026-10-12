@@ -9,6 +9,8 @@ description: "產出或修改程式碼時一律遵守的寫法規則，所有專
 
 用 Edit／Write 改 `.c`／`.h` 之後，`hooks/check_after_edit.py` 會檢查這次新加入的禁用函式；專案有 `.clang-format` 時，也會排版這次改動的行（`.clang-format-ignore` 列出的檔案不排）。hook 回報問題時依訊息修正，不用關閉檢查的方式繞過；hook 排版過的檔案，再修改前以檔案目前的內容為準。
 
+repo 根目錄有 `.coding-rules.json` 時，`git commit`、`git push` 前的 hook（`githooks/`，執行 `tools/check_changes.py`）會檢查它列出的韌體目錄裡改動的行：禁用函式、skill 有採用的 MISRA 規則（cppcheck＋MISRA addon），以及 cppcheck 的 error／warning。被擋下時依訊息修正後重新執行，不用 `--no-verify` 略過（使用者明確要求時除外）；確實需要例外時，在那一行的上一行加 `// cppcheck-suppress <規則 ID>` 並寫明理由。新的 repo 要啟用時，放 `.coding-rules.json`，再執行 `git config core.hooksPath ~/.claude/skills/coding-rules/githooks`。
+
 ## 變數存取只有一個進入點
 
 產出的程式碼，變數的修改與讀取都只能經過一個地方：
@@ -146,7 +148,7 @@ description: "產出或修改程式碼時一律遵守的寫法規則，所有專
 
 ## 錯誤處理
 
-- 有回傳值的函式，呼叫端一定要用到回傳值（MISRA C:2012 Rule 17.7），包括 HAL 函式回傳的 `HAL_StatusTypeDef`；刻意不用時寫 `(void)`，並在註解寫明為什麼可以不管（例如「除錯輸出，送失敗不影響功能」）
+- 有回傳值的函式，呼叫端一定要用到回傳值（MISRA C:2012 Rule 17.7），包括 HAL 函式回傳的 `HAL_StatusTypeDef`，以及 `memcpy`、`memset` 這類回傳值通常不用的函式；刻意不用時寫 `(void)`，並在註解寫明為什麼可以不管（例如「除錯輸出，送失敗不影響功能」）
 - 等待硬體的輪詢迴圈（等旗標、等忙碌結束）一定要有逾時，逾時回傳錯誤碼，不無限等待。逾時的數值寫出依據（手冊規定的最長時間、對方的規格），找不到依據時先和使用者決定（依「設計要有依據」）
 - 逾時和其他能恢復的錯誤（通訊失敗、參數錯誤、資源忙碌）回錯誤碼，由呼叫端或控制端依從輕到重的流程處理（依「HAL 層不能自己決定 reset」）
 - 程式已經不能繼續正確執行的錯誤（CPU fault 等），集中交給專案規定的一個處理函式（例如 CubeMX 的 `Error_Handler()`、bootloader 的 fault 處理），不在各處另外寫 `while (1) {}`。HAL 層不呼叫這個函式，回錯誤碼讓控制端決定；狀態值不合法這類能回到已知狀態的情況，依「switch 的寫法」回到已知狀態

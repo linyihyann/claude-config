@@ -1,10 +1,12 @@
 """PostToolUse hook：用 Edit／Write 改 .c／.h 之後，檢查這次新加入的禁用函式，並排版這次改動的行。
 
 禁用函式只比對這次加入的內容（Edit 的新舊字串、Write 的內容和 HEAD 版本），既有程式裡的不回報：
-coding-rules 規定既有程式碼不整批改。排版只在專案有 .clang-format 時進行（--fallback-style=none），
+coding-rules 規定既有程式碼不整批改。repo 有 .coding-rules.json 時，只檢查它列出的韌體目錄（扣掉 exclude），
+和 commit／push 前的檢查（tools/check_changes.py）範圍相同。排版只在專案有 .clang-format 時進行（--fallback-style=none），
 專案在 .clang-format-ignore 列出的檔案不排，而且只排和 HEAD 不同的行，不動既有的程式。
 hook 本身出錯時一律放行，檢查失敗不應該擋住工作。
 """
+import fnmatch
 import json
 import re
 import shutil
@@ -27,6 +29,7 @@ COMMENT_OR_STRING_PATTERN = re.compile(
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
 HUNK_DEFAULT_LINE_COUNT = 1
 WRITE_CONTENT_KEY = "content"
+CODING_RULES_CONFIG_NAME = ".coding-rules.json"
 CLANG_FORMAT_COMMAND = "clang-format"
 GIT_TIMEOUT_S = 10
 CLANG_FORMAT_TIMEOUT_S = 30
@@ -76,6 +79,19 @@ def head_version(repo_root, relative_path):
     if not is_tracked(repo_root, relative_path):
         return ""
     return run_git(repo_root, "show", "HEAD:" + relative_path) or ""
+
+
+def is_firmware_source(repo_root, relative_path):
+    config_path = repo_root / CODING_RULES_CONFIG_NAME
+    if not config_path.is_file():
+        return True
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    # fnmatch 的 * 也比對 /，所以 **/Drivers/** 比對任何深度的 Drivers 目錄
+    for pattern in config.get("exclude", []):
+        if fnmatch.fnmatchcase(relative_path, pattern):
+            return False
+    projects = config.get("cppcheck_projects", [])
+    return any(relative_path.startswith(project["project_dir"] + "/") for project in projects)
 
 
 def banned_call_counts(code):
@@ -166,7 +182,8 @@ def main():
         return EXIT_ALLOW
     repo_root = find_repo_root(file_path)
     relative_path = repo_relative_path(repo_root, file_path) if repo_root else None
-    banned_names = introduced_banned_calls(tool_input, repo_root, relative_path)
+    checks_banned = relative_path is None or is_firmware_source(repo_root, relative_path)
+    banned_names = introduced_banned_calls(tool_input, repo_root, relative_path) if checks_banned else []
     is_formatted = relative_path is not None and format_changed_lines(repo_root, file_path, relative_path)
     return report(file_path_text, banned_names, is_formatted)
 

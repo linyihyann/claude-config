@@ -1,0 +1,396 @@
+"""git pre-commit／pre-push hook：檢查這次改動的行有沒有違反 coding-rules skill 的規則。
+
+只檢查 repo 根目錄有 .coding-rules.json 的專案（專案自己宣告要套用），範圍是 cppcheck_projects 列出的韌體目錄
+扣掉 exclude 的檔案；只回報改動的行，既有程式不回報：
+1. 禁用函式（sprintf、strcpy、malloc……）
+2. cppcheck＋MISRA addon：只回報 skill 有採用的 MISRA 規則（MISRA_RULES），以及 cppcheck 本身的 error／warning。
+   skill 沒有採用的規則不回報（例如 15.5：skill 允許提早 return；21.6：skill 要求用 snprintf），
+   skill 和檢查才是同一套依據
+
+include 路徑與巨集讀 CubeIDE .cproject 裡、.coding-rules.json 指定的建置設定，和實際建置一致。
+cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
+改動的行是工作目錄和基準版本的差異（commit 前：HEAD；push 前：遠端已有的版本），未 commit 的修改也會一起檢查。
+
+啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
+"""
+import fnmatch
+import json
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+from typing import NamedTuple
+
+CONFIG_FILE_NAME = ".coding-rules.json"
+GUARDED_EXTENSIONS = (".c", ".h")
+HOOK_PRE_COMMIT = "pre-commit"
+HOOK_PRE_PUSH = "pre-push"
+CPPCHECK_GIT_CONFIG_KEY = "codingrules.cppcheck"
+ZERO_SHA = "0" * 40
+# git 的空樹物件：沒有基準版本（第一個 commit）時拿來比較，所有行都算新的
+EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+PRE_PUSH_FIELD_COUNT = 4
+EXIT_PASS = 0
+EXIT_BLOCK = 1
+
+BANNED_FUNCTIONS = (
+    "malloc", "calloc", "realloc", "free",
+    "strcpy", "strcat", "sprintf", "vsprintf", "gets",
+)
+BANNED_CALL_PATTERN = re.compile(r"\b(" + "|".join(BANNED_FUNCTIONS) + r")\s*\(")
+BANNED_RULE = "禁用函式"
+BANNED_MESSAGE = "{name}：字串改用 snprintf 或指定長度的 memcpy，記憶體改用固定大小的陣列"
+# 註解和字串裡出現的函式名稱不是呼叫；換成空白時保留換行，行號才不會跑掉
+COMMENT_OR_STRING_PATTERN = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S
+)
+NOT_NEWLINE_PATTERN = re.compile(r"[^\n]")
+# git diff -U0 的段落標頭：@@ -舊起點[,舊行數] +新起點[,新行數] @@，行數省略時是 1
+HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
+HUNK_DEFAULT_LINE_COUNT = 1
+
+# skill 有採用的 MISRA C:2012 規則 → skill 的章節與規則。skill 有採用但這裡不檢查的：
+# - 7.3：cppcheck 2.21 的 misra.py 用 ^(0[xX])?[0-9a-fA-FpP.]+[Uu]*l+[Uu]*$ 比對所有 token，
+#   all、call 這類名稱也會比對到（a、c 是十六進位數字），誤報
+# - 8.7：要看整個專案的呼叫關係；這裡只分析改動的檔案，呼叫端在沒有分析的檔案時會誤報
+MISRA_RULES = {
+    "8.2": "函式宣告與格式：沒有參數的函式寫 (void)",
+    "8.13": "函式宣告與格式：不修改的指標參數加 const",
+    "10.1": "型別與記憶體：位元運算只用在無號數",
+    "15.6": "函式宣告與格式：if／else／for／while／do 一律加大括號",
+    "16.3": "switch 的寫法：每個 case 以 break 結束",
+    "16.4": "switch 的寫法：一定要有 default",
+    "16.5": "switch 的寫法：default 放在最後",
+    "17.2": "型別與記憶體：不用遞迴",
+    "17.7": "錯誤處理：回傳值一定要用到，刻意不用時寫 (void)",
+    "18.8": "型別與記憶體：不用可變長度陣列",
+    "21.2": "變數名稱要看得懂：不用底線開頭的名稱",
+    "21.3": "型別與記憶體：不用動態配置記憶體",
+}
+MISRA_ID_PREFIX = "misra-c2012-"
+CPPCHECK_BLOCKING_SEVERITIES = ("error", "warning")
+# cppcheck 沒能完成分析：放行等於沒有檢查，要擋下並修正設定
+CPPCHECK_INCOMPLETE_IDS = (
+    "preprocessorErrorDirective", "syntaxError", "unknownMacro",
+    "internalAstError", "internalError", "cppcheckError",
+)
+# 提示設定不完整、可能有漏報，不是程式本身的問題
+CPPCHECK_NOTICE_IDS = ("misra-config",)
+CPPCHECK_TEMPLATE = "{file}\t{line}\t{severity}\t{id}\t{message}"
+CPPCHECK_FIELD_COUNT = 5
+# AAPCS（Arm 程序呼叫標準）：int、long、指標都是 32 位元
+CPPCHECK_PLATFORM = "unix32"
+CPPCHECK_STANDARD = "c11"
+
+CPROJECT_FILE_NAME = ".cproject"
+CPROJECT_C_COMPILER_MARK = "c.compiler"
+CPROJECT_INCLUDE_OPTION_SUFFIX = "compiler.option.includepaths"
+CPROJECT_DEFINE_OPTION_SUFFIX = "compiler.option.definedsymbols"
+CPROJECT_VARIABLE_MARK = "${"
+
+CPPCHECK_MISSING_MESSAGE = (
+    "{hook}：找不到 cppcheck，這次沒有做 MISRA 檢查。"
+    "指定位置：git config --global " + CPPCHECK_GIT_CONFIG_KEY + " <cppcheck.exe 的路徑>"
+)
+BLOCK_HEADER = "{hook}：這次改動的行違反 coding-rules skill 的規則，修正後再重新執行："
+INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或 .cproject 的設定可能不完整）："
+BLOCK_FOOTER = (
+    "確實需要例外時，在那一行的上一行加 // cppcheck-suppress <規則 ID>，並寫明理由；"
+    "不要用 --no-verify 略過檢查。"
+)
+INTERNAL_ERROR_MESSAGE = "{hook}：檢查程式出錯，這次沒有檢查：{error}"
+
+
+class ConfigError(Exception):
+    pass
+
+
+class Finding(NamedTuple):
+    path: str
+    line: int
+    rule: str
+    message: str
+
+
+class CppcheckResult(NamedTuple):
+    path: str
+    line: int
+    severity: str
+    check_id: str
+    message: str
+
+
+def run_git(repo_root, *arguments):
+    result = subprocess.run(["git", *arguments], cwd=repo_root, capture_output=True, check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", errors="replace")
+
+
+def load_config(repo_root):
+    config_path = repo_root / CONFIG_FILE_NAME
+    if not config_path.is_file():
+        return None
+    return json.loads(config_path.read_text(encoding="utf-8"))
+
+
+def is_in_firmware_project(relative_path, config):
+    # tools/ 的主機端測試在 PC 上執行，不受 MCU 的記憶體限制；只檢查列出的韌體專案目錄
+    projects = config.get("cppcheck_projects", [])
+    return any(relative_path.startswith(project["project_dir"] + "/") for project in projects)
+
+
+def is_checked_path(repo_root, relative_path, config):
+    if not relative_path.lower().endswith(GUARDED_EXTENSIONS):
+        return False
+    if not is_in_firmware_project(relative_path, config):
+        return False
+    # fnmatch 的 * 也比對 /，所以 **/Drivers/** 比對任何深度的 Drivers 目錄
+    for pattern in config.get("exclude", []):
+        if fnmatch.fnmatchcase(relative_path, pattern):
+            return False
+    return (repo_root / relative_path).is_file()
+
+
+def changed_lines(repo_root, base, relative_path):
+    diff = run_git(repo_root, "diff", "-U0", "--no-color", "--no-ext-diff", base, "--", relative_path)
+    lines = set()
+    for header in HUNK_HEADER_PATTERN.finditer(diff or ""):
+        first_line = int(header.group(1))
+        has_line_count = header.group(2) is not None
+        line_count = int(header.group(2)) if has_line_count else HUNK_DEFAULT_LINE_COUNT
+        lines.update(range(first_line, first_line + line_count))
+    return lines
+
+
+def add_changes(changes, repo_root, base, names_output, config):
+    for relative_path in (names_output or "").split("\0"):
+        if not relative_path or not is_checked_path(repo_root, relative_path, config):
+            continue
+        changes.setdefault(relative_path, set()).update(changed_lines(repo_root, base, relative_path))
+
+
+def head_or_empty_tree(repo_root):
+    if run_git(repo_root, "rev-parse", "--verify", "-q", "HEAD") is None:
+        return EMPTY_TREE_SHA
+    return "HEAD"
+
+
+def pre_commit_changes(repo_root, config):
+    base = head_or_empty_tree(repo_root)
+    names = run_git(repo_root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
+    changes = {}
+    add_changes(changes, repo_root, base, names, config)
+    return changes
+
+
+def new_branch_base(repo_root, local_sha, remote_name):
+    commits = run_git(repo_root, "rev-list", "--reverse", local_sha, "--not", f"--remotes={remote_name}")
+    not_pushed = (commits or "").split()
+    if not not_pushed:
+        return None
+    parent = run_git(repo_root, "rev-parse", "--verify", "-q", not_pushed[0] + "^")
+    return parent.strip() if parent else EMPTY_TREE_SHA
+
+
+def pre_push_changes(repo_root, config, remote_name, push_lines):
+    changes = {}
+    for push_line in push_lines:
+        fields = push_line.split()
+        if len(fields) != PRE_PUSH_FIELD_COUNT:
+            continue
+        _local_ref, local_sha, _remote_ref, remote_sha = fields
+        if local_sha == ZERO_SHA:
+            continue
+        is_new_branch = remote_sha == ZERO_SHA
+        base = new_branch_base(repo_root, local_sha, remote_name) if is_new_branch else remote_sha
+        if base is None:
+            continue
+        names = run_git(repo_root, "diff", "--name-only", "--diff-filter=ACMR", "-z", base, local_sha)
+        add_changes(changes, repo_root, base, names, config)
+    return changes
+
+
+def blank_comments_and_strings(code):
+    return COMMENT_OR_STRING_PATTERN.sub(lambda match: NOT_NEWLINE_PATTERN.sub(" ", match.group(0)), code)
+
+
+def banned_findings(repo_root, relative_path, lines_to_check):
+    code = (repo_root / relative_path).read_text(encoding="utf-8", errors="replace")
+    findings = []
+    for line_number, line_text in enumerate(blank_comments_and_strings(code).split("\n"), start=1):
+        if line_number not in lines_to_check:
+            continue
+        for match in BANNED_CALL_PATTERN.finditer(line_text):
+            message = BANNED_MESSAGE.format(name=match.group(1))
+            findings.append(Finding(relative_path, line_number, BANNED_RULE, message))
+    return findings
+
+
+def find_cppcheck(repo_root):
+    configured = (run_git(repo_root, "config", CPPCHECK_GIT_CONFIG_KEY) or "").strip()
+    if configured:
+        return configured if Path(configured).is_file() else None
+    return shutil.which("cppcheck")
+
+
+def c_compiler_option_values(configuration, option_suffix):
+    values = []
+    for tool in configuration.iter("tool"):
+        if CPROJECT_C_COMPILER_MARK not in (tool.get("superClass") or ""):
+            continue
+        for option in tool.iter("option"):
+            if (option.get("superClass") or "").endswith(option_suffix):
+                values.extend(item.get("value") for item in option.iter("listOptionValue"))
+    return values
+
+
+def build_configuration(repo_root, project):
+    cproject_path = repo_root / project["project_dir"] / CPROJECT_FILE_NAME
+    for configuration in ElementTree.parse(cproject_path).getroot().iter("cconfiguration"):
+        settings = configuration.find(".//configuration")
+        if settings is not None and settings.get("name") == project["build_configuration"]:
+            return configuration
+    raise ConfigError(f"{cproject_path} 沒有建置設定 {project['build_configuration']}")
+
+
+def compiler_settings(repo_root, project):
+    configuration = build_configuration(repo_root, project)
+    include_values = c_compiler_option_values(configuration, CPROJECT_INCLUDE_OPTION_SUFFIX)
+    define_values = c_compiler_option_values(configuration, CPROJECT_DEFINE_OPTION_SUFFIX)
+    unresolved = [value for value in include_values if CPROJECT_VARIABLE_MARK in value]
+    if unresolved:
+        raise ConfigError(f".cproject 的 include 路徑有變數，檢查程式不會展開：{unresolved}")
+    # CubeIDE 在 <專案>/<建置設定>/ 目錄建置，include 路徑相對於那個目錄
+    include_dirs = [posixpath.normpath(posixpath.join(project["build_configuration"], value)) for value in include_values]
+    defines = define_values + project.get("compiler_defines", [])
+    return include_dirs, defines
+
+
+def parse_cppcheck_output(output, project_dir):
+    results = []
+    for output_line in output.splitlines():
+        fields = output_line.split("\t")
+        if len(fields) != CPPCHECK_FIELD_COUNT:
+            continue
+        file_text, line_text, severity, check_id, message = fields
+        relative_path = posixpath.normpath(posixpath.join(project_dir, file_text.replace("\\", "/")))
+        results.append(CppcheckResult(relative_path, int(line_text), severity, check_id, message))
+    return results
+
+
+def run_cppcheck(cppcheck_path, repo_root, project, relative_paths):
+    project_dir = project["project_dir"]
+    include_dirs, defines = compiler_settings(repo_root, project)
+    arguments = [
+        cppcheck_path, "--addon=misra", f"--addon-python={sys.executable}",
+        f"--platform={CPPCHECK_PLATFORM}", f"--std={CPPCHECK_STANDARD}", "--language=c",
+        "--enable=warning,style", "--inline-suppr", "--suppress=missingIncludeSystem",
+        f"--template={CPPCHECK_TEMPLATE}", f"-j{os.cpu_count() or 1}",
+    ]
+    arguments += [f"-D{define}" for define in defines]
+    arguments += [f"-I{include_dir}" for include_dir in include_dirs]
+    arguments += [posixpath.relpath(relative_path, project_dir) for relative_path in relative_paths]
+    result = subprocess.run(arguments, cwd=repo_root / project_dir, capture_output=True, check=False)
+    return parse_cppcheck_output(result.stderr.decode("utf-8", errors="replace"), project_dir)
+
+
+def is_misra(result):
+    return result.check_id.startswith(MISRA_ID_PREFIX)
+
+
+def finding_message(result):
+    # MISRA addon 沒有規則全文時，訊息固定是「misra violation (use --rule-texts...)」，只留規則 ID
+    if is_misra(result):
+        return result.check_id
+    return f"{result.check_id}：{result.message}"
+
+
+def reported_rule(result):
+    if is_misra(result):
+        rule_number = result.check_id[len(MISRA_ID_PREFIX):]
+        return MISRA_RULES.get(rule_number)
+    if result.check_id in CPPCHECK_NOTICE_IDS:
+        return None
+    if result.severity in CPPCHECK_BLOCKING_SEVERITIES:
+        return f"cppcheck {result.severity}"
+    return None
+
+
+def cppcheck_findings(repo_root, config, changes, hook_name):
+    cppcheck_path = find_cppcheck(repo_root)
+    if cppcheck_path is None:
+        print(CPPCHECK_MISSING_MESSAGE.format(hook=hook_name), file=sys.stderr)
+        return [], []
+    findings = []
+    incomplete = []
+    for project in config.get("cppcheck_projects", []):
+        project_prefix = project["project_dir"] + "/"
+        project_paths = [path for path in changes if path.startswith(project_prefix)]
+        if not project_paths:
+            continue
+        for result in run_cppcheck(cppcheck_path, repo_root, project, project_paths):
+            rule = reported_rule(result)
+            if result.check_id in CPPCHECK_INCOMPLETE_IDS:
+                incomplete.append(result)
+            elif rule is not None and result.line in changes.get(result.path, ()):
+                findings.append(Finding(result.path, result.line, rule, finding_message(result)))
+    return findings, incomplete
+
+
+def report(hook_name, findings, incomplete):
+    if not findings and not incomplete:
+        return EXIT_PASS
+    if findings:
+        print(BLOCK_HEADER.format(hook=hook_name), file=sys.stderr)
+        for finding in sorted(set(findings)):
+            print(f"  {finding.path}:{finding.line}  [{finding.rule}] {finding.message}", file=sys.stderr)
+    if incomplete:
+        print(INCOMPLETE_HEADER.format(hook=hook_name, config=CONFIG_FILE_NAME), file=sys.stderr)
+        for result in incomplete:
+            print(f"  {result.path}:{result.line}  {result.check_id}：{result.message}", file=sys.stderr)
+    print(BLOCK_FOOTER, file=sys.stderr)
+    return EXIT_BLOCK
+
+
+def collect_changes(hook_name, repo_root, config, hook_arguments):
+    if hook_name == HOOK_PRE_COMMIT:
+        return pre_commit_changes(repo_root, config)
+    remote_name = hook_arguments[0] if hook_arguments else ""
+    return pre_push_changes(repo_root, config, remote_name, sys.stdin.read().splitlines())
+
+
+def main(argv):
+    hook_name = argv[1]
+    repo_root = Path((run_git(Path.cwd(), "rev-parse", "--show-toplevel") or "").strip())
+    config = load_config(repo_root)
+    if config is None:
+        return EXIT_PASS
+    changes = collect_changes(hook_name, repo_root, config, argv[2:])
+    if not changes:
+        return EXIT_PASS
+    findings = []
+    for relative_path, lines in changes.items():
+        findings += banned_findings(repo_root, relative_path, lines)
+    found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, hook_name)
+    return report(hook_name, findings + found_by_cppcheck, incomplete)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    hook = sys.argv[1] if len(sys.argv) > 1 else HOOK_PRE_COMMIT
+    try:
+        sys.exit(main(sys.argv))
+    except ConfigError as error:
+        print(INCOMPLETE_HEADER.format(hook=hook, config=CONFIG_FILE_NAME), file=sys.stderr)
+        print(f"  {error}", file=sys.stderr)
+        sys.exit(EXIT_BLOCK)
+    except Exception as error:
+        # 檢查程式本身的錯誤不擋住 commit／push，但要讓人看到這次沒有檢查
+        print(INTERNAL_ERROR_MESSAGE.format(hook=hook, error=repr(error)), file=sys.stderr)
+        sys.exit(EXIT_PASS)
