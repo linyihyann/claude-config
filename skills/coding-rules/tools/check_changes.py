@@ -296,7 +296,22 @@ def run_cppcheck(cppcheck_path, repo_root, project, relative_paths):
     arguments += [f"-I{include_dir}" for include_dir in include_dirs]
     arguments += [posixpath.relpath(relative_path, project_dir) for relative_path in relative_paths]
     result = subprocess.run(arguments, cwd=repo_root / project_dir, capture_output=True, check=False)
+    remove_dump_files(repo_root, relative_paths)
     return parse_cppcheck_output(result.stderr.decode("utf-8", errors="replace"), project_dir)
+
+
+def remove_dump_files(repo_root, relative_paths):
+    """The MISRA addon reads <file>.<pid>.dump that cppcheck writes next to each
+    checked file. With -j cppcheck now and then leaves some behind (2026-10-12:
+    of two checks of the same commits the first left 2), and they show up as
+    untracked files in the repository; only names of that exact form are
+    removed."""
+    for relative_path in relative_paths:
+        source = repo_root / relative_path
+        dump_pattern = re.compile(re.escape(source.name) + r"\.\d+\.dump")
+        for candidate in source.parent.glob(source.name + ".*.dump"):
+            if dump_pattern.fullmatch(candidate.name):
+                candidate.unlink(missing_ok=True)
 
 
 def is_misra(result):
