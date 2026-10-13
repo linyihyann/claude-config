@@ -175,6 +175,20 @@ repo 根目錄有 `.coding-rules.json` 時，`git commit`、`git push` 前的 ho
 - 指標參數指向的內容在函式裡不會被修改時，加 `const`（`const uint8_t *data`，Rule 8.13）
 - 沒有參數的函式寫成 `void func(void)`，不寫 `void func()`（Rule 8.2：C 的空括號表示不檢查參數）
 - `if`、`else`、`for`、`while`、`do` 一律加大括號，即使只有一行（Rule 15.6）
+- `if`／`else`、`for`、`while`、`switch` 的區塊結束後，空一行再寫下一段程式碼，讓讀的人看出一段處理到這裡結束；接續的程式碼和這個區塊有關聯（使用區塊剛算出的結果，例如迴圈找出索引後，下一行檢查有沒有找到）時不空行。下一行是外層區塊的 `}`、或是同一個敘述的 `else`／`while (...)` 時也不空行
+
+  ```c
+  for (index = 0U; index < POLE_COUNT; index++) {
+      if (pole_id[index] == target_id) {
+          break;
+      }
+  }
+  if (index == POLE_COUNT) {  /* 檢查上面迴圈的結果：有關聯，不空行 */
+      return false;
+  }
+
+  retry_count = 0U;           /* 和上面的查詢無關的處理：空一行 */
+  ```
 - 一行只宣告一個變數：`uint8_t* a, b;` 只有 `a` 是指標，看起來卻像兩個都是
 - 標頭檔用 include guard（`#ifndef MQTT_H` … `#endif`，Dir 4.10）
 - 新寫的程式碼全部照做；修改既有程式碼時，改到的函式與敘述照做
