@@ -45,13 +45,9 @@ DEFAULTS = {
     "release_dir": "docs/Release Version",
     # subfolder under release_dir, one per release; {app_ver} {bl_ver} {date}
     "release_subdir": "{app_ver}",
-    # Documents shipped alongside the images. Globs allowed (each must match
-    # exactly one file), and {app_ver} / {bl_ver} / {date} are substituted, so a
-    # per-release document can be named for the version it belongs to.
-    "extra_files": [
-        "D:/03. Documents/02. Controller Release/半成品檢測說明_C001-022NA1-S0_V1.0.pdf",
-        "docs/控制器功能測試報告_{app_ver}.docx",
-    ],
+    # "extra_files" -- the documents shipped alongside the images -- has no
+    # default: each customer has its own test instructions, so every project
+    # names them in its release.json and a project that does not is an error.
     "app_base_addr": "0x10000",   # ADDR_APP in inc/main.h
     "bl_ver_addr": "0x8000",      # ADDR_BL_VER in inc/main.h
     "image_size": "0x20000",      # .04 payload size
@@ -1000,6 +996,12 @@ def main(argv=None):
     problems = consistency_checks(info, cfg)
     for pat, why in extras_missing:
         problems.append(("error", "document to ship is missing: %s (%s)" % (pat, why)))
+    if "extra_files" not in cfg:
+        problems.append(("error",
+                         "no documents to ship are set for this project: list its test "
+                         "instructions in \"extra_files\" of %s (each customer has its own, "
+                         "so there is no default; [] ships none on purpose)"
+                         % os.path.join(project, "release.json")))
 
     # An already-delivered version must not be replaced without saying so.
     if os.path.isdir(outdir) and not args.overwrite:

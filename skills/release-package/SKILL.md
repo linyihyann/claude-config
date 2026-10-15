@@ -50,7 +50,7 @@ A folder per release, named for the app version, under
 docs/Release Version/94.22.185.2b1/
     94.22.185.2b1-V1.0_withchecksum.04
     [260826][a]94.22.185.2b1[b]94.2.1.1r10.srec
-    半成品檢測說明_C001-022NA1-S0_V1.0.pdf
+    半成品檢測說明_<the project's own>.pdf
     RELEASE_NOTES.md
 ```
 
@@ -58,7 +58,7 @@ docs/Release Version/94.22.185.2b1/
 |---|---|---|
 | CAN-flash image | `<app_ver>-<ex_info>_withchecksum.04` | `Debug/*.bin` (app only) |
 | Combined image | `[YYMMDD][a]<app_ver>[b]<bl_ver>.srec` | `Combine/*.srec` (bootloader + app) |
-| Test instructions | as named at the source | `extra_files` in config |
+| Test instructions | as named at the source | `extra_files` in the project's `release.json` (no default) |
 | Cyclone image | `[a]<app_ver>[b]<bl_ver>.SAP` | made by hand, see below |
 | Release notes | `RELEASE_NOTES.md` | the commit history, see below |
 
@@ -347,7 +347,8 @@ containing *different firmware*. Before writing anything the script verifies:
 3. A bootloader is actually present at `ADDR_BL_VER`.
 4. The app image fits inside the `.04` window.
 5. Flash security: FSEC (`0x40C`) in the Combine image is `0xFF` (secured).
-6. Every document in `extra_files` exists and resolves to exactly one file.
+6. The project's `release.json` sets `extra_files`, and every document in it
+   exists and resolves to exactly one file.
 7. No source file is newer than the images (see below).
 8. The release folder does not already hold files for this version, unless
    `--overwrite` says to replace them.
@@ -380,7 +381,8 @@ still what ships.
 
 ## Per-project settings
 
-Optional `release.json` in the project directory; every key is optional.
+`release.json` in the project directory. `extra_files` is required (see below);
+every other key is optional and defaults to the value shown.
 
 ```json
 {
@@ -388,7 +390,7 @@ Optional `release.json` in the project directory; every key is optional.
   "combine_build_dir": "Combine",
   "release_dir":       "docs/Release Version",
   "release_subdir":    "{app_ver}",
-  "extra_files":       ["D:/03. Documents/02. Controller Release/半成品檢測說明_C001-022NA1-S0_V1.0.pdf"],
+  "extra_files":       ["D:/03. Documents/02. Controller Release/半成品檢測說明_VS-94G008 V2.0.pdf"],
   "app_base_addr":     "0x10000",
   "bl_ver_addr":       "0x8000",
   "image_size":        "0x20000",
@@ -435,12 +437,22 @@ installed elsewhere sets it here once.
 `release_subdir` names the per-release folder; `{app_ver}`, `{bl_ver}` and
 `{date}` are substituted, and `""` puts the files straight into `release_dir`.
 
-`extra_files` are the documents shipped with every release. Paths may be
+`extra_files` are the documents shipped with every release, and they have no
+default: each customer has its own test instructions, so every project lists
+its own, and a project whose `release.json` does not set the key fails the
+release (`[]` ships no document, on purpose). The test instructions are kept in
+`D:/03. Documents/02. Controller Release/`:
+
+| Customer | Test instructions |
+|---|---|
+| 為昇科 | `半成品檢測說明_VS-94G008 V2.0.pdf` |
+| 升電裝 | `半成品檢測說明_C001-022NA1-S0_V1.0.pdf` |
+
+Setting up a project that has no `release.json` yet: ask which customer it is
+for rather than guessing from the board or the folder name. Paths may be
 absolute or project-relative, may contain a glob (matching more than one file is
 an error rather than a guess), and may carry `{app_ver}` / `{bl_ver}` /
-`{date}`. That last part is what lets a per-release document be picked up
-automatically — the filled-in test report is kept in the project as
-`docs/控制器功能測試報告_<app_ver>.docx` and copied in by name.
+`{date}`, so a per-release document can be named for the version it belongs to.
 
 A listed document that cannot be found blocks the release: shipping images
 without the test paperwork is a silently incomplete delivery, so it is treated
