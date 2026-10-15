@@ -1,12 +1,29 @@
 ---
 name: release-package
-description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, generate the release notes and changelog from the commit history, tag the release, and file it all under docs/Release Version/<app version>, verifying each file against its source. Use whenever the user is releasing or delivering firmware, or asks to "發行版本", "產生 .04", "release 版本", "打包版本", "出貨", "release notes", "發行說明", "產生 changelog", or to produce release files or release notes from a build.
+description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, generate the release notes and changelog from the commit history, tag the release, and file it all under docs/Release Version/<app version>, verifying each file against its source. Use whenever the user is releasing or delivering firmware, or asks to "發行版本", "發行版本 <客戶>用" (e.g. "發行版本 為昇科用", "發行版本 為升電裝用"), "產生 .04", "release 版本", "打包版本", "出貨", "release notes", "發行說明", "產生 changelog", or to produce release files or release notes from a build.
 ---
 
 # Firmware release packaging
 
 The standard release procedure. It applies to every S32DS/S32K project, so it
 lives at user level: change it here once and every project picks it up.
+
+## Which project to release
+
+The user asks for a release as **「發行版本 <客戶>用」**. Each customer is its
+own project, and that project's `release.json` already names the test
+instructions to ship, so the customer only picks the project directory:
+
+| Customer | Project directory |
+|---|---|
+| 為昇科 | `D:/01. Project/01. Cubtek_CMC/02. Source Code/S32DS_VS_94G002_1u03` |
+| 為升電裝 | `D:/01. Project/02. Hino 500 Heavy/S32DS_VS_94G002_1u03` |
+
+This table is the mapping the user decided (2026-10-15). A customer not listed
+here, or 「發行版本」 with no customer: ask which project, rather than guessing
+from the working directory or the folder name. Before packaging, check that the
+project's `extra_files` is that customer's document from the table under
+*Per-project settings*; a mismatch stops the release.
 
 ## Procedure
 
@@ -446,7 +463,7 @@ release (`[]` ships no document, on purpose). The test instructions are kept in
 | Customer | Test instructions |
 |---|---|
 | 為昇科 | `半成品檢測說明_VS-94G008 V2.0.pdf` |
-| 升電裝 | `半成品檢測說明_C001-022NA1-S0_V1.0.pdf` |
+| 為升電裝 | `半成品檢測說明_C001-022NA1-S0_V1.0.pdf` |
 
 Setting up a project that has no `release.json` yet: ask which customer it is
 for rather than guessing from the board or the folder name. Paths may be
