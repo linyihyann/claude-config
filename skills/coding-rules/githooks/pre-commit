@@ -1,0 +1,13 @@
+#!/bin/sh
+# coding-rules skill 的 commit 前檢查（tools/check_changes.py）
+# 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
+
+# Windows 的 python3 可能是 Microsoft Store 的空殼，所以實際執行一次確認版本
+for py in python py python3; do
+    if "$py" -c "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then
+        exec "$py" "$(dirname "$0")/../tools/check_changes.py" pre-commit "$@"
+    fi
+done
+
+echo "pre-commit：找不到 Python 3.8 以上，這次沒有做 coding-rules 檢查" >&2
+exit 0
