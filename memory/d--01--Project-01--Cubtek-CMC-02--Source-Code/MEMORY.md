@@ -8,7 +8,7 @@
 - [Uncommitted work lives in this tree](uncommitted-work-and-recovery.md) — never `git checkout --` a file here; %TEMP%\mutate-* holds full tree copies if you already did
 - [CAN net names are swapped on the schematic](can-net-names-swapped-on-schematic.md) — VS-94G008 標的 OBD_CAN 其實是雷達(CAN0/J3 pin 3/4)，韌體才是對的，別去「修正」它
 - [DBC 測試用 PCAN-Basic 腳本](dbc-tests-via-pcanbasic.md) — 不要再產靜態 .xmt；另一支轉接器留給 PCAN-View 觀察，參考 tools/pcan/ejs_sim.py
-- [程式碼一律寫成 MISRA C 合規](misra-c-compliant-code.md) — 第一版就要合規（10.4/12.2/14.4/15.6、`u` 尾綴），cppcheck 基準是只進不退的棘輪
+- [程式碼一律寫成 MISRA C 合規](misra-c-compliant-code.md) — 第一版就要合規（10.4/12.2/14.4/15.6、`u` 尾綴），cppcheck 基準是只進不退的棘輪；lint 說 fewer 時別鎖進基準（開關關著造成的）
 - [燒 Combine 會讓晶片加密](bootloader-fsec-secures-the-part.md) — FSEC=0xFF 在 reset 生效，VSCode 那兩組設定是純燒錄器不是除錯器；load 沒跑完別中止，會留下空白晶片
 - [這台機器的計時不可信](build-machine-timing-unreliable.md) — 建置會間歇性慢 10~100 倍；量測一定要量兩次且確認機器沒別的負載，長指令一律背景執行別放生
 - （D182 專屬）[這台開發機就是 D182](this-machine-toolchain-layout.md) — 開發機與 CI runner 同一台，`C:\GitLab-Runner\` 直接碰得到；cppcheck 在 D 槽、pwsh 是 MSIX 版，裸 python 撞 Store 樁會給 exit 126
@@ -16,4 +16,8 @@
 - [Commit 前先讓我看過](show-commit-before-committing.md) — 攤出完整訊息與納入清單、等同意才執行；**每次還要先問需不需要改版號**（FW_VER 低 6 位，94.8.254.0 b<n>）；多行訊息用 heredoc 不要用 PowerShell here-string
 - [tab 縮排舊函式插程式碼，格式檢查會不通過](format-gate-tab-functions-prep-commit.md) — 先開純重排的 prep commit，用 hash-object/update-index 從 scratch 暫存不動工作樹；subject 上限 72 顯示欄（中文算 2）
 - [測試要先攤開狀態 × 事件矩陣](tests-must-cover-state-event-matrix.md) — 不從乾淨開機測單一功能、要跨過計時器、斷言從需求與不變量寫不從自己的設計寫；2026-09-21 六個上機問題全是選題的洞
-- [P&E 探棒 attach 讀板子](pemicro-attach-peek.md) — 不加 `-attachonly` 會 reset 板子；console server 沒有不 reset 的 halt，RAM 快照倒是能撐過 reset
+- [EJS 一進工程模式就 HardFault](ejs-production-mode-hardfault.md) — `uart_deinit(LPUART0)` 碰沒開時脈的周邊，0.512 s 看門狗重開；已修正（32d8ef6、b6、MR !47），2026-10-14 b6 上機驗證通過
+- [韌體是 gnu89，for 裡不能宣告變數](firmware-gnu89-no-for-decl.md) — 主機測試 -std=c99 抓不到；改完用 `Combine/src/*.args` 單檔 -fsyntax-only 驗；S32DS 開著別跑 checks.py build
+- [推送或改 MR 前先查是否已合併](mr-check-merged-before-update.md) — 使用者常在 CI 綠了就合併；已合併就開新 MR，別改舊 MR 說明（!47→!48 踩過）
+- [產測依據是 V2.0（為昇科）](production-test-spec-vs-firmware.md) — V1.0 是為升電裝專案的；整個流程接雷達 CAN，PCAN 要加 `--classic`；H-CAN＝雷達 CAN，喚醒回覆 b8 改從 CAN0 送；FW_SERIAL_NUM 改 05；8C/8E 等 PCB 版本確認
+- [P&E 探棒 attach 讀板子](pemicro-attach-peek.md) — 不加 `-attachonly` 會 reset 板子；console server 沒有不 reset 的 halt，RAM 快照倒是能撐過 reset；**本機檔案 FSEC 不代表板子，不確定誰燒的就別連**；只讀版本走 CAN `0x61 DA 04`
