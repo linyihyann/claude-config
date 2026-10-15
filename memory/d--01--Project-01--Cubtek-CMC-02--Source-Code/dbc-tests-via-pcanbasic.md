@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: a624a7a4-2a85-4a52-8fc7-36046a97f786
-  modified: 2026-08-18T03:03:12.388Z
+  modified: 2026-10-14T00:24:09.201Z
 ---
 
 往後所有依 DBC 做的 CAN 測試，**用 PCAN-Basic API 寫 Python 腳本**，不要再產靜態的
@@ -39,6 +39,10 @@ Cycle Time / Paused，**沒有遞增、沒有序列、沒有腳本**（已查過
 | `0x52` | 0 | **PCAN-View 觀察**，通常掛在雷達匯流排 |
 
 辨識哪支是哪支：拔掉一支再跑 `--list`，剩下的那個 handle 就是還插著的。
+handle 依插上的順序給，不跟著轉接器走：2026-10-14 只插 device_id 0 那支時，它就是 `0x51`。
+
+雷達那條（FD 500k/2M）的腳本參考 `tools/pcan/prod_test.py`：`CAN_InitializeFD`＋echo frame 心跳量控制器 ACK，
+收送放背景執行緒；計時用 `time.perf_counter()`，Windows 的 `time.monotonic()` 解析度只有約 15.6 ms。
 
 **兩個會浪費時間的坑：**
 
