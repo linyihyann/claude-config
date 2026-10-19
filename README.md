@@ -12,7 +12,7 @@ memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
 install.ps1            這支腳本負責上面四件事
 ```
 
-- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）
+- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）
 - **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
@@ -59,7 +59,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到四個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
+裝完重開 Claude Code。`/skills` 應該看得到六個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，
