@@ -19,5 +19,5 @@
 - [EJS 一進工程模式就 HardFault](ejs-production-mode-hardfault.md) — `uart_deinit(LPUART0)` 碰沒開時脈的周邊，0.512 s 看門狗重開；已修正（32d8ef6、b6、MR !47），2026-10-14 b6 上機驗證通過
 - [韌體是 gnu89，for 裡不能宣告變數](firmware-gnu89-no-for-decl.md) — 主機測試 -std=c99 抓不到；改完用 `Combine/src/*.args` 單檔 -fsyntax-only 驗；S32DS 開著別跑 checks.py build
 - [推送或改 MR 前先查是否已合併](mr-check-merged-before-update.md) — 使用者常在 CI 綠了就合併；已合併就開新 MR，別改舊 MR 說明（!47→!48 踩過）
-- [產測依據是 V2.0（為昇科）](production-test-spec-vs-firmware.md) — V1.0 是為升電裝專案的；整個流程接雷達 CAN，PCAN 要加 `--classic`；H-CAN＝雷達 CAN，喚醒回覆 b8 改從 CAN0 送；FW_SERIAL_NUM 改 05；8C/8E 等 PCB 版本確認
+- [產測依據是 V2.0→V2.1（為昇科）](production-test-spec-vs-firmware.md) — V1.0 是為升電裝專案的；整個流程接雷達 CAN，PCAN 要加 `--classic`；H-CAN＝雷達 CAN，喚醒回覆 b8 改從 CAN0 送；FW_SERIAL_NUM 改 05；8C/8E 等 PCB 版本確認；**產線 b8 NG 9 項的原因與修正**（100 ON 只開 90%、ADC 沒等轉換、98 回毫伏但 V2.0 要原始計數）；**8E 回覆 ACK 要在 byte 3（b10，檢測說明 V2.1）**
 - [P&E 探棒 attach 讀板子](pemicro-attach-peek.md) — 不加 `-attachonly` 會 reset 板子；console server 沒有不 reset 的 halt，RAM 快照倒是能撐過 reset；**本機檔案 FSEC 不代表板子，不確定誰燒的就別連**；只讀版本走 CAN `0x61 DA 04`

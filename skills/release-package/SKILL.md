@@ -407,7 +407,7 @@ every other key is optional and defaults to the value shown.
   "combine_build_dir": "Combine",
   "release_dir":       "docs/Release Version",
   "release_subdir":    "{app_ver}",
-  "extra_files":       ["D:/03. Documents/02. Controller Release/半成品檢測說明_VS-94G008 V2.0.pdf"],
+  "extra_files":       ["D:/03. Documents/02. Controller Release/半成品檢測說明_VS-94G008 V2.1.pdf"],
   "app_base_addr":     "0x10000",
   "bl_ver_addr":       "0x8000",
   "image_size":        "0x20000",
@@ -462,7 +462,7 @@ release (`[]` ships no document, on purpose). The test instructions are kept in
 
 | Customer | Test instructions |
 |---|---|
-| 為昇科 | `半成品檢測說明_VS-94G008 V2.0.pdf` |
+| 為昇科 | `半成品檢測說明_VS-94G008 V2.1.pdf` (since b10, 2026-10-16) |
 | 為升電裝 | `半成品檢測說明_C001-022NA1-S0_V1.0.pdf` |
 
 Setting up a project that has no `release.json` yet: ask which customer it is
