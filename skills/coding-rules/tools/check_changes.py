@@ -10,6 +10,8 @@
 include 路徑與巨集讀 CubeIDE .cproject 裡、.coding-rules.json 指定的建置設定，和實際建置一致。
 cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
 改動的行是工作目錄和基準版本的差異（commit 前：HEAD；push 前：遠端已有的版本），未 commit 的修改也會一起檢查。
+移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
+和 git status 顯示 R 的判斷相同。
 
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
@@ -52,6 +54,10 @@ NOT_NEWLINE_PATTERN = re.compile(r"[^\n]")
 # git diff -U0 的段落標頭：@@ -舊起點[,舊行數] +新起點[,新行數] @@，行數省略時是 1
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
 HUNK_DEFAULT_LINE_COUNT = 1
+# git diff --name-status -z 的每一筆是「狀態、路徑」；改名（R）多一個舊路徑：「狀態、舊路徑、新路徑」
+RENAME_STATUS_PREFIX = "R"
+NAME_STATUS_FIELD_COUNT = 2
+RENAME_STATUS_FIELD_COUNT = 3
 
 # skill 有採用的 MISRA C:2012 規則 → skill 的章節與規則。skill 有採用但這裡不檢查的：
 # - 7.3：cppcheck 2.21 的 misra.py 用 ^(0[xX])?[0-9a-fA-FpP.]+[Uu]*l+[Uu]*$ 比對所有 token，
@@ -156,8 +162,26 @@ def is_checked_path(repo_root, relative_path, config):
     return (repo_root / relative_path).is_file()
 
 
-def changed_lines(repo_root, base, relative_path):
-    diff = run_git(repo_root, "diff", "-U0", "--no-color", "--no-ext-diff", base, "--", relative_path)
+def changed_paths(name_status_output):
+    """回傳 [(路徑, 改名前的路徑；不是改名時為 None)]。"""
+    fields = (name_status_output or "").split("\0")
+    paths = []
+    field_index = 0
+    while field_index < len(fields) and fields[field_index]:
+        is_rename = fields[field_index].startswith(RENAME_STATUS_PREFIX)
+        field_count = RENAME_STATUS_FIELD_COUNT if is_rename else NAME_STATUS_FIELD_COUNT
+        if field_index + field_count > len(fields):
+            break
+        old_path = fields[field_index + 1] if is_rename else None
+        paths.append((fields[field_index + field_count - 1], old_path))
+        field_index += field_count
+    return paths
+
+
+def changed_lines(repo_root, base, relative_path, old_path):
+    # 改名的檔案要把舊路徑一起交給 -M 配對；只給新路徑時，基準版本沒有這個檔案，整個檔案都會算成新加入的行
+    pathspecs = [relative_path] if old_path is None else [old_path, relative_path]
+    diff = run_git(repo_root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", base, "--", *pathspecs)
     lines = set()
     for header in HUNK_HEADER_PATTERN.finditer(diff or ""):
         first_line = int(header.group(1))
@@ -167,11 +191,11 @@ def changed_lines(repo_root, base, relative_path):
     return lines
 
 
-def add_changes(changes, repo_root, base, names_output, config):
-    for relative_path in (names_output or "").split("\0"):
-        if not relative_path or not is_checked_path(repo_root, relative_path, config):
+def add_changes(changes, repo_root, base, name_status_output, config):
+    for relative_path, old_path in changed_paths(name_status_output):
+        if not is_checked_path(repo_root, relative_path, config):
             continue
-        changes.setdefault(relative_path, set()).update(changed_lines(repo_root, base, relative_path))
+        changes.setdefault(relative_path, set()).update(changed_lines(repo_root, base, relative_path, old_path))
 
 
 def head_or_empty_tree(repo_root):
@@ -182,7 +206,7 @@ def head_or_empty_tree(repo_root):
 
 def pre_commit_changes(repo_root, config):
     base = head_or_empty_tree(repo_root)
-    names = run_git(repo_root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
+    names = run_git(repo_root, "diff", "--cached", "-M", "--name-status", "--diff-filter=ACMR", "-z")
     changes = {}
     add_changes(changes, repo_root, base, names, config)
     return changes
@@ -210,7 +234,7 @@ def pre_push_changes(repo_root, config, remote_name, push_lines):
         base = new_branch_base(repo_root, local_sha, remote_name) if is_new_branch else remote_sha
         if base is None:
             continue
-        names = run_git(repo_root, "diff", "--name-only", "--diff-filter=ACMR", "-z", base, local_sha)
+        names = run_git(repo_root, "diff", "-M", "--name-status", "--diff-filter=ACMR", "-z", base, local_sha)
         add_changes(changes, repo_root, base, names, config)
     return changes
 
