@@ -7,7 +7,9 @@
    skill 沒有採用的規則不回報（例如 15.5：skill 允許提早 return；21.6：skill 要求用 snprintf），
    skill 和檢查才是同一套依據
 
-include 路徑與巨集讀 CubeIDE .cproject 裡、.coding-rules.json 指定的建置設定，和實際建置一致。
+include 路徑與巨集讀專案的建置設定，和實際建置一致：CubeIDE／S32DS 專案讀 .cproject 裡、.coding-rules.json
+的 build_configuration 指定的建置設定；CMake 專案讀 .coding-rules.json 的 compile_commands 指定的
+compile_commands.json（CMake 依 CMakeLists.txt 產生，要先建置一次）。
 cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
 改動的行是工作目錄和基準版本的差異（commit 前：HEAD；push 前：遠端已有的版本），未 commit 的修改也會一起檢查。
 移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
@@ -98,12 +100,23 @@ CPROJECT_INCLUDE_OPTION_SUFFIX = "compiler.option.includepaths"
 CPROJECT_DEFINE_OPTION_SUFFIX = "compiler.option.definedsymbols"
 CPROJECT_VARIABLE_MARK = "${"
 
+# CMake 專案：.coding-rules.json 的 cppcheck_projects 寫 compile_commands（相對於 project_dir 的路徑）
+COMPILE_COMMANDS_KEY = "compile_commands"
+C_SOURCE_EXTENSION = ".c"
+INCLUDE_OPTION = "-I"
+DEFINE_OPTION = "-D"
+# JSON Compilation Database 規格：command 依平台的慣例加引號，只有 " 和 \ 是特殊字元。
+# Windows 的慣例裡 \ 只在 \" 時是跳脫（CMake 寫的編譯器、輸出路徑用 \ 分隔），所以不能用 shlex 拆
+COMMAND_ARGUMENT_PATTERN = re.compile(r'(?:\\"|"(?:\\"|[^"])*"|[^\s"])+')
+COMMAND_QUOTE_PATTERN = re.compile(r'\\"|"')
+ESCAPED_QUOTE = '\\"'
+
 CPPCHECK_MISSING_MESSAGE = (
     "{hook}：找不到 cppcheck，這次沒有做 MISRA 檢查。"
     "指定位置：git config --global " + CPPCHECK_GIT_CONFIG_KEY + " <cppcheck.exe 的路徑>"
 )
 BLOCK_HEADER = "{hook}：這次改動的行違反 coding-rules skill 的規則，修正後再重新執行："
-INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或 .cproject 的設定可能不完整）："
+INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或建置設定可能不完整）："
 BLOCK_FOOTER = (
     "確實需要例外時，在那一行的上一行加 // cppcheck-suppress <規則 ID>，並寫明理由；"
     "不要用 --no-verify 略過檢查。"
@@ -282,7 +295,7 @@ def build_configuration(repo_root, project):
     raise ConfigError(f"{cproject_path} 沒有建置設定 {project['build_configuration']}")
 
 
-def compiler_settings(repo_root, project):
+def cproject_settings(repo_root, project):
     configuration = build_configuration(repo_root, project)
     include_values = c_compiler_option_values(configuration, CPROJECT_INCLUDE_OPTION_SUFFIX)
     define_values = c_compiler_option_values(configuration, CPROJECT_DEFINE_OPTION_SUFFIX)
@@ -291,8 +304,58 @@ def compiler_settings(repo_root, project):
         raise ConfigError(f".cproject 的 include 路徑有變數，檢查程式不會展開：{unresolved}")
     # CubeIDE 在 <專案>/<建置設定>/ 目錄建置，include 路徑相對於那個目錄
     include_dirs = [posixpath.normpath(posixpath.join(project["build_configuration"], value)) for value in include_values]
-    defines = define_values + project.get("compiler_defines", [])
-    return include_dirs, defines
+    return include_dirs, define_values
+
+
+def unquote(quote_match):
+    return '"' if quote_match.group(0) == ESCAPED_QUOTE else ""
+
+
+def split_command(command):
+    return [COMMAND_QUOTE_PATTERN.sub(unquote, match.group(0)) for match in COMMAND_ARGUMENT_PATTERN.finditer(command)]
+
+
+def option_values(arguments, option):
+    """GCC 的 -I、-D 可以連著值寫（-DDEBUG），也可以分開寫（-D DEBUG）。"""
+    values = []
+    for position, argument in enumerate(arguments):
+        if argument == option and position + 1 < len(arguments):
+            values.append(arguments[position + 1])
+        elif argument.startswith(option) and argument != option:
+            values.append(argument[len(option):])
+    return values
+
+
+def entry_settings(project_root, entry):
+    arguments = entry.get("arguments") or split_command(entry["command"])
+    # 相對的 include 路徑相對於 entry 的 directory；換成相對於專案目錄，和 cppcheck 執行的目錄一致
+    include_dirs = tuple(Path(os.path.relpath(Path(entry["directory"]) / value, project_root)).as_posix()
+                         for value in option_values(arguments, INCLUDE_OPTION))
+    return include_dirs, tuple(option_values(arguments, DEFINE_OPTION))
+
+
+def compile_commands_settings(repo_root, project):
+    project_root = repo_root / project["project_dir"]
+    database_path = project_root / project[COMPILE_COMMANDS_KEY]
+    if not database_path.is_file():
+        raise ConfigError(f"找不到 {database_path}：先建置一次（例如 cmake --preset Debug），CMake 才會產生它")
+    entries = json.loads(database_path.read_text(encoding="utf-8"))
+    # 組譯檔（.s）的選項和 C 不同，cppcheck 只分析 C
+    settings = {entry_settings(project_root, entry) for entry in entries
+                if entry["file"].lower().endswith(C_SOURCE_EXTENSION)}
+    # cppcheck 對整個專案只用一組選項，所以每個 C 檔的 include 路徑與巨集要相同
+    if len(settings) != 1:
+        raise ConfigError(f"{database_path} 裡 C 檔的 include 路徑與巨集要剛好一組，現在是 {len(settings)} 組")
+    include_dirs, defines = settings.pop()
+    return list(include_dirs), list(defines)
+
+
+def compiler_settings(repo_root, project):
+    if COMPILE_COMMANDS_KEY in project:
+        include_dirs, define_values = compile_commands_settings(repo_root, project)
+    else:
+        include_dirs, define_values = cproject_settings(repo_root, project)
+    return include_dirs, define_values + project.get("compiler_defines", [])
 
 
 def parse_cppcheck_output(output, project_dir):

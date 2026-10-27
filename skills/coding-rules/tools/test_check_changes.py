@@ -20,6 +20,14 @@ ADDED_LINE = "void added(char *out) { sprintf(out, \"y\"); }\n"
 ADDED_LINE_NUMBER = 5
 EXIT_PASS = 0
 EXIT_BLOCK = 1
+BUILD_DIR = "Debug"
+COMPILE_COMMANDS_PATH = "Debug/compile_commands.json"
+C_FLAGS = ("-DBOARD_BASE_MCU -DDEBUG -DVERSION=\\\"1.0\\\" -I\"{root}/Core/Inc\" -I\"{root}/Drivers/CMSIS/Include\" "
+           "-mcpu=cortex-m33 -std=gnu11")
+ASM_FLAGS = "-DDEBUG -mcpu=cortex-m33 -x assembler-with-cpp"
+
+sys.path.insert(0, str(CHECK_CHANGES.parent))
+import check_changes  # noqa: E402  要先把 tools/ 加進搜尋路徑
 
 
 def git(repo, *arguments, stdin_text=None):
@@ -84,6 +92,53 @@ class RenamedFileTest(unittest.TestCase):
         push_line = f"refs/heads/main {local_sha} refs/heads/main {self.base_sha}\n"
         result = run_hook(self.repo, "pre-push", "origin", stdin_text=push_line)
         self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+
+class CompileCommandsSettingsTest(unittest.TestCase):
+    """CMake 專案從 compile_commands.json 讀 include 路徑與巨集。command 照 CMake 在 Windows 上寫的樣子：
+    編譯器與輸出路徑用 \\ 分隔，include 路徑用 / 分隔並加引號（路徑裡有空白）。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="has space ")
+        self.repo = Path(self.temp_dir.name)
+        self.project_root = self.repo / PROJECT_DIR
+        (self.project_root / BUILD_DIR).mkdir(parents=True)
+        self.project = {"project_dir": PROJECT_DIR, "compile_commands": COMPILE_COMMANDS_PATH,
+                        "compiler_defines": ["__GNUC__=13"]}
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def entry(self, source, flags):
+        root = self.project_root.as_posix()
+        command = (f"C:\\gcc\\bin\\arm-none-eabi-gcc.exe {flags.format(root=root)} "
+                   f"-o CMakeFiles\\app.dir\\{source}.obj -c \"{root}/{source}\"")
+        return {"directory": f"{root}/{BUILD_DIR}", "command": command, "file": f"{root}/{source}"}
+
+    def write_database(self, entries):
+        (self.project_root / COMPILE_COMMANDS_PATH).write_text(json.dumps(entries), encoding="utf-8")
+
+    def test_reads_include_dirs_relative_to_the_project_and_defines_of_c_files(self):
+        self.write_database([
+            self.entry("Core/Src/main.c", C_FLAGS),
+            self.entry("Core/Src/bank.c", C_FLAGS),
+            self.entry("Core/Startup/startup.s", ASM_FLAGS),
+        ])
+        include_dirs, defines = check_changes.compiler_settings(self.repo, self.project)
+        self.assertEqual(include_dirs, ["Core/Inc", "Drivers/CMSIS/Include"])
+        self.assertEqual(defines, ["BOARD_BASE_MCU", "DEBUG", "VERSION=\"1.0\"", "__GNUC__=13"])
+
+    def test_rejects_c_files_with_different_settings(self):
+        self.write_database([
+            self.entry("Core/Src/main.c", C_FLAGS),
+            self.entry("Core/Src/bank.c", "-DDEBUG -I\"{root}/Core/Inc\""),
+        ])
+        with self.assertRaises(check_changes.ConfigError):
+            check_changes.compiler_settings(self.repo, self.project)
+
+    def test_missing_database_asks_to_build_first(self):
+        with self.assertRaisesRegex(check_changes.ConfigError, "建置"):
+            check_changes.compiler_settings(self.repo, self.project)
 
 
 if __name__ == "__main__":
