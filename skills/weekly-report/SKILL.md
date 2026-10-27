@@ -1,6 +1,6 @@
 ---
 name: weekly-report
-description: 產出每週週報（對外 xlsx + 自用 Notion 格式詳細版 md），並同步更新 D:\00. To-do List 的待辦清單。內容從各 repo 的 git log、發行產物與本週新增文件蒐集而來。Use whenever the user asks to 做週報 / 寫週報 / 產出週報 / 整理這週做的事 / weekly report, or asks what was done this week, what is left to do, or to update the to-do list.
+description: 產出每週週報（對外 xlsx + 自用 Notion 格式詳細版 md）。不修改待辦清單 To-do List.md。內容從各 repo 的 git log、發行產物與本週新增文件蒐集而來。Use whenever the user asks to 做週報 / 寫週報 / 產出週報 / 整理這週做的事 / weekly report, or asks what was done this week or what is left to do.
 ---
 
 # 週報產出
@@ -11,18 +11,13 @@ description: 產出每週週報（對外 xlsx + 自用 Notion 格式詳細版 md
 |---|---|---|
 | 對外週報 | `D:\03. Documents\01. Weekly Report\` | `週報_軟體開發部_林義晏_<YYYYMMDD>.xlsx` |
 | 自用詳細版 | `D:\03. Documents\00. Report for myself\` | `Weekly Report_W<ISO週數>_<YYYYMMDD>.md` |
-| **待辦清單** | **`D:\00. To-do List\`** | **`To-do List.md`（活文件，就地更新）** |
 
 > **週報的產物只放在 D 槽，不進任何 git repo、不上 GitLab**（Louis 2026-09-11 指示）。
 > 蒐集資料時讀 repo，產出時不寫回 repo。
 
-> **要做的事一律放 `D:\00. To-do List\`，Notion 格式。** 週報寫的是「做了什麼」與
-> 「下週打算做什麼」，兩者都是**當週的快照**；待辦清單是**當前狀態**，兩件事不一樣。
-> 每次做完週報都要把待辦清單同步更新。
-
-> ⚠️ **D182 沒有 `01. Weekly Report` 與 `D:\00. To-do List\`**（2026-10-02 實測）。
+> ⚠️ **D182 沒有 `01. Weekly Report`**（2026-10-02 實測）。
 > 使用者會把當週要交的 xlsx 放在 `00. Report for myself`（2026-10-02 那份已填好其他列），
-> 在那一份上做外科式修改（見最後一節），不要用 `build_weekly_xlsx.py` 重建；待辦清單到另一台電腦更新。
+> 在那一份上做外科式修改（見最後一節），不要用 `build_weekly_xlsx.py` 重建。
 > 當週還沒有使用者提供的 xlsx 時（2026-10-08）：複製上週交出的那份成新日期的檔名，只替換「智慧號誌」那一格；
 > C2 那一格清成空白的「本週：／下週：」讓使用者填（不要留上週的內容），沒有進度的列維持原樣。
 
@@ -112,7 +107,7 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 > 遠端 `main` 已到 v3.2.0（差 15 版、兩天的工作）；`Controller_Refactor` 本機的 `origin/master` 也是舊的。
 > **每個 repo 掃之前先 `git ls-remote --heads <url>` 跟本機 `git log -1 origin/<預設分支>` 對一次**，
 > 對不上就 `git fetch --prune`（只更新 remote-tracking，不動工作樹）或 bare clone 到 scratchpad 讀。
-> 讀 backlog（`TEAM-ROLLOUT.md`、`ci-standardization.md`）也要讀遠端那份，本機那份可能是上週的。
+> 讀 backlog（`TEAM-ROLLOUT.md`）也要讀遠端那份，本機那份可能是上週的。
 
 > ⚠️ **Hino 那一列不是整包歸第 2 列**——2026-09-04 實測，Hino repo 那週六筆 commit
 > **每一筆都是框架或 CI**，第 2 列因此整列空白。**先看 commit 在做什麼，再決定歸哪一列。**
@@ -120,7 +115,7 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 > ⚠️ **`94A010_BUS_77G` 有兩份 clone，2026-09-11 起已經分岔了**：
 > `D:\01. Project\94A010_BUS_77G` 多了 `ci/commit-msg-hook`（已推）與 `ci/commit-msg-and-release-notes`（未推），
 > `00. Mario\01. Source Code\94A010_BUS_77G` 停在 `bd0c685`。09-04 那次「五項全同」已不成立。
-> **兩份都要掃，但 `master` 上那 10 個未推送的 commit 兩邊都有，只算一次。** 去留見待辦清單。
+> **兩份都要掃，但 `master` 上那 10 個未推送的 commit 兩邊都有，只算一次。**
 > 另外遠端 `master` 是另一條線（`ece0f7d`，CI 那五筆），不含那 10 個——比對「有沒有推送」要看
 > `git ls-remote`，不要信本機的 `origin/master`。
 
@@ -166,18 +161,12 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 |---|---|---|
 | 1 | `D:\01. Project\98. firmware-workflow\workflow-adoption-plan.md`（repo `ci/firmware-workflow`，2026-09-11 起） | **3 控制器**（工作流導入：HIL 測試台、發版鏈、審查規則） |
 | 2 | `99. ci-common\docs\TEAM-ROLLOUT.md` | **3 控制器**（團隊化，每項都有可驗證的完成判準） |
-| 3 | `...\Cubtek_CMC\02. Source Code\S32DS_VS_94G002_1u03\docs\ci-standardization.md` | **3 控制器**（CI／基礎建設） |
-| 4 | `D:\00. To-do List\test-framework-scaling.md` | **3 控制器**（測試框架模組化 Phase 0～3） |
-| 5 | `...\94A010_BUS_77G\docs\refactor_plan.md` | **3 控制器**（94A010_BUS_77G 重構） |
+| 3 | `D:\00. To-do List\test-framework-scaling.md` | **3 控制器**（測試框架模組化 Phase 0～3） |
 
-**2026-09-14 到 10-08 這一個月，先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才依序進
-`TEAM-ROLLOUT.md`、`ci-standardization.md`、`test-framework-scaling.md`，前四份做完才進 `refactor_plan.md`。**
-五份 backlog 全掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
-
-> ⚠️ **`ci-standardization.md` 的 ②④ 與 `test-framework-scaling.md` 互相咬著**：
-> ② `sync_toolkit.py` 的解除條件是「引擎層 diff 為零行」，而那是 Phase 1 的產出。
-> **排 ② 之前先查現在差幾行**（`Get-FileHash` 比 CMC 與 Hino 的
-> `checks.py`／`mutate.py`／`harness.c`／`harness.h`），不要照抄上週的狀態。
+**先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才依序進
+`TEAM-ROLLOUT.md`、`test-framework-scaling.md`。**
+三份 backlog 全掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
+`ci-standardization.md`、`refactor_plan.md` 不參考（2026-10-27 使用者指示）。
 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 backlog 文件**——前者由客戶需求驅動，
 後者跟著發行走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄；
@@ -193,19 +182,8 @@ bootloader repo `V3_nonTrustZone_changegroup\docs\AB_bank更新.md` §8（驗證
 
 0. **先讀 `workflow-adoption-plan.md` §三的週表與 §九最後一列（估時太緊時延後的順序）**——
    整份不到 30KB，可以整份讀。§十是月底要對的驗收清單，§附錄 D 是每週五要對的四個問題。
-1. **讀 `ci-standardization.md` §十一「後續順序」** —— 那張表已經排好順位並寫了理由，
-   照著走。注意**未排號的項目不代表不重要**：`.gitlab-ci.yml` 去專案化沒有編號，
-   但文件明寫「做④之前要收掉」，所以它其實排在 ③④ 前面。
-2. **檢查擋關關係，別排被擋住的**。目前已知：③ 要等 ④；⑥ 要等第二台 runner
-   （2026-08-25 除役 N442 後只剩一台）；④ 要等 `.gitlab-ci.yml` 去專案化。
-3. **一週以 5 個工作天計，別排超過。** 排不下就明講排不下——「CI 標準化下週不會全部完成，
-   所以重構下週不啟動」是有用的資訊，寫成「全部都做」不是。
-4. **把「不排入的理由」也寫進去。** 沒寫的話下週會從頭再爭論一次同樣的事。
-5. **`refactor_plan.md` 開新項目之前，先收尾已完成卻沒結案的**——未推送的 commit、
-   標著「待燒進板子實測」（舊文件寫「待上機驗證」）的項目。那些成本低、風險比新項目高（文件寫「已完成」但成果沒有備份）。
-6. 兩份 backlog 都很長（`refactor_plan.md` 133 項），**不要整份讀進來**：
-   `ci-standardization.md` 讀 §六 與 §十一，`refactor_plan.md` 讀開頭的「總覽」表格
-   （用 `offset`/`limit`，整檔 312KB 超過單次讀取上限）。
+1. **一週以 5 個工作天計，別排超過。** 排不下就明講排不下，寫成「全部都做」沒有用。
+2. **把「不排入的理由」也寫進去。** 沒寫的話下週會從頭再爭論一次同樣的事。
 
 ### 5. 找出沒記在文件裡的待處理事項
 
@@ -232,30 +210,7 @@ git -C "<repo>" branch --no-merged master       # 沒合併回去的分支
 
 把結果整理成表放進自用詳細版，標上風險高低與建議動作；其中該排進下週的，同步寫進 §4。
 
-### 6. 更新待辦清單 `D:\00. To-do List\To-do List.md`
-
-**這是活文件，就地更新，不要另存日期版本**——同一件事散在十個檔案裡的待辦清單沒有人會看。
-Notion 格式：checkbox、表格、`>` callout。
-
-這個資料夾同時放著兩份 backlog 來源（`ci-standardization.md`、`refactor_plan.md`），
-它們是 repo 裡那兩份的副本。**改的時候以 repo 那份為準**，並順手比對兩邊有沒有漂掉
-（`Get-FileHash -LiteralPath`）。
-
-固定區塊，順序不要換：
-
-| 區塊 | 放什麼 |
-|---|---|
-| 🔥 本週（W##） | §4 排出來的下週規劃，逐項 checkbox，附估時與依據 |
-| ⚠️ 未結案 | §5 掃出來的、不在任何文件裡的項目，標風險高低 |
-| ⏸ 被擋住／等條件 | **連同「擋住它的是什麼」與「解除條件」一起寫**，否則每週會重新爭論一次 |
-| 📋 排在後面 | 下一批候選，依成本／風險排序 |
-| ❓ 等別人 | 卡在 PM／客戶／其他人身上的 |
-| 來源文件 | 兩份 backlog 的位置與「該讀哪一節」 |
-| ✅ 已完成 | 完成的移到這裡並標日期，**不要直接刪**——之後查「這件事什麼時候做的」會用到 |
-
-每一項都要能追回來源（`ci-standardization.md` §幾、`refactor_plan.md` #幾、或哪一次掃描發現）。
-
-### 7. 產出對外 xlsx
+### 6. 產出對外 xlsx
 
 寫一份 spec.json 交給腳本：
 
@@ -288,7 +243,7 @@ python "$env:USERPROFILE\.claude\skills\weekly-report\scripts\build_weekly_xlsx.
 只有兩三格要改時，直接改也可以，但務必用同樣的手法（複製範本 → 換字串 → 調列高），
 不要用 openpyxl 之類的套件重寫，那會掉樣式。
 
-### 8. 產出自用詳細版 md
+### 7. 產出自用詳細版 md
 
 Notion 格式：表格、`>` callout、`- [ ]` checkbox、code block。
 第一行標題與檔名一致：`# W35 週報（詳細版）`，接著兩行寫週期與掃過／沒掃到的 repo。
@@ -301,8 +256,6 @@ Notion 格式：表格、`>` callout、`- [ ]` checkbox、code block。
 | 專案執行進度 | 一項一行 | 依週報三列分小節；每項附 commit、**根因、實測數據、取捨理由** |
 | 遭遇問題與解法 | 一項一行 | 做成表：問題／現況／解法或需要誰；§5 掃出來的未收尾事項也放這裡 |
 | 下週目標 | 短句 | checkbox 逐項，附估時或依據（計畫 §幾、backlog #幾），**加一段「不排入的理由」** |
-
-最後放一段「本週學到的事」——遇過的問題整理成通則，一條一句。
 
 **這一份是 xlsx 的來源，先寫它再縮成 xlsx**，不要反過來。
 
@@ -333,7 +286,7 @@ Notion 格式：表格、`>` callout、`- [ ]` checkbox、code block。
 |---|---|---|---|---|
 | 1 | 已開案 | 為昇科<br>CMC DH 控制器 | Cubtek_CMC 的**產品端**工作（雷達協定、需求、實車） | 無，客戶需求驅動 |
 | 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型的**產品端**工作：發行流程、版本交付、實車 | 無，跟著發行走 |
-| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `workflow-adoption-plan.md`→`TEAM-ROLLOUT.md`→`ci-standardization.md`→`test-framework-scaling.md`→`refactor_plan.md` |
+| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `workflow-adoption-plan.md`→`TEAM-ROLLOUT.md`→`test-framework-scaling.md` |
 | 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改） | `docs/MQTT斷線問題分析與修正.md` §7；bootloader repo `AB_bank更新.md` §8、§10.7 |
 | 5 | 未立案 | C2<br>（擔當：Scott、林義晏） | C2 軟體與 C2 Sensor。沒有 repo，內容由使用者提供，不要自己補 | 無 |
 
@@ -398,8 +351,8 @@ E 欄的寫法（四段式，每一列各自一份；段名照寫，沒有內容
 | 下週目標 | **短句就好**——「移植測試框架」「接上 CI，跑過測試」「.gitlab-ci.yml 去專案化」這種長度 |
 | 不要寫 | 根因、取捨理由、遇過的問題細節、`①②③` 這種只有自己看得懂的編號、「不排入 X 因為 Y」 |
 
-那些被精簡掉的內容不是丟掉，是**放到自用詳細版與待辦清單**——三份文件的分工是
-「別人要知道的／我要記得的／我要做的」。
+那些被精簡掉的內容不是丟掉，是**放到自用詳細版**——兩份文件的分工是
+「別人要知道的／我要記得的」。
 
 **每一條要能對到證據**（commit、產出檔、文件），數字要是實測值不要估。
 上週列在「待辦事項」而本週沒有 commit 觸及的，原樣留著，不要當作已完成。

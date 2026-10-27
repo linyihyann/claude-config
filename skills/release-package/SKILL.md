@@ -241,6 +241,11 @@ Two things it must not be "cleaned up" into:
 - It sends the body as UTF-8 **bytes**. Windows PowerShell 5.1 encodes a string
   body as Latin-1, which returns HTTP 201 with a page full of mojibake — a
   failure nothing reports.
+- It sets `[Console]::OutputEncoding` to UTF-8 **before the first `git`
+  call**. PowerShell decodes a native program's output with that encoding,
+  which on D182 is big5; git writes UTF-8, so the notes are already mojibake
+  when read and the UTF-8 send faithfully delivers the damage. b9-b11 shipped
+  that way and were repaired by hand (2026-10-20).
 
 If that GitLab rejects `JOB-TOKEN` on the Releases API, set a masked
 `RELEASE_TOKEN` (api scope) on the project and the job switches to
