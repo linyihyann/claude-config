@@ -1,290 +1,270 @@
 ---
 name: host-test-framework
-description: 把 tools/ 這套主機端韌體測試框架（真韌體原始碼 + 假周邊 + 虛擬時鐘 + mutation 反向驗證 + CI 檢查）移植到另一個韌體專案，或在已經有它的專案裡新增一個測試。Use whenever the user asks to 移植/搬 測試框架、tools 給別的專案用、新專案要加主機端測試、新增一個 BSW 測試、寫 mutant, or to port / reuse tools/test in another firmware repo, set up host-side firmware tests, or onboard a new S32K/S32DS project onto this CI.
+description: 主機端韌體測試（CMake + CTest + Unity + FFF，引擎在 ci-common toolkit/host-test/）的移植與擴充：在電腦上編譯真的韌體 .c、接上假周邊、一個測試一個行程執行，再用 mutate.py 反向驗證。Use whenever the user asks to 移植/搬 測試框架、新專案要加主機端測試、新增一個測試、寫 mutant、把 Makefile 版的主機端測試改成 CMake 版（例如 basestation）、改主機端測試的引擎, or to set up host-side firmware tests, add a host test or mutant, or onboard an STM32CubeIDE/CMake firmware repo onto the host-test CI jobs.
 ---
 
-# 主機端韌體測試框架：移植與擴充
+# 主機端韌體測試：移植與新增測試
 
-**程式碼上游**：`D:\01. Project\01. Cubtek_CMC\02. Source Code\tools\`
+這套測試在電腦上用 MinGW gcc 編譯**真的韌體 `.c`**，底下接假周邊（假的 flash、暫存器、HAL 標頭），
+用 CTest 一個測試一個行程執行；再用 `mutate.py` 故意把韌體改錯，確認對應的測試真的會失敗（反向驗證）。
 
-**文件來源（版控裡的那份才是準的）**：同 repo 的
-`S32DS_VS_94G002_1u03/docs/ci-standardization.md`，加上根目錄 `CLAUDE.md` 與
-`tools/test/README.md`。**這份 skill 是它們的副本**——它住在 `~/.claude/skills/`、不在版控裡，
-換機器或換人就沒有了。有辦法讀得到那個 repo 時，以那邊為準；兩邊不一致時是這裡過期了。
+**依據（以這三處為準，這份 skill 是摘要，不一致時是這裡過期）**：
 
-這套東西的本體是：**在 PC 上編譯真實的韌體 `.c`**，底下墊一層把 CMSIS 周邊實例巨集重新指向普通
-RAM 的假硬體，用虛擬時鐘跑真的 SysTick 與真的排程表，然後從假暫存器讀回燈號/蜂鳴器時序來斷言。
-**韌體原始碼一行都不為測試而改，沒有任何 `#ifdef TEST`。** 移植時這條是底線——一旦開始在韌體裡
-加測試用的分支，這套的價值就沒了。
+| 內容 | 位置 |
+|---|---|
+| 規定與原因 | firmware-workflow repo 的 `test-tools-evaluation.md`（`D:\01. Project\98. firmware-workflow`），先看〈4. 規定總表〉 |
+| 引擎正本 | ci-common `toolkit/host-test/`（`D:\01. Project\99. ci-common`，v3.6.0 起），CI job 在 `templates/stm32cubeide-cmake.yml` 最後三個 |
+| 範例專案 | bootloader（`D:\01. Project\smart-road-active-warning-system_bootloader`，分支 `AB_Bank`）的 `tools/test/`，`CMakeLists.txt` 的註解與 `README.md` 寫了每個設定的原因 |
+
+**底線：韌體原始碼不為測試而改，沒有 `#ifdef TEST`。** 在韌體裡加測試用的分支，測到的就不是出貨的那份程式。
+
+CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runner.c`＋`CHECK` 巨集），以那個 repo 的
+`tools/test/README.md` 為準，這份 skill 不適用（評估文件〈4〉`mutate.py` 一列：新版只放在 ci-common，舊版留在各自的 repo）。
 
 ---
 
-## 一、三層切分：判斷一個檔案該不該改
+## 一、哪些檔案可以改
 
-只問一個問題：**換一個專案，這段會不會改？** 會改就往下沉，不會改就往上提。
-
-| 層 | 檔案 | 移植時 |
+| 層 | 檔案 | 怎麼處理 |
 |---|---|---|
-| **A 引擎** | `ci/checks.py`、`ci/check_size.py`、`ci/lint_ci_yaml.py`、`ci/cppcheck_to_codequality.py`、`ci/tests/test_checks.py`、`ci/hooks/*`、`test/runner.c`、`test/mutate.py`、`test/dbc/{gen_dbc.py,dbc.c,dbc.h}`、`test/harness/harness.{c,h}` | **原封不動複製，不准改**。裡面零專案字串，多數還有檢查擋著（見第七節；`dbc/dbc.{c,h}` 不在掃描名單內，但它們本來就是通用的 DBC 存取層） |
-| **B 平台** | `test/fake/fake_hw.{c,h}`、`fake_flash.{c,h}`、`fake_can.h`（約 850 行含 `fake_firmware.c`） | 同一顆 MCU（S32K144）直接複製；**換 MCU 要重寫這層** |
-| **C 專案** | `ci/project.json`、`test/Makefile`、`test/harness/board_<PCB>.c`、`test/fake/fake_firmware.c`、`test/tests/*`、`test/mutants.json`、各基準 JSON | **每案重寫，這裡才是真正要花腦力的地方** |
-
-`fake_firmware.c` 名義上在 B、實質在 C：它逐一寫著這個專案的韌體符號，模組切分一變就要重寫。
-
-**目錄結構不要改名**。`checks.py cmd_test()` 寫死了 `tools/test` 與 `out/bsw_tests.exe`，
-`mutate.py` 也假設同一份佈局。
+| 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`discover_tests.cmake`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`gitlab_junit.py`、`toolchain.json`，共 19 個檔 | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 19 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
+| 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`、`fake/`、`harness/`、`tests/`、`mutants.json`，`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
 
 ---
 
-## 二、移植到新專案（照順序做，順序有理由）
+## 二、移植到新專案
 
-### 0. 先確認前提
+下圖是移植的順序，每一步通過才做下一步：
 
-- 主機編譯器（`C:\MinGW\bin\gcc.exe`）、任一個 `make`（S32DS 內附的 msys make 即可）、`python`。
-- **`C:\MinGW\bin` 必須在 PATH 上**，只給 gcc 的絕對路徑不夠——見第五節第 1 條。
-- 目標韌體是否為 **Cortex-M / ILP32**：`-m32` 是為了讓 host 跟目標同一個資料模型，
-  結構佈局與 bitfield 排列才會一致。不是的話這套的斷言基礎要重新想。
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["0. 確認工具與環境變數"] --> B["1. 從 ci-common 複製引擎"]
+    B --> C["2. 寫 CMakeLists.txt、CMakePresets.json、project.json"]
+    C --> D["3. 寫假周邊與替身"]
+    D --> E["4. 先寫一個測試，本機三行指令通過"]
+    E --> F["5. 照需求寫其他測試，每個測試配 mutant"]
+    F --> G["6. .gitlab-ci.yml 加三個 job，開 MR 看 pipeline 通過"]
+```
 
-### 1. 複製 `tools/` 整棵樹過去
+### 0. 工具與環境變數
 
-目前沒有 `sync_toolkit.py`，就是手動複製。**不要複製 `out/`、`out-cov/`、`__pycache__/`。**
-
-### 2. 立刻跑 `python tools/ci/checks.py selftest`
-
-**在改任何東西之前跑。** 這是唯一能驗證「複製過來的引擎是完好的」的辦法——複製、改名、
-換行字元轉換都可能讓某個檢查安靜地不再判定，而那不會有編譯錯誤。
-
-### 3. 刪掉上一個專案的基準檔（這步最容易被跳過，也最貴）
-
-**照抄過來的基準檔是全綠的，只是它量的是別的專案。** 症狀不是紅燈，是「檢查看起來都在，
-而且全綠」。
-
-| 檔案 | 照抄過來會怎樣 |
+| 工具 | 怎麼找到 |
 |---|---|
-| `ci/cppcheck_baseline.json` | 直接繼承別人的數千筆容忍額度——規則還在運作，起點是別人的違規數 |
-| `ci/flash_layout.json` | 鎖的是別人的 `SYS_CONFIG`，你的結構怎麼移動都不會被擋 |
-| `ci/size_budget.json` | 太寬＝等於沒檢查；太緊＝每個 commit 都紅然後被繞過 |
-| `ci/warning_baseline.json` | 在量別人的編譯警告 |
-| `test/mutants.json` | `find` 是逐字比對別人的原始碼，一條都不會命中（**這個算幸運，它至少會吵**） |
-| DBC / 需求確認表 | 是另一台車的訊號與需求 |
+| MinGW 32 位元 gcc 6.3.0 | 環境變數 `HOSTCC`（D182 是 `C:\MinGW\bin\gcc.exe`），**gcc 所在的資料夾也要在 PATH 上**（第七節第 1 條） |
+| Ruby 3.4.12 | 環境變數 `RUBY_EXE`，執行 Unity 的 `generate_test_runner.rb` |
+| CMake、Ninja、Python 3 | PATH |
 
-**唯一的例外是 `ci/toolchain.json`：照抄是對的。** 它記的是產生那些數字的**工具**是哪一版，
-那是**機器**的性質不是專案的性質。它作廢的時機是換機器或工具升版，不是換專案。
+gcc 和 Ruby 的版本記在 `tools/ci/toolchain.json`，`python tools/ci/check_toolchain.py` 檢查。
 
-### 4. 寫 `tools/ci/project.json`
+目標要是 Cortex-M（ILP32）：`-m32` 讓結構在主機上的排列和板子相同，韌體從 flash 讀的結構才對得上。
 
-檢查層的專案入口。三條規則：
+### 1. 從 ci-common 複製引擎
 
-1. **環境變數 > `project.json` > 內建預設**。工具鏈路徑（`S32DS_ROOT`／`HOSTCC`／`CPPCHECK_EXE`／
-   `CLANG_FORMAT_EXE`）**刻意不放這裡**，走環境變數——那是機器的性質，寫進版控檔案第一個換機器的人就得改它。
-2. **只記名字，不抄數值**。位址記巨集名（`ADDR_APP`），數值從標頭檔讀；欄位長度用 `size_from`
-   指向韌體自己宣告的符號。抄第二份就是第二個要同步的東西。
-3. **找不到設定要大聲失敗**，不要用預設值跑。
-
-`portability.project_tokens` 填新專案的 PCB／客戶變體巨集名——那是可攜性檢查（掃到專案字串就 FAIL）用來確認
-「這些名字沒有漏回引擎層」的依據。
-
-### 5. 改 `tools/test/Makefile`（**不歸 `checks.py` 管，改 `project.json` 不會影響它**）
-
-| 變數 | 要做什麼 |
-|---|---|
-| `PRJ` | 指向新的 app 目錄 |
-| `FW_MODULES` | 用**真的**原始碼編進來的模組清單 |
-| `TOOL_MODULES` | `tool/` 底下的共用件 |
-| `TEST_SRC` | 測試檔清單（含 `harness/board_<新PCB>.c`） |
-| `DBC_FILE` glob | **指名檔名家族**（如 `EJS_BDCAN_*.dbc`），不要用裸 `*.dbc` |
-| `INCLUDES` | 新專案的 `inc/`、`include/`、`tool/` |
-| `-DCPU_...` | 新專案 S32DS 定義的那個裝置巨集 |
-
-**`FW_MODULES` 的取捨是有內容的，不是抄一抄就好。** 判準：**卡在硬體交握上、主機端永遠等不到的
-才換成假件，它上面的邏輯一律用真的**。本專案 `flash.c` 刻意不在裡面（它 `while` 等 `FSTAT.CCIF`），
-由 `fake_flash.c` 頂替，好讓上面的 `log.c` 真的跑；`timer.c` 則刻意留在真的那一側，因為
-「哪一側的燈接哪個 FTM 通道」正是最該被測到的那類錯誤。
-
-### 6. 改 `tools/test/fake/fake_firmware.c`
-
-沒編進 `FW_MODULES` 的模組要在這裡有替身。它跟上一步是**同一個決定的兩半**。
-這是清單裡最容易一次弄對的一項——連結器會逐個告訴你少了什麼。
-
-裡面也放**資料擁有者**（`sys`、`sys_cfg` 這些全域狀態）與可以照抄的小函式。本專案把
-`can.c` 的 `CAN_fifo_buf_get()` 逐行照抄過來，封包因此能走真的產線路徑進解碼器；
-**FIFO 以下（郵箱過濾器、ID 遮罩、鮑率、bus-off）依然不存在，測試不能拿來當那些的證據。**
-
-### 7. 寫 `tools/test/harness/board_<PCB>.c`（照 `board_94G008.c` 改，約 150 行）
-
-**依 PCB 變體命名，不是客戶變體**——決定腳位的是 PCB。三樣東西，全部從韌體讀出來而不是從文件：
-
-1. `g_task_slots[]` — `main.c` 的 `TASK_FUNC[]` **手抄副本**（見第五節第 4 條）
-2. `out_now()` / `out_duty()` / `out_buzz_hz()` / `ch_name()` — 腳位與 FTM 通道對應
-3. `g_vbat_default_mv` — 靜止時的電瓶讀值
-
-`g_task_slot_qty` 用 `sizeof` 算，不要另外寫一個數字。
-**別忘了 `Makefile` 的 `TEST_SRC` 與那條物件規則**，漏了是 `No rule to make target`。
-
-### 8. 寫測試 ← **真正的工作在這**
-
-**不要一次寫完。** 建議分階段，每一階段都要看到綠燈再往下：
-
-- **階段一**：`hw_boot()` + 一個「開機自檢燈亮 N 秒」的測試。這一個綠了，代表建置、假周邊、
-  排程表、腳位對應**四件事同時是對的**——這是移植的真正驗收點。
-- **階段二**：把需求文件逐列翻成測試。
-- **階段三**：mutants、CI 檢查。
-
-寫法見第三節。
-
-### 9. 寫 `tools/test/mutants.json`
-
-跟著測試一條一條寫。`mutate.py --coverage` 這道檢查會逼你寫完。
-
-### 10. 重新產生基準檔
+在專案根目錄（PowerShell，`<ci-common>` 是 ci-common 的 clone，先 fetch 到最新的 `main`）：
 
 ```
-python tools/ci/checks.py layout --update-golden
-python tools/ci/checks.py lint --update-baseline
-python tools/ci/checks.py lint --misra --update-baseline
-python tools/ci/checks.py build --config Debug --update-warning-baseline
-python tools/ci/checks.py toolchain --update-golden      # 只在換機器/換工具時
+Copy-Item -Recurse -Force <ci-common>\toolkit\host-test\engine\* tools\test\engine\
+Copy-Item -Force <ci-common>\toolkit\host-test\ci\* tools\ci\
 ```
 
-`ci/size_budget.json` **沒有產生器，是手寫的**：拿第一次成功建置的實測值**加餘裕**。
-卡在實測值上的檢查會每個 commit 都紅，然後就被繞過了。
+不要從別的專案複製：專案裡的副本可能比 ci-common 舊。
 
-**每一次調高或重錄基準都要獨立 commit**，讓「檢查標準被調低了」在歷史裡看得見。
+### 2. CMake 專案與 `project.json`
 
-### 11. git 設定（三件不會自己出現的事）
+照 bootloader 的 `tools/test/CMakeLists.txt` 改，要保留的設定：
+
+- `project()` 之前檢查 `HOSTCC` 有設定、gcc 的資料夾在 PATH 上（照 bootloader 開頭兩段）
+- 編譯選項 `-std=gnu11 -m32 -g -O0`，連結 `-m32`
+- 要編進測試的韌體檔在 `FW_MODULES` **逐一列出**（〈4〉「韌體檔案」）
+- `include_directories` 把 `fake/` 排在專案的 `inc/` 前面，韌體 include 的標頭才會用到假的那一份
+- 韌體路徑寫小寫的 `src/`、`inc/`：`mutate.py` 只把 `app_root` 底下這兩個資料夾複製到它的工作區
+- `include(engine/host_test.cmake)`，每個測試檔呼叫一次 `add_host_test(<名稱> SOURCE tests/<名稱>.c LIBRARIES ... COMPILE_OPTIONS ...)`
+- 測試程式和替身加 `-Wall -Wextra -Werror`；韌體不加（韌體在主機的編譯器下會有警告，例如位址放在 `uint32_t`）
+
+`CMakePresets.json` 照 bootloader 原樣複製：preset 名稱 `host-test`、Ninja、建置資料夾 `out`、
+`noTestsAction: error`（一個測試都沒登記時 ctest 失敗，不會顯示通過）。
+
+`tools/ci/project.json` 給 `mutate.py` 讀：`app_root`（放 `src/`、`inc/` 的資料夾）、`test.build_dir`（`out`）。
+
+`.gitignore` 加 `tools/test/out/`、`__pycache__/`。
+
+### 3. 假周邊與替身
+
+判斷要用真的還是假的：**在主機上等不到的硬體交握換成假的，它上面的邏輯用真的。**
+例如 bootloader 的 `sig.c` 要用 PKA、HASH，主機上沒有，所以不編譯，由 `fake/fake_sig.c` 代替；
+`bank.c` 的判斷邏輯用真的，接在假的 flash 上。
+
+假的 HAL 標頭（bootloader 的 `fake/stm32u3xx_hal.h`）只宣告韌體用到的符號，常數值抄自 `Drivers/` 的原檔。
+韌體多用一個符號就編譯失敗，這是刻意的：新用到的周邊要有人決定怎麼模擬。
+
+替身用 FFF 還是手寫，照評估文件〈7〉的判斷順序：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["替身函式"] --> B{"板子上這個函式會返回？"}
+    B -->|"不會（例如重置）"| H["手寫"]
+    B -->|會| C{"測試要檢查的只有<br/>呼叫次數、參數值、回傳值？"}
+    C -->|"否：要記資料內容、<br/>要算結果、要依狀態判斷"| H
+    C -->|是| F["FFF"]
+```
+
+例子（bootloader）：`__get_IPSR`、`Feed_WatchDog` 用 FFF；`NVIC_SystemReset` 板子上不會返回，手寫並用
+`longjmp` 跳回測試；`Calculate_CRC32` 要真的算 CRC，手寫。有狀態的替身不另外包 FFF 的 `custom_fake`。
+
+### 4. 先寫一個測試
+
+先寫一個最簡單的測試（例如開機後讀一個狀態），在 `tools/test` 執行：
 
 ```
-git config core.hooksPath tools/ci/hooks
-python -m pip install -r tools/ci/requirements.txt      # pyyaml，唯一的第三方相依
+cmake --preset host-test
+cmake --build --preset host-test
+ctest --preset host-test
 ```
 
-- `.gitattributes` 要有 `tools/ci/hooks/* text eol=lf`——CRLF 的 hook 在 `sh` 底下**靜默不執行**。
-- `.gitignore` 要加 `tools/test/out/`、`tools/test/out-cov/`、`__pycache__/`。
-- **新加的檔案要 `git add`**：pre-commit 判的是暫存區，未追蹤的 `project.json` 等於不存在
-  （而且它曾經因此**靜默變成 no-op 並回報成功**）。
+這一個通過，代表建置、假周邊、引擎都接好了，再往下寫。寫法見第三節。
 
-### 12. `.gitlab-ci.yml` 與第一個 MR
+### 5. 照需求寫其他測試
 
-每個 job 都只是用不同參數呼叫 `checks.py`，**不要在 YAML 裡自己寫一份指令**——那是「本機過了」
-跟「CI 過了」能指同一件事的唯一辦法。最後開一個 MR 確認 pipeline 真的綠：
-**本機綠 ≠ runner 綠**（工具路徑、clone 深度、環境變數，三種只有 push 才驗得到的失敗）。
+把需求文件逐節翻成測試，每寫一個測試就在 `mutants.json` 加對應的 mutant（第三節）。
+
+### 6. CI
+
+`.gitlab-ci.yml` include ci-common `main` 的 `templates/stm32cubeide-cmake.yml`，加三個 job（寫法照 bootloader）：
+
+```yaml
+toolchain:host-test:
+  extends: .stm32cubeide-cmake:host-test-toolchain
+  stage: check
+
+toolkit:host-test:
+  extends: .stm32cubeide-cmake:host-test-drift
+  stage: check
+
+test:host:
+  extends: .stm32cubeide-cmake:host-test
+  stage: test
+  needs: ["toolchain:host-test"]
+```
+
+`stage`、`needs` 寫在專案：job 名稱由專案決定，範本不能指名。`test:host` 的 job 逾時是範本的 `timeout: 1h`
+和 `JOB_TIMEOUT_SECONDS: "3600"`，要改時兩個一起改（單一測試的逾時由它算出，〈8〉）。
+
+mutation job（排程 pipeline 每天 12:00、runner 標籤 `d182-mutation`，〈4〉「CI」「mutation job 排隊」）還沒加進範本
+（評估文件〈12〉第 6 步），目前 `mutate.py` 在本機跑。
+
+最後開 MR 確認 pipeline 通過。本機通過不代表 runner 通過：工具路徑、環境變數只有在 runner 上才驗證得到。
 
 ---
 
 ## 三、在既有專案新增一個測試
 
-### 註冊點有四個，漏掉第 4 個不會有任何提示
+1. 在 `tests/test_<檔名>.c` 寫 `void test_<名稱>(void)`。同一個檔案裡的 `test_` 開頭函式會自動登記，不用另外列清單；
+   **新的測試檔**要在 `CMakeLists.txt` 加一個 `add_host_test()`
+2. 函式第一行寫 `REQUIREMENT("§<章節>: <需求原文>");`。沒寫的話 CI 的 `test:host` FAIL；測試失敗時 GitLab 報告會顯示這一行
+3. 斷言用 Unity 的 `TEST_ASSERT_*`：
+   - 參數順序是**期望值在前、實際值在後**
+   - `_MESSAGE` 的訊息只能是固定字串，不能帶 `%u`；比對數值時 Unity 自己會印出期望值和實際值
+   - 期望值來自需求文件，不從韌體抄常數，並在註解寫明依據。從韌體抄的話，韌體的值錯了測試也會通過
+4. 在 `mutants.json` 加 mutant（bootloader 的實際例子）：
 
-1. `tools/test/tests/test_xxx.c` — 測試本體
-2. `tools/test/Makefile`：`TEST_SRC` 加一行 **＋** 底下加一條物件規則（沒有 pattern rule）
-3. `tools/test/tests/tests.h` — 函式原型
-4. `tools/test/tests/tests_common.c` 的 `g_tests[]` — **roster**
+   ```json
+   {
+     "id": "ident-magic-ignored",
+     "file": "V3_nonTrustZone_changegroup/Core/Src/bank.c",
+     "find": "\tif (ident->magic != IDENT_MAGIC)\n",
+     "replace": "\tif (0)\n",
+     "kills": ["test_refuse_no_ident"],
+     "why": "12.4: 只看其他欄位，magic 不同的檔案也會被接受"
+   }
+   ```
 
-**寫了、宣告了、卻忘了加進 `g_tests[]` 的測試，對整套測試而言是不存在的**：它連得起來、
-`-Wall -Wextra -Werror` 不會抱怨、永遠不執行。roster 是跟建好的執行檔要的（`--list`），
-不是去 parse 原始碼，所以這裡會給出同樣誠實的答案。
+   - `find` 在檔案裡要**剛好出現一次**；`kills` 寫 CTest 的測試名稱（有 `test_` 前綴）
+   - 結論雙向比對：`kills` 裡的測試通過＝SURVIVED（測試沒在檢查它說的事）；`kills` 以外的測試失敗＝COLLATERAL
+     （擴大 `kills` 或縮小 mutant）；`kills` 全部失敗而且至少一個是逾時＝TIMEOUT（算符合，結論分開寫）
+5. 在 repo 根目錄確認：
 
-### roster 那一格要寫需求原文
+   ```
+   python tools/test/engine/mutate.py --job-timeout 3600 --filter <id>    這個 mutant 會讓 kills 的測試失敗
+   python tools/test/engine/mutate.py --coverage                         每個測試都有 mutant
+   ```
 
-```c
-{"bsm_turn_blink", "確認表1-9 第二階: 蜂鳴持續 + 警示燈2.5HZ閃爍, 左或右", test_bsm_turn_blink},
-```
-
-失敗時 JUnit 報告直接把這串印在 MR 上。**沒有對應需求列的標成「回歸(確認表無此列)」**——
-看到它綠燈時才不會誤讀成「客戶要求這樣」。
-
-### 斷言的三條規矩
-
-- **期望值來自外部基準，不要從韌體抄常數**。這是這套測試能構成「獨立檢查」而不是
-  「把韌體再寫一遍」的關鍵。有 DBC 就走 `dbc_phys()`／`dbc_pack()`（`gen_dbc.py` 建置時
-  把 DBC 轉成 C 表）；沒有就照需求文件，並在註解裡寫明依據。
-- **時序用脈衝萃取**（`tl_pulses()` / `tl_gap()`），需求可以幾乎逐字翻譯。
-  **兩個半週期都要斷言**：只看亮燈時間的話，亮 200ms、暗 400ms 的燈也會通過「2.5Hz」。
-- **容差要對得起時基**。本專案 `TOL` 是 ±30ms，因為 alert 狀態機由 10ms 的 task slot 推進。
-
-### 然後一定要寫 mutant
-
-```json
-{
-  "id":     "yaw-resolution",
-  "file":   "<app_root>/src/obd_vehicle.c",
-  "find":   "yaw_rate * 0.005f",
-  "replace":"yaw_rate * 0.01f",
-  "kills":  ["obd_yaw_rate_decode"],
-  "why":    "解析度要來自 DBC，不是韌體裡的常數"
-}
-```
-
-- `find` 必須在檔案裡**恰好出現一次**。錨點漂走的 mutant 會靜默地停止測試任何東西。
-- 判定是**雙向精確比對**：`kills` 裡的測試活下來 = `SURVIVED`（測試沒在做它宣稱在做的事）；
-  `kills` 以外的測試也死了 = `COLLATERAL`（擴大 `kills` 或縮小 mutant）。
-- 跑 `python tools/test/mutate.py --filter <id>` 驗一下，確認它真的紅。
+   全部 mutant 跑一次用 `--job-timeout 3600`、不加 `--filter`（bootloader 87 個約 10 分鐘）。
 
 ---
 
-## 四、移植後不可以拿掉的性質
+## 四、改引擎
 
-這幾條是這套東西之所以有效的原因，改掉任何一條都會讓它安靜地退化：
+引擎要改時先改 ci-common，再複製到各專案，不直接改專案裡的副本：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart LR
+    A["改 ci-common<br/>toolkit/host-test/"] --> B["python tools/toolkit_checksums.py --write<br/>更新範本裡的校驗碼"]
+    B --> C["ci-common MR 合併、自動發版"]
+    C --> D["第二節第 1 步的兩行 Copy-Item<br/>複製進每個專案"]
+    D --> E["專案的 toolkit:host-test<br/>比對 19 個 sha256"]
+```
+
+- ci-common 的 pipeline 會檢查範本裡的校驗碼和 `toolkit/` 相同（`toolkit_checksums.py --check`），
+  並執行三支 CI 程式的測試（`tests/host-test/`）。本機執行：
+  `PYTHONPATH=toolkit/host-test/ci python -m unittest discover -s tests/host-test -p "test_*.py"`
+- ci-common 刪掉的檔案，`Copy-Item` 不會從專案刪掉，要手動刪
+- 三支 CI 程式的測試只放在 ci-common，不複製進專案
+
+---
+
+## 五、從 Makefile 版改成 CMake 版（例如 basestation）
+
+規定見評估文件〈6〉，bootloader 是做過一次的例子（MR !1）。
+
+| Makefile 版 | CMake 版 |
+|---|---|
+| `g_tests[]` 登記 `{"名稱", "需求原文", test_名稱}` | 不登記；函式第一行 `REQUIREMENT("§…")`（開頭統一成 `§`） |
+| `CHECK(條件, "格式 %u", ...)` | `TEST_ASSERT_TRUE_MESSAGE(條件, "固定字串")` |
+| `CHECK_EQ(實際值, 期望值, ...)` | `TEST_ASSERT_EQUAL_*_MESSAGE(期望值, 實際值, ...)`，**順序對調** |
+| `mutants.json` 的 `kills` 寫 `名稱` | 寫 `test_名稱` |
+| `runner.c`、`Makefile`、`CHECK` 巨集 | 刪掉 |
+
+- `Makefile` 裡測試以外的步驟照搬成 CMake（例如 basestation 的 `check_standins.py`，〈4〉）
+- 舊的替身照第二節第 3 步的圖逐一分類，只計次的換 FFF
+- 確認方式（〈13〉）：
+  1. 測試數量不變，名稱只多 `test_` 前綴
+  2. 改寫前先用舊引擎跑一次全部 mutant，記下每個的結論；新引擎跑出來每一個都要一樣，不一樣的逐筆說明原因。
+     這一項證明改寫斷言沒有讓測試變得不嚴格
+  3. 拿掉一個 `REQUIREMENT`，CI 要 FAIL
+
+---
+
+## 六、不可以拿掉的性質
 
 | 性質 | 拿掉會怎樣 |
 |---|---|
-| 韌體原始碼不為測試而改 | 測到的就不是出貨的那份程式碼了 |
-| `-include fake/fake_hw.h` 強制注入 | 韌體會去存取真的周邊位址 |
-| 假周邊先 include 真 CMSIS 再重導巨集 | 暫存器佈局／bit mask 不再與目標逐位元相同 |
-| `-m32` | 結構佈局與 bitfield 排列跟目標不一致 |
-| 輸出從假暫存器讀回，不透過 mock | 「哪一側接哪個通道」這類錯誤會被藏起來 |
-| 每個測試一個行程 | 韌體約 140 個函式內 `static` 沒有 init 會重設，第一個測試污染第二個 |
-| `-MMD -MP` 標頭相依 | 改常數後舊 `.o` 留著，套件對著沒在編的韌體回報 PASS |
-| roster 全覆蓋檢查（`mutate --coverage`） | 「測試有被反向驗證過」會退化成「曾經有過」 |
+| 韌體原始碼不為測試而改 | 測到的不是出貨的那份程式 |
+| `-m32` | 結構排列和板子不同，從 flash 讀的資料對不上 |
+| `fake/` 排在專案 `inc/` 前面 | 韌體 include 到 `Core/Inc/` 的同名標頭，帶進整個 HAL 與 app 的設定結構（bootloader README〈檔案〉） |
+| 一個測試一個行程（CTest 用 `-n` 執行單一測試） | 韌體裡的 `static` 變數沒有重設，前一個測試影響下一個 |
+| `REQUIREMENT()` 與 CI 的檢查 | 測試和需求的對應只剩下記憶，失敗時報告也看不到是哪一條需求 |
+| 每個測試都有 mutant（`--coverage`） | 「測試反向驗證過」退化成「曾經驗證過」 |
+| `noTestsAction: error` | 沒有任何測試登記時 ctest 顯示通過 |
 
 ---
 
-## 五、會遇到的問題（每一條都實際發生過）
+## 七、遇過的問題
 
-1. **`C:\MinGW\bin` 掉出 PATH，症狀完全不指向 PATH。** gcc 會去 `libexec/` 叫 `cc1.exe`，
-   而**那支要靠 PATH 找 `libgmp-10.dll`／`libmpfr-4.dll`／`libmpc-3.dll`／`libisl-15.dll`**。
-   缺了就是 `STATUS_DLL_NOT_FOUND`，gcc 把它轉成 **exit 1 而且一個字都不印**，`make` 只說
-   `Error 1`。**判定方式**：直接跑 `C:/MinGW/libexec/gcc/mingw32/<ver>/cc1.exe --version`，
-   回 127／沒有輸出就是這條。Git Bash 自帶的 `/mingw64/bin` 是另一套，不能代替。
-2. **DBC glob 要指名檔名家族。** 裸 `*.dbc` 會撈到別條匯流排的檔案，而那些檔名常有空格，
-   make 把它拆成兩個字、整個建置死在「找不到 `V1.0.dbc` 這個目標」。
-3. **標頭檔的 mutant 需要 clean rebuild。** Makefile 的韌體規則沒有標頭相依時，改 `.h` 之後
-   `make` 看不出要重建什麼——症狀跟「測試沒發現錯誤」一模一樣。`mutate.py` 已經對非 `.c`
-   的 mutant 強制 `clean build`，**還原之後再 clean 一次**，別把這段拿掉。
-4. **`g_task_slots[]` 是 `main.c` 的手抄副本，這是已知缺口。** 改了 `main.c` 的排程表，
-   測試不會知道（`main.c` 沒有被編進測試）。移植時要在 board 檔的註解裡把這件事寫下來。
-5. **`SURVIVED` 有兩種讀法，先分清楚是哪一種**：測試沒能力發現（修測試），或
-   **mutant 從來沒被執行到**（修 mutant）。曾經把 mutant 放在訊息解碼的某個 `case` 裡，
-   而那個 `case` 在該情境下根本不會執行——**沒有生效的 mutant 不會抱怨，它只會安靜地給出
-   「測試沒用」這個結論**。
-6. **`--kills-only` 只回答一半的問題。** SURVIVED 照樣完整驗證，**COLLATERAL 驗不到**。
-   不要把它的輸出當成完整版的結果貼出去。
-7. **clang-format 的 `--lines` 是「敘述」粒度不是「行」粒度**，範圍落在大型 brace 初始化式
-   裡面時整個初始化式都會被重排。帶中文描述的表格（`g_tests[]`）應該排除在納管外——
-   CJK 算兩欄寬，那張表天生就會撞 100 欄。
-
----
-
-## 六、專案長得不一樣時怎麼裁
-
-| 差異 | 要動什麼 |
-|---|---|
-| **換 MCU** | 重寫 Layer B 的 `fake/`（約 850 行）。作法照舊：先 include 真 CMSIS，再 `#undef` + 重導周邊實例巨集；`ENABLE/DISABLE_INTERRUPTS()` 之類的內嵌組語要中和掉。其餘六～八道檢查照樣能跑 |
-| **換 PCB（同 MCU）** | 只寫一個新的 `board_<PCB>.c`。這正是那個檔案存在的理由 |
-| **沒有 DBC** | `TEST_SRC`／`INCLUDES` 拿掉 `dbc/`，刪掉 `$(DBC_HDR)` 規則。期望值改從協定文件來，並在測試檔頭寫明依據 |
-| **沒有 bootloader** | `project.json` 的 `manifest` 省略 `bootloader_dir` 即可（會誠實記成 `"present": false`）；`image.combine` 那組斷言整段不適用 |
-| **不是 S32DS 建置** | `checks.py build` 綁 S32DS headless Eclipse，要把 builder 換掉。**其餘檢查（format／layout／test／mutate／lint／manifest／toolchain）不受影響** |
-| **不是 GitLab** | 只改 YAML 那層，`checks.py` 一行都不用動 |
-
----
-
-## 七、可攜性本身有檢查擋著，不要繞過它
-
-`tools/ci/tests/test_checks.py` 的 `EngineLayerIsPortable` 掃 18 個檔案，禁止引擎層出現
-`app_root` 與 `portability.project_tokens` 裡的名字（`fake/` 與 `harness/` 是**列目錄走訪**的，
-所以新加的檔案預設就受檢查）。**唯一的豁免是 `harness/board_*.c`**——那個檔案存在的理由就是
-讓腳位、排程表與變體名字有地方住。
-
-**寫死的專案名在寫它的專案裡永遠不會失敗，只會在下一個專案裡安靜地不再匹配。**
-所以這是檢查，不是 review 習慣。要在引擎層加東西而它需要知道專案的名字，答案一律是
-**加進 `project.json`**，不是加一個字串。
+1. **`C:\MinGW\bin` 不在 PATH 上，gcc 回 exit 1 而且不印任何訊息。** `cc1.exe` 靠 PATH 找
+   `libgmp-10.dll` 等 DLL。bootloader 的 `CMakeLists.txt` 開頭會檢查；移植時這段要一起帶過去。
+   Git Bash 的 `/mingw64/bin` 是另一套 gcc，不能代替
+2. **需求原文不用 Unity 的 `TEST_MESSAGE`**：Unity 2.7.0 把 32～126 以外的 byte 印成 `\xNN`，中文會變成一串跳脫碼。
+   `REQUIREMENT()` 直接用 `printf` 印
+3. **GitLab 報告裡的中文變亂碼**：CTest 依主控台碼頁解讀測試的輸出，碼頁 950 時 JUnit 檔的中文是亂碼。範本的
+   `test:host` 先執行 `chcp 65001`
+4. **GitLab 14.6 沒有 `CI_JOB_TIMEOUT`**（15.7 才有），用它算逾時會得到 0，等於不設逾時。所以 job 逾時另外寫在
+   `JOB_TIMEOUT_SECONDS`
+5. **mutate.py 不要和其他耗 CPU 的工作同時跑**：逾時是用「沒有其他程式在跑」時量到的時間算的。試做時 6 個工作目錄平行跑，
+   正常的測試也超過逾時，87 個 mutant 只有 38 個符合目錄
+6. **讀到 NULL 而當掉的 mutant 會記成 TIMEOUT**：Windows 處理當掉的程式要 2.2～5.8 秒，超過單一測試的逾時。
+   這是符合目錄的結果，不是錯誤
+7. **SURVIVED 有兩種原因，先分清楚**：測試沒有能力發現（修測試），或 mutant 改的那行在這個測試裡根本沒執行到（修 mutant）
+8. **`--kills-only` 只跑 `kills` 裡的測試**，看不到 COLLATERAL，不能當作完整的結果
