@@ -7,9 +7,13 @@
    skill 沒有採用的規則不回報（例如 15.5：skill 允許提早 return；21.6：skill 要求用 snprintf），
    skill 和檢查才是同一套依據
 
-include 路徑與巨集讀 CubeIDE .cproject 裡、.coding-rules.json 指定的建置設定，和實際建置一致。
+include 路徑與巨集讀專案的建置設定，和實際建置一致：CubeIDE／S32DS 專案讀 .cproject 裡、.coding-rules.json
+的 build_configuration 指定的建置設定；CMake 專案讀 .coding-rules.json 的 compile_commands 指定的
+compile_commands.json（CMake 依 CMakeLists.txt 產生，要先建置一次）。
 cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
 改動的行是工作目錄和基準版本的差異（commit 前：HEAD；push 前：遠端已有的版本），未 commit 的修改也會一起檢查。
+移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
+和 git status 顯示 R 的判斷相同。
 
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
@@ -52,6 +56,10 @@ NOT_NEWLINE_PATTERN = re.compile(r"[^\n]")
 # git diff -U0 的段落標頭：@@ -舊起點[,舊行數] +新起點[,新行數] @@，行數省略時是 1
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
 HUNK_DEFAULT_LINE_COUNT = 1
+# git diff --name-status -z 的每一筆是「狀態、路徑」；改名（R）多一個舊路徑：「狀態、舊路徑、新路徑」
+RENAME_STATUS_PREFIX = "R"
+NAME_STATUS_FIELD_COUNT = 2
+RENAME_STATUS_FIELD_COUNT = 3
 
 # skill 有採用的 MISRA C:2012 規則 → skill 的章節與規則。skill 有採用但這裡不檢查的：
 # - 7.3：cppcheck 2.21 的 misra.py 用 ^(0[xX])?[0-9a-fA-FpP.]+[Uu]*l+[Uu]*$ 比對所有 token，
@@ -92,12 +100,23 @@ CPROJECT_INCLUDE_OPTION_SUFFIX = "compiler.option.includepaths"
 CPROJECT_DEFINE_OPTION_SUFFIX = "compiler.option.definedsymbols"
 CPROJECT_VARIABLE_MARK = "${"
 
+# CMake 專案：.coding-rules.json 的 cppcheck_projects 寫 compile_commands（相對於 project_dir 的路徑）
+COMPILE_COMMANDS_KEY = "compile_commands"
+C_SOURCE_EXTENSION = ".c"
+INCLUDE_OPTION = "-I"
+DEFINE_OPTION = "-D"
+# JSON Compilation Database 規格：command 依平台的慣例加引號，只有 " 和 \ 是特殊字元。
+# Windows 的慣例裡 \ 只在 \" 時是跳脫（CMake 寫的編譯器、輸出路徑用 \ 分隔），所以不能用 shlex 拆
+COMMAND_ARGUMENT_PATTERN = re.compile(r'(?:\\"|"(?:\\"|[^"])*"|[^\s"])+')
+COMMAND_QUOTE_PATTERN = re.compile(r'\\"|"')
+ESCAPED_QUOTE = '\\"'
+
 CPPCHECK_MISSING_MESSAGE = (
     "{hook}：找不到 cppcheck，這次沒有做 MISRA 檢查。"
     "指定位置：git config --global " + CPPCHECK_GIT_CONFIG_KEY + " <cppcheck.exe 的路徑>"
 )
 BLOCK_HEADER = "{hook}：這次改動的行違反 coding-rules skill 的規則，修正後再重新執行："
-INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或 .cproject 的設定可能不完整）："
+INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或建置設定可能不完整）："
 BLOCK_FOOTER = (
     "確實需要例外時，在那一行的上一行加 // cppcheck-suppress <規則 ID>，並寫明理由；"
     "不要用 --no-verify 略過檢查。"
@@ -156,8 +175,26 @@ def is_checked_path(repo_root, relative_path, config):
     return (repo_root / relative_path).is_file()
 
 
-def changed_lines(repo_root, base, relative_path):
-    diff = run_git(repo_root, "diff", "-U0", "--no-color", "--no-ext-diff", base, "--", relative_path)
+def changed_paths(name_status_output):
+    """回傳 [(路徑, 改名前的路徑；不是改名時為 None)]。"""
+    fields = (name_status_output or "").split("\0")
+    paths = []
+    field_index = 0
+    while field_index < len(fields) and fields[field_index]:
+        is_rename = fields[field_index].startswith(RENAME_STATUS_PREFIX)
+        field_count = RENAME_STATUS_FIELD_COUNT if is_rename else NAME_STATUS_FIELD_COUNT
+        if field_index + field_count > len(fields):
+            break
+        old_path = fields[field_index + 1] if is_rename else None
+        paths.append((fields[field_index + field_count - 1], old_path))
+        field_index += field_count
+    return paths
+
+
+def changed_lines(repo_root, base, relative_path, old_path):
+    # 改名的檔案要把舊路徑一起交給 -M 配對；只給新路徑時，基準版本沒有這個檔案，整個檔案都會算成新加入的行
+    pathspecs = [relative_path] if old_path is None else [old_path, relative_path]
+    diff = run_git(repo_root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", base, "--", *pathspecs)
     lines = set()
     for header in HUNK_HEADER_PATTERN.finditer(diff or ""):
         first_line = int(header.group(1))
@@ -167,11 +204,11 @@ def changed_lines(repo_root, base, relative_path):
     return lines
 
 
-def add_changes(changes, repo_root, base, names_output, config):
-    for relative_path in (names_output or "").split("\0"):
-        if not relative_path or not is_checked_path(repo_root, relative_path, config):
+def add_changes(changes, repo_root, base, name_status_output, config):
+    for relative_path, old_path in changed_paths(name_status_output):
+        if not is_checked_path(repo_root, relative_path, config):
             continue
-        changes.setdefault(relative_path, set()).update(changed_lines(repo_root, base, relative_path))
+        changes.setdefault(relative_path, set()).update(changed_lines(repo_root, base, relative_path, old_path))
 
 
 def head_or_empty_tree(repo_root):
@@ -182,7 +219,7 @@ def head_or_empty_tree(repo_root):
 
 def pre_commit_changes(repo_root, config):
     base = head_or_empty_tree(repo_root)
-    names = run_git(repo_root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
+    names = run_git(repo_root, "diff", "--cached", "-M", "--name-status", "--diff-filter=ACMR", "-z")
     changes = {}
     add_changes(changes, repo_root, base, names, config)
     return changes
@@ -210,7 +247,7 @@ def pre_push_changes(repo_root, config, remote_name, push_lines):
         base = new_branch_base(repo_root, local_sha, remote_name) if is_new_branch else remote_sha
         if base is None:
             continue
-        names = run_git(repo_root, "diff", "--name-only", "--diff-filter=ACMR", "-z", base, local_sha)
+        names = run_git(repo_root, "diff", "-M", "--name-status", "--diff-filter=ACMR", "-z", base, local_sha)
         add_changes(changes, repo_root, base, names, config)
     return changes
 
@@ -258,7 +295,7 @@ def build_configuration(repo_root, project):
     raise ConfigError(f"{cproject_path} 沒有建置設定 {project['build_configuration']}")
 
 
-def compiler_settings(repo_root, project):
+def cproject_settings(repo_root, project):
     configuration = build_configuration(repo_root, project)
     include_values = c_compiler_option_values(configuration, CPROJECT_INCLUDE_OPTION_SUFFIX)
     define_values = c_compiler_option_values(configuration, CPROJECT_DEFINE_OPTION_SUFFIX)
@@ -267,8 +304,58 @@ def compiler_settings(repo_root, project):
         raise ConfigError(f".cproject 的 include 路徑有變數，檢查程式不會展開：{unresolved}")
     # CubeIDE 在 <專案>/<建置設定>/ 目錄建置，include 路徑相對於那個目錄
     include_dirs = [posixpath.normpath(posixpath.join(project["build_configuration"], value)) for value in include_values]
-    defines = define_values + project.get("compiler_defines", [])
-    return include_dirs, defines
+    return include_dirs, define_values
+
+
+def unquote(quote_match):
+    return '"' if quote_match.group(0) == ESCAPED_QUOTE else ""
+
+
+def split_command(command):
+    return [COMMAND_QUOTE_PATTERN.sub(unquote, match.group(0)) for match in COMMAND_ARGUMENT_PATTERN.finditer(command)]
+
+
+def option_values(arguments, option):
+    """GCC 的 -I、-D 可以連著值寫（-DDEBUG），也可以分開寫（-D DEBUG）。"""
+    values = []
+    for position, argument in enumerate(arguments):
+        if argument == option and position + 1 < len(arguments):
+            values.append(arguments[position + 1])
+        elif argument.startswith(option) and argument != option:
+            values.append(argument[len(option):])
+    return values
+
+
+def entry_settings(project_root, entry):
+    arguments = entry.get("arguments") or split_command(entry["command"])
+    # 相對的 include 路徑相對於 entry 的 directory；換成相對於專案目錄，和 cppcheck 執行的目錄一致
+    include_dirs = tuple(Path(os.path.relpath(Path(entry["directory"]) / value, project_root)).as_posix()
+                         for value in option_values(arguments, INCLUDE_OPTION))
+    return include_dirs, tuple(option_values(arguments, DEFINE_OPTION))
+
+
+def compile_commands_settings(repo_root, project):
+    project_root = repo_root / project["project_dir"]
+    database_path = project_root / project[COMPILE_COMMANDS_KEY]
+    if not database_path.is_file():
+        raise ConfigError(f"找不到 {database_path}：先建置一次（例如 cmake --preset Debug），CMake 才會產生它")
+    entries = json.loads(database_path.read_text(encoding="utf-8"))
+    # 組譯檔（.s）的選項和 C 不同，cppcheck 只分析 C
+    settings = {entry_settings(project_root, entry) for entry in entries
+                if entry["file"].lower().endswith(C_SOURCE_EXTENSION)}
+    # cppcheck 對整個專案只用一組選項，所以每個 C 檔的 include 路徑與巨集要相同
+    if len(settings) != 1:
+        raise ConfigError(f"{database_path} 裡 C 檔的 include 路徑與巨集要剛好一組，現在是 {len(settings)} 組")
+    include_dirs, defines = settings.pop()
+    return list(include_dirs), list(defines)
+
+
+def compiler_settings(repo_root, project):
+    if COMPILE_COMMANDS_KEY in project:
+        include_dirs, define_values = compile_commands_settings(repo_root, project)
+    else:
+        include_dirs, define_values = cproject_settings(repo_root, project)
+    return include_dirs, define_values + project.get("compiler_defines", [])
 
 
 def parse_cppcheck_output(output, project_dir):
