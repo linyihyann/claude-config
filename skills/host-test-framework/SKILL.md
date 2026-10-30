@@ -27,7 +27,7 @@ CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runn
 
 | 層 | 檔案 | 怎麼處理 |
 |---|---|---|
-| 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`discover_tests.cmake`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`gitlab_junit.py`、`toolchain.json`，共 19 個檔 | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 19 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
+| 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`discover_tests.cmake`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`crap.py`、`gitlab_junit.py`、`toolchain.json`，共 20 個檔（ci-common v3.7.0 起） | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 20 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
 | 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`、`fake/`、`harness/`、`tests/`、`mutants.json`，`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
 
 ---
@@ -186,11 +186,12 @@ mutation job（排程 pipeline 每天 12:00、runner 標籤 `d182-mutation`，�
 5. 在 repo 根目錄確認：
 
    ```
-   python tools/test/engine/mutate.py --job-timeout 3600 --filter <id>    這個 mutant 會讓 kills 的測試失敗
-   python tools/test/engine/mutate.py --coverage                         每個測試都有 mutant
+   python tools/test/engine/mutate.py --filter <id>    這個 mutant 會讓 kills 的測試失敗
+   python tools/test/engine/mutate.py --coverage      每個測試都有 mutant
    ```
 
-   全部 mutant 跑一次用 `--job-timeout 3600`、不加 `--filter`（bootloader 87 個約 10 分鐘）。
+   全部 mutant 跑一次時不加 `--filter`（bootloader 109 個約 26 分鐘）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
+   （PIT 的預設值，〈8〉）；ci-common v3.7.0 和更早的 `mutate.py` 要給 `--job-timeout`，v3.7.1 起已拿掉。
 
 ---
 
@@ -204,7 +205,7 @@ flowchart LR
     A["改 ci-common<br/>toolkit/host-test/"] --> B["python tools/toolkit_checksums.py --write<br/>更新範本裡的校驗碼"]
     B --> C["ci-common MR 合併、自動發版"]
     C --> D["第二節第 1 步的兩行 Copy-Item<br/>複製進每個專案"]
-    D --> E["專案的 toolkit:host-test<br/>比對 19 個 sha256"]
+    D --> E["專案的 toolkit:host-test<br/>比對 20 個 sha256"]
 ```
 
 - ci-common 的 pipeline 會檢查範本裡的校驗碼和 `toolkit/` 相同（`toolkit_checksums.py --check`），
@@ -262,7 +263,7 @@ flowchart LR
    `test:host` 先執行 `chcp 65001`
 4. **GitLab 14.6 沒有 `CI_JOB_TIMEOUT`**（15.7 才有），用它算逾時會得到 0，等於不設逾時。所以 job 逾時另外寫在
    `JOB_TIMEOUT_SECONDS`
-5. **mutate.py 不要和其他耗 CPU 的工作同時跑**：逾時是用「沒有其他程式在跑」時量到的時間算的。試做時 6 個工作目錄平行跑，
+5. **mutate.py 不要和其他耗 CPU 的工作同時跑**：逾時是用「沒有其他程式在跑」時量到最慢的測試算的。試做時 6 個工作目錄平行跑，
    正常的測試也超過逾時，87 個 mutant 只有 38 個符合目錄
 6. **讀到 NULL 而當掉的 mutant 會記成 TIMEOUT**：Windows 處理當掉的程式要 2.2～5.8 秒，超過單一測試的逾時。
    這是符合目錄的結果，不是錯誤
