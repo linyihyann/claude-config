@@ -8,8 +8,9 @@ Claude Code 的個人設定（skills、所有專案共用的規則、專案 memo
 settings.json          →  ~/.claude/settings.json          （複製）
 skills/                →  ~/.claude/skills/                （junction）
 rules/                 →  ~/.claude/rules/                 （junction）
+hooks/                 →  ~/.claude/hooks/                 （junction）
 memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
-install.ps1            這支腳本負責上面四件事
+install.ps1            這支腳本負責上面五件事
 ```
 
 - **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）
@@ -28,8 +29,8 @@ install.ps1            這支腳本負責上面四件事
 
 `coding-rules` 搭配一個 hook（`skills/coding-rules/hooks/require_coding_rules.py`）：
 用 Edit／Write 改 `.c`／`.h` 之前，這次對話沒有載入過 `coding-rules` 就擋下。
-hook 的設定只在本機的 `~/.claude/settings.json`，repo 裡的 `settings.json` 沒有，
-新機器要自己把下面這段加進 `~/.claude/settings.json`：
+hook 的設定在 repo 的 `settings.json` 裡，`install.ps1` 會複製過去；新機器的 `~/.claude/settings.json`
+如果已經有自己的設定、不想被覆蓋，就把下面這段手動加進去：
 
 ```json
 "hooks": {
@@ -46,6 +47,26 @@ hook 的設定只在本機的 `~/.claude/settings.json`，repo 裡的 `settings.
     }
   ]
 }
+```
+
+`hooks/check_reply_language.py` 是 Stop hook：每一輪回覆結束時，去掉程式碼、網址、路徑後，
+有英文字母卻沒有任何中文字，就擋下並要求用台灣繁體中文重寫（`rules/reply-in-chinese.md`
+一再被忘記，2026-11-02 加入；只擋整則英文是使用者決定的門檻）。被擋下後重寫的那一次不再檢查。
+只檢查每一輪最後一則回覆，分不出簡體與繁體。另外 `settings.json` 設了 `"language": "台灣繁體中文"`，
+從系統指示這一層要求中文，補上 hook 檢查不到的進度說明。手動加的話，下面這段放進 `"hooks"`：
+
+```json
+"Stop": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
+        "timeout": 10
+      }
+    ]
+  }
+]
 ```
 
 ## 第一次安裝（新機器）

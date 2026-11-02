@@ -2,6 +2,7 @@
   "theme": "dark",
   "effortLevel": "xhigh",
   "model": "opus",
+  "language": "台灣繁體中文",
   "switchModelsOnFlag": true,
   "attribution": {
     "commit": "",
@@ -29,6 +30,17 @@
             "type": "command",
             "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/check_after_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
             "timeout": 90
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 10
           }
         ]
       }
