@@ -75,7 +75,8 @@ Copy-Item -Force <ci-common>\toolkit\host-test\ci\* tools\ci\
 照 bootloader 的 `tools/test/CMakeLists.txt` 改，要保留的設定：
 
 - `project()` 之前檢查 `HOSTCC` 有設定、gcc 的資料夾在 PATH 上（照 bootloader 開頭兩段）
-- 編譯選項 `-std=gnu11 -m32 -g -O0`，連結 `-m32`
+- 編譯選項 `-std=gnu11 -m32 -g -O0 -fshort-enums -mno-ms-bitfields`，連結 `-m32`。後兩個讓 enum、bit-field 的排法和板子的
+  arm-none-eabi-gcc 相同（評估文件〈5〉「編譯選項」），寫在 `add_compile_options()`，每個目的檔都用同一組
 - 要編進測試的韌體檔在 `FW_MODULES` **逐一列出**（〈4〉「韌體檔案」）
 - `include_directories` 把 `fake/` 排在專案的 `inc/` 前面，韌體 include 的標頭才會用到假的那一份
 - 韌體路徑寫小寫的 `src/`、`inc/`：`mutate.py` 只把 `app_root` 底下這兩個資料夾複製到它的工作區
@@ -218,7 +219,7 @@ flowchart LR
 
 ## 五、從 Makefile 版改成 CMake 版（例如 basestation）
 
-規定見評估文件〈6〉，bootloader 是做過一次的例子（MR !1）。
+規定見評估文件〈6〉，bootloader（MR !1）、basestation（MR !1）都做過一次。
 
 | Makefile 版 | CMake 版 |
 |---|---|
@@ -230,6 +231,10 @@ flowchart LR
 
 - `Makefile` 裡測試以外的步驟照搬成 CMake（例如 basestation 的 `check_standins.py`，〈4〉）
 - 舊的替身照第二節第 3 步的圖逐一分類，只計次的換 FFF
+- 舊的測試標「回歸」、需求文件沒有對應章節時，先在需求文件找到或補上章節，`REQUIREMENT` 才有 `§` 可以寫；
+  找不到依據的數值列進需求文件的待確認事項（basestation 在 §3.3 補了 0x12、0x28）
+- 舊的 `CHECK` 失敗後會繼續執行，所以舊測試有 `CHECK(x != NULL); if (x != NULL) {…}` 的寫法。Unity 的斷言失敗就停止這個測試，
+  改寫時拿掉這種 `if`；前面沒有斷言的 `if` 是測試本身的邏輯，保留
 - 確認方式（〈13〉）：
   1. 測試數量不變，名稱只多 `test_` 前綴
   2. 改寫前先用舊引擎跑一次全部 mutant，記下每個的結論；新引擎跑出來每一個都要一樣，不一樣的逐筆說明原因。
@@ -244,6 +249,7 @@ flowchart LR
 |---|---|
 | 韌體原始碼不為測試而改 | 測到的不是出貨的那份程式 |
 | `-m32` | 結構排列和板子不同，從 flash 讀的資料對不上 |
+| `-fshort-enums -mno-ms-bitfields` | enum 和有 bit-field 的結構，大小與欄位位置和板子不同；編譯和測試都不會報錯 |
 | `fake/` 排在專案 `inc/` 前面 | 韌體 include 到 `Core/Inc/` 的同名標頭，帶進整個 HAL 與 app 的設定結構（bootloader README〈檔案〉） |
 | 一個測試一個行程（CTest 用 `-n` 執行單一測試） | 韌體裡的 `static` 變數沒有重設，前一個測試影響下一個 |
 | `REQUIREMENT()` 與 CI 的檢查 | 測試和需求的對應只剩下記憶，失敗時報告也看不到是哪一條需求 |
@@ -269,3 +275,6 @@ flowchart LR
    這是符合目錄的結果，不是錯誤
 7. **SURVIVED 有兩種原因，先分清楚**：測試沒有能力發現（修測試），或 mutant 改的那行在這個測試裡根本沒執行到（修 mutant）
 8. **`--kills-only` 只跑 `kills` 裡的測試**，看不到 COLLATERAL，不能當作完整的結果
+9. **測試檔名不要有 `update`、`install`、`setup`**：Windows 的 UAC 把檔名有這些字、沒有 manifest 的 32 位元程式當成安裝程式，
+   執行時要求系統管理員權限。建置時 `discover_tests.cmake` 執行 `-l` 失敗，訊息是「The requested operation requires elevation」。
+   basestation 的 `test_update.c` 因此改名為 `test_ab.c`（測試名稱不變，`mutants.json` 不受影響）
