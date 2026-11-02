@@ -20,6 +20,7 @@ description: 主機端韌體測試（CMake + CTest + Unity + FFF，引擎在 ci-
 
 CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runner.c`＋`CHECK` 巨集），以那個 repo 的
 `tools/test/README.md` 為準，這份 skill 不適用（評估文件〈4〉`mutate.py` 一列：新版只放在 ci-common，舊版留在各自的 repo）。
+只有第三節「改了程式之後要跑哪些 mutant」兩種版本都照做（什麼時候跑哪些，規定在 coding-rules skill「改完程式後跑哪些測試」）。
 
 ---
 
@@ -213,6 +214,23 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    全部 mutant 跑一次時不加 `--filter`（bootloader 109 個約 26 分鐘）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
    （PIT 的預設值，〈8〉）；ci-common v3.7.0 和更早的 `mutate.py` 要給 `--job-timeout`，v3.7.1 起已拿掉。
 
+### 改了程式之後要跑哪些 mutant
+
+什麼時候跑哪些（每次改程式、新增或修改測試與 mutant、完整執行），規定在 coding-rules skill「改完程式後跑哪些測試」，
+這裡只寫指令：
+
+- **每次改程式**：`mutate.py --coverage`（CMake 版 `tools/test/engine/mutate.py`，Makefile 版 `tools/test/mutate.py`）。
+  兩版都會檢查每個 mutant 的 `find` 在 `file` 裡剛好出現一次（CRLF 換成 LF 後算）、每個測試都有 mutant，不跑 mutant，幾秒完成
+- **只跑幾個 mutant**：
+  - Makefile 版：`--file <git diff --name-only 印出的路徑>`（可以重複給），或 `--filter <id 的一部分>`。
+    2026-11-02 controller 的 bank.c 5 個，1 分 23 秒
+  - CMake 版（ci-common v3.7.1）：**沒有 `--file`**，只能用 `--filter <id 的一部分>` 選 id。每次執行都會先編譯、
+    跑一次沒改過的程式，要選的 id 分好幾組時不一定比完整執行快。2026-11-02 決定不把 `--file` 加進引擎：bootloader
+    128 個 mutant 有 83 個在 bank.c，只跑改到的檔案省得不多，引擎又要先改 ci-common 再複製到各專案
+- **完整執行**：不加選項（2026-11-02 本機量到：controller 122 個 `--jobs 4` 9 分 22 秒，bootloader 128 個約 36 分鐘）。
+  依據：Makefile 版 `mutate.py`（controller）開頭的說明寫，完整執行要放在排程的 pipeline 或特意安排的本機執行，不放在 git hook
+- `--kills-only` 更快，但看不到 COLLATERAL（第七節第 8 點），只在同一個函式反覆修改時用，不能當作這次改動的結論
+
 ---
 
 ## 四、改引擎
@@ -294,6 +312,9 @@ flowchart LR
    這是符合目錄的結果，不是錯誤
 7. **SURVIVED 有兩種原因，先分清楚**：測試沒有能力發現（修測試），或 mutant 改的那行在這個測試裡根本沒執行到（修 mutant）
 8. **`--kills-only` 只跑 `kills` 裡的測試**，看不到 COLLATERAL，不能當作完整的結果
-9. **測試檔名不要有 `update`、`install`、`setup`**：Windows 的 UAC 把檔名有這些字、沒有 manifest 的 32 位元程式當成安裝程式，
-   執行時要求系統管理員權限。建置時 `discover_tests.cmake` 執行 `-l` 失敗，訊息是「The requested operation requires elevation」。
-   basestation 的 `test_update.c` 因此改名為 `test_ab.c`（測試名稱不變，`mutants.json` 不受影響）
+9. **跑到一半停掉 `mutate.py`（TaskStop、/clear），之後的結論都不能用**：正在跑的 mutant（`--jobs` 個）的測試程序被結束，
+   記成 COLLATERAL（幾乎所有測試都「失敗」）；後面的全部記成 BUILD。2026-11-02 controller AB_Bank_Testing：
+   4 個 COLLATERAL 緊接 30 個 BUILD。log 最後沒有 `exit=` 或出現這種一整串時，從停掉的地方之後重跑
+10. **測試檔名不要有 `update`、`install`、`setup`**：Windows 的 UAC 把檔名有這些字、沒有 manifest 的 32 位元程式當成安裝程式，
+    執行時要求系統管理員權限。建置時 `discover_tests.cmake` 執行 `-l` 失敗，訊息是「The requested operation requires elevation」。
+    basestation 的 `test_update.c` 因此改名為 `test_ab.c`（測試名稱不變，`mutants.json` 不受影響）
