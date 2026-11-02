@@ -132,7 +132,7 @@ ctest --preset host-test
 
 ### 6. CI
 
-`.gitlab-ci.yml` include ci-common `main` 的 `templates/stm32cubeide-cmake.yml`，加三個 job（寫法照 bootloader）：
+`.gitlab-ci.yml` include ci-common `main` 的 `templates/stm32cubeide-cmake.yml`，加四個 job（寫法照 bootloader）：
 
 ```yaml
 toolchain:host-test:
@@ -147,13 +147,32 @@ test:host:
   extends: .stm32cubeide-cmake:host-test
   stage: test
   needs: ["toolchain:host-test"]
+
+test:mutation:
+  extends: .stm32cubeide-cmake:host-test-mutation
+  stage: test
+  needs: ["toolchain:host-test"]
 ```
 
 `stage`、`needs` 寫在專案：job 名稱由專案決定，範本不能指名。`test:host` 的 job 逾時是範本的 `timeout: 1h`
 和 `JOB_TIMEOUT_SECONDS: "3600"`，要改時兩個一起改（單一測試的逾時由它算出，〈8〉）。
 
-mutation job（排程 pipeline 每天 12:00、runner 標籤 `d182-mutation`，〈4〉「CI」「mutation job 排隊」）還沒加進範本
-（評估文件〈12〉第 6 步），目前 `mutate.py` 在本機跑。
+`test:mutation` 是 mutation job（ci-common v3.8.0 起）：只在排程 pipeline 跑（每天 12:00，〈4〉「CI」），runner 標籤
+`d182-mutation`、`interruptible: false` 寫在範本，專案不用寫。`timeout:` 照〈8〉決定，下圖是順序：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["本機在 repo 根目錄執行 mutate.py<br/>記下印出的 worst case"] --> B{"超過排程間隔 24 小時？"}
+    B -->|是| C["不寫 timeout:，用範本的 24h"]
+    B -->|否| D["test:mutation 覆寫 timeout:<br/>為 worst case 的秒數"]
+```
+
+例子（2026-11-02）：basestation 印出 `worst case 7870s`，比 24 小時短，寫 `timeout: 7870s`；bootloader 印出
+`worst case 160941s`（約 44.7 小時），不寫。兩個都在註解寫實測的 mutant 數、測試數，mutant 數或測試數改變時重算。
+
+MR 合併後在 GitLab 建排程（GitLab 14.6 的 CI/CD → Schedules）：`ref` 是主要分支、cron `0 12 * * *`、時區 `Asia/Taipei`。
+push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時在排程頁按 play。
 
 最後開 MR 確認 pipeline 通過。本機通過不代表 runner 通過：工具路徑、環境變數只有在 runner 上才驗證得到。
 
