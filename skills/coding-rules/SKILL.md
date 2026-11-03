@@ -271,14 +271,14 @@ flowchart TD
     C -- 否 --> E["不跑 mutant"]
     D --> F{"CI 有排程的 mutation job？"}
     E --> F
-    F -- 有 --> G["完整執行交給排程"]
+    F -- 有 --> G["合併後由排程完整執行"]
     F -- 沒有 --> H["開 MR 前在本機完整執行一次"]
 ```
 
 - 每次改程式：建置並跑全部的主機測試，再跑 `mutate.py --coverage`。`--coverage` 不跑 mutant、沿用剛建好的測試，幾秒完成；它檢查每個 mutant 的 `find` 在檔案裡剛好出現一次（改到的程式讓 mutant 對不上時會報錯），以及每個測試都有 mutant
 - 新增或修改了測試、mutant 時：用 `--filter <id>` 只跑那幾個 mutant，確認 `kills` 的測試會失敗（依「修 bug 先寫能重現的測試」：先看到測試失敗）
-- 完整執行：CI 有排程的 mutation job 時（例如 bootloader 的 `test:mutation`，ci-common 範本規定只在排程 pipeline 執行），交給排程，Claude 不在本機跑，使用者要求時才跑；排程結果有 mutant 不符合時再處理。沒有排程 job 的專案，開 MR 前在本機完整執行一次
+- 完整執行：CI 有排程的 mutation job 時（例如 bootloader 的 `test:mutation`，ci-common 範本規定只在排程 pipeline 執行），交給排程，Claude 不在本機跑，使用者要求時才跑；排程只跑主要分支（例如 `AB_Bank`），所以完整執行是在合併後檢查，排程結果有 mutant 不符合時再開 MR 處理。沒有排程 job 的專案，開 MR 前在本機完整執行一次
 - 只跑部分 mutant 看不到的：改到的程式讓其他 mutant 的結論改變（原本由某個測試抓到，改完變成 SURVIVED 或 COLLATERAL），要等完整執行才知道
 - 指令（各版本的選項、`--kills-only` 的限制）見 host-test-framework skill 第三節「改了程式之後要跑哪些 mutant」
 
-原因：使用者 2026-11-02 反映每次改完程式都跑完整的 mutate 太浪費時間。改到的程式已經由全部的主機測試重跑過，`--coverage` 擋下對不上的 mutant；完整執行交給排程的依據是 host-test-framework 原本寫的條件「mutation job 加進範本之後，開 MR 前的完整執行可以改由排程跑」，這個 job 已經加進 ci-common 範本。代價是其他 mutant 結論的改變要等排程跑完才看得到。這條原本只寫在 host-test-framework，平常改程式不會載入那個 skill，所以寫在這裡。
+原因：使用者 2026-11-02 反映每次改完程式都跑完整的 mutate 太浪費時間。改到的程式已經由全部的主機測試重跑過，`--coverage` 擋下對不上的 mutant；完整執行交給排程：ci-common 範本的 `test:mutation` 只在排程 pipeline 跑，排程的 `ref` 是主要分支，合併前的分支不會跑；使用者 2026-11-03 決定接受合併後才由排程檢查，不在開 MR 前另外在本機完整執行。代價是其他 mutant 結論的改變要等合併後隔天的排程才看得到，有問題要再開一個 MR 修。這條原本只寫在 host-test-framework，平常改程式不會載入那個 skill，所以寫在這裡。

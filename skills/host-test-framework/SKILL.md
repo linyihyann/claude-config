@@ -164,13 +164,18 @@ test:mutation:
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
 flowchart TD
-    A["本機在 repo 根目錄執行 mutate.py<br/>記下印出的 worst case"] --> B{"超過排程間隔 24 小時？"}
+    S["第一次加 test:mutation：不寫 timeout:<br/>用範本的 24h，合併後 play 排程"] --> A
+    A["看 CI 上 test:mutation 的 log<br/>記下 mutate.py 印出的 worst case"] --> B{"超過排程間隔 24 小時？"}
     B -->|是| C["不寫 timeout:，用範本的 24h"]
     B -->|否| D["test:mutation 覆寫 timeout:<br/>為 worst case 的秒數"]
 ```
 
-例子（2026-11-02）：basestation 印出 `worst case 7870s`，比 24 小時短，寫 `timeout: 7870s`；bootloader 印出
-`worst case 160941s`（約 44.7 小時），不寫。兩個都在註解寫實測的 mutant 數、測試數，mutant 數或測試數改變時重算。
+用 CI 上印的值，不用本機的值：worst case 由單一測試的逾時算出，單一測試的逾時又由最慢的測試時間算出，
+要用真的會跑 job 的 runner 量到的時間。2026-11-02 basestation 本機印 `7870s`，CI 上印 `7929s`，用本機的值
+碰到最壞情況時 job 會在 mutate.py 跑完前被 GitLab 砍掉（使用者 2026-11-03 決定改用 CI 的值）。
+
+例子（2026-11-02 排程 pipeline）：basestation 印出 `worst case 7929s`，比 24 小時短，寫 `timeout: 7929s`；bootloader
+印出 `worst case 164135s`（約 45.6 小時），不寫。兩個都在註解寫實測的 mutant 數、測試數，mutant 數或測試數改變時重算。
 
 MR 合併後在 GitLab 建排程（GitLab 14.6 的 CI/CD → Schedules）：`ref` 是主要分支、cron `0 12 * * *`、時區 `Asia/Taipei`。
 push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時在排程頁按 play。
