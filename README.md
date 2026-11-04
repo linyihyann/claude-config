@@ -13,8 +13,8 @@ memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
 install.ps1            這支腳本負責上面五件事
 ```
 
-- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`coding-rules`（所有專案共用的程式寫法規則）、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）
-- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）
+- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）
+- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`firmware:coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
   放跨專案的通用規則：commit 訊息風格、commit/push 前要先確認、對外文件用語（不用棘輪等行話）。
@@ -25,28 +25,28 @@ install.ps1            這支腳本負責上面五件事
 
 使用者層級的 `~/.claude/CLAUDE.md` 不再使用。它是單一檔案，不能用 junction 同步，
 原本的內容已經搬到 `rules/`（`~/.claude/rules/` 裡的檔案作用跟它相同）。
-所有專案共用的新規則，在 `rules/` 新增一個 `.md` 檔；程式寫法的規則則寫進 `coding-rules` skill。
+所有專案共用的新規則，在 `rules/` 新增一個 `.md` 檔；程式寫法的規則、設計依據的規則則寫進 `firmware` plugin。
 
-`coding-rules` 搭配一個 hook（`skills/coding-rules/hooks/require_coding_rules.py`）：
-用 Edit／Write 改 `.c`／`.h` 之前，這次對話沒有載入過 `coding-rules` 就擋下。
-hook 的設定在 repo 的 `settings.json` 裡，`install.ps1` 會複製過去；新機器的 `~/.claude/settings.json`
-如果已經有自己的設定、不想被覆蓋，就把下面這段手動加進去：
+## firmware plugin（程式寫法規則、設計依據、fw-review）
 
-```json
-"hooks": {
-  "PreToolUse": [
-    {
-      "matcher": "Edit|Write",
-      "hooks": [
-        {
-          "type": "command",
-          "command": "python \"C:/Users/02172/.claude/skills/coding-rules/hooks/require_coding_rules.py\"",
-          "timeout": 10
-        }
-      ]
-    }
-  ]
-}
+`coding-rules` skill、它的 hook 和 `design-basis.md` 在 2026-11-04 搬到團隊共用的
+`ci/firmware-workflow`，做成 Claude Code plugin `firmware`，同事也用同一份。這裡不再保留副本。
+
+repo 的 `settings.json` 已經登記 marketplace 並啟用 plugin（`extraKnownMarketplaces`、`enabledPlugins`，
+`autoUpdate` 打開），`install.ps1` 複製過去後，下次開 Claude Code 會自動 clone 並安裝。
+新機器的 `~/.claude/settings.json` 如果已經有自己的設定、不想被覆蓋，改在 Claude Code 裡執行：
+
+```
+/plugin marketplace add git@10.10.2.6:ci/firmware-workflow.git
+/plugin install firmware@firmware-workflow
+```
+
+前提：這台機器的 SSH 金鑰不用輸入密碼就能連 `10.10.2.6`（`ssh -T git@10.10.2.6` 會回 `Welcome to GitLab`）。
+plugin 的 hook（改 `.c`／`.h` 前確認已載入 skill、改完檢查）由 plugin 自己提供，`settings.json` 不用再寫。
+各韌體 repo 的 commit／push 前檢查要另外啟用一次：
+
+```
+git config core.hooksPath ~/.claude/plugins/marketplaces/firmware-workflow/plugins/firmware/skills/coding-rules/githooks
 ```
 
 `hooks/check_reply_language.py` 是 Stop hook：每一輪回覆結束時，去掉程式碼、網址、路徑後，
@@ -80,7 +80,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到六個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
+裝完重開 Claude Code。`/skills` 應該看得到這個 repo 的五個 skill，加上 `firmware` plugin 的兩個（`firmware:coding-rules`、`firmware:fw-review`），`/context` 的 Memory files 看得到 `rules/` 裡的檔，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，

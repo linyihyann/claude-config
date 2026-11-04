@@ -20,7 +20,7 @@ description: 主機端韌體測試（CMake + CTest + Unity + FFF，引擎在 ci-
 
 CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runner.c`＋`CHECK` 巨集），以那個 repo 的
 `tools/test/README.md` 為準，這份 skill 不適用（評估文件〈4〉`mutate.py` 一列：新版只放在 ci-common，舊版留在各自的 repo）。
-只有第三節「改了程式之後要跑哪些 mutant」兩種版本都照做（什麼時候跑哪些，規定在 coding-rules skill「改完程式後跑哪些測試」）。
+只有第三節「改了程式之後要跑哪些 mutant」兩種版本都照做（什麼時候跑哪些，規定在 firmware:coding-rules skill「改完程式後跑哪些測試」）。
 
 ---
 
@@ -221,7 +221,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
 
 ### 改了程式之後要跑哪些 mutant
 
-什麼時候跑哪些（每次改程式、新增或修改測試與 mutant、完整執行），規定在 coding-rules skill「改完程式後跑哪些測試」，
+什麼時候跑哪些（每次改程式、新增或修改測試與 mutant、完整執行），規定在 firmware:coding-rules skill「改完程式後跑哪些測試」，
 這裡只寫指令：
 
 - **每次改程式**：`mutate.py --coverage`（CMake 版 `tools/test/engine/mutate.py`，Makefile 版 `tools/test/mutate.py`）。
