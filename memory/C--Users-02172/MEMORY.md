@@ -1,5 +1,4 @@
 - [Commit 訊息風格](commit-message-style.md) — Conventional Commits 格式，內容簡短扼要、條列重點
-- [提交前要先確認](confirm-before-commit-push.md) — commit 與 push 都要先列清單等點頭，不可自行執行
 - [回覆用台灣繁體中文](reply-in-taiwan-traditional-chinese.md) — 所有回覆與說明都用台灣繁體中文及台灣用語
 - [台灣用語對照](taiwan-chinese-wording.md) — 中文一律台灣用語，附常見對照（軟體／程式／函式／資料…）；repo 內容與回覆都適用
 - [白話寫法](plain-language-writing.md) — 寫到團隊每個人都看得懂，不用炫的或冷僻的說法

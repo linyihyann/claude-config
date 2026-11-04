@@ -14,10 +14,10 @@ install.ps1            這支腳本負責上面五件事
 ```
 
 - **skills** — `host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）
-- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`firmware:coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）
+- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`firmware:coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）、`auto-commit-push-mr.md`（commit、push、開 MR 由 Claude 直接做）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
-  放跨專案的通用規則：commit 訊息風格、commit/push 前要先確認、對外文件用語（不用棘輪等行話）。
+  放跨專案的通用規則：commit 訊息風格、對外文件用語（不用棘輪等行話）。
   slug 是 home 路徑編出來的，所以**另一台機器的 Windows 帳號也要是 `02172`** 才會對上
 
 專案自己的 `CLAUDE.md`（`D:\01. Project\...\CLAUDE.md`）不在這裡，
