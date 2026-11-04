@@ -34,4 +34,4 @@ metadata:
 - 延伸原則：對外文件裡的術語先問「主管看得懂嗎」，看不懂就換成「它做了什麼」的描述（同類：漂移閘門→「副本被改過會亮紅燈」、mutation testing→「反向驗證，證明測試真的抓得到錯」、**排上機／上機→「燒進板子實測」**、**閘門→寫出它檢查什麼**（「三道閘門」→「編譯、測試、格式檢查」；「工具鏈版本閘門」→「工具版本自動比對」）——Louis 2026-09-15 問了「排上機是什麼」「三道閘門是什麼」並要求不用「閘門」）。
 - **技術文件裡的「缺陷」改「錯誤」，不改「問題」**（Louis 2026-09-15：架構分析文的「缺陷」有明確技術意義，且文件另有「問題 N」的編號體系，一律換「問題」會撞名）。同理「隱性契約／介面契約」→「約定」；CAN 的「幀」（第 1 幀、多幀、幀序號）也算 frame，一律→「封包」。
 - 2026-09-15 下午已依此規則全部清過（自評表 Louis 說先不動）：`workflow-adoption-plan.md`、`To-do List.md` 及同資料夾三份 backlog、`98. firmware-workflow` 全部 md、CMC `docs/` 5 份、Hino `韌體發行流程.md`、94A010 `docs/` 105 份（該資料夾在 .gitignore，未追蹤）、週報詳細版 W35–W37、`weekly-report`／`host-test-framework` 兩份 SKILL.md（用詞段已內建整份對照表）。批次腳本在當天 scratchpad，規則約 250 條，具名閘門各自寫「它檢查什麼」。`release-package/SKILL.md` frontmatter 的觸發詞「打包版本」是使用者會打的關鍵字，**刻意保留**。
-- 相關：[[commit-message-style]]、[[confirm-before-commit-push]]
+- 相關：[[commit-message-style]]
