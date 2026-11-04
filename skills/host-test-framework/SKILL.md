@@ -209,6 +209,9 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    - `find` 在檔案裡要**剛好出現一次**；`kills` 寫 CTest 的測試名稱（有 `test_` 前綴）
    - 結論雙向比對：`kills` 裡的測試通過＝SURVIVED（測試沒在檢查它說的事）；`kills` 以外的測試失敗＝COLLATERAL
      （擴大 `kills` 或縮小 mutant）；`kills` 全部失敗而且至少一個是逾時＝TIMEOUT（算符合，結論分開寫）
+   - COLLATERAL 的 log（ci-common 3.10.0 起）在每個多殺的測試後面寫它是失敗還是逾時、跑了幾秒：
+     `also killed test_fail (failed, 0.037s), test_slow (timed out, 12.053s)`。`failed` 是 mutant 真的影響到那個測試；
+     `timed out` 也可能是機器忙碌讓測試變慢，先在本機用 `--filter` 重跑再判斷（評估文件〈15〉）
 5. 在 repo 根目錄確認：
 
    ```
