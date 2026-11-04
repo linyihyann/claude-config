@@ -5,9 +5,19 @@
 - 照 repo 的流程走：在預設分支或受保護的分支上時，先開 feature 分支，再 commit、push、開 MR
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
 - 合併 MR 前確認 CI pipeline 通過（repo 沒有 CI 時略過）、沒有衝突；不通過時不合併，在回覆裡說明原因
-- 合併後把用完的本機分支、worktree 刪掉（見 `worktree-cleanup.md`）
+- 合併後把用完的 worktree、本機分支、remote 分支都刪掉（見下面「沒有用的分支」與 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、是否已合併
-- 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除 remote 分支（見 `worktree-cleanup.md`）。這些會改到別人在用的分支，或做了很難復原
+- 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除還有用的分支。這些會改到別人在用的分支，或做了很難復原
 - 工作樹裡有不是這次工作改的檔案時，不放進 commit，在回覆裡說明還留著哪些檔案
 
-原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權。
+## 沒有用的分支
+
+沒有用的分支（本機或 remote）直接刪除，不用問。「沒有用」要同時符合：
+
+- 每個 commit 都已經在目標分支裡：`git cherry <目標分支> <分支>` 沒有 `+`（目標分支以 remote 上的為準，例如 `origin/main`）
+- 不是長期分支：`main`、`master`、`AB_Bank`、`AB_Bank_Testing` 這類主線，以及受保護的分支，不刪
+- 記憶裡沒有寫明要留著（例如 `cmc-test-auto-version-stays-unmerged`）
+
+刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。
+
+原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。
