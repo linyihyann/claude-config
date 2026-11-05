@@ -1,4 +1,9 @@
 {
+  "permissions": {
+    "deny": [
+      "Skill(engineering:debug)"
+    ]
+  },
   "theme": "dark",
   "effortLevel": "xhigh",
   "model": "opus",
