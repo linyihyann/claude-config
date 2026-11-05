@@ -11,7 +11,10 @@ rules/                 →  ~/.claude/rules/                 （junction）
 hooks/                 →  ~/.claude/hooks/                 （junction）
 memory/<slug>/         →  ~/.claude/projects/<slug>/memory/（junction）
 install.ps1            這支腳本負責上面五件事
+references/            不常駐的參考檔，規則裡寫明什麼時候讀（不複製、不 junction，直接讀 D:\claude-config\references\）
 ```
+
+- **references** — `glab.md`（glab 的環境與指令注意事項，`rules/auto-commit-push-mr.md` 指向它）。放在 `rules/` 外面，才不會每次對話都讀進來
 
 - **skills** — `host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）；`ai-coding-terms`；以及同樣取自 mattpocock/skills、保留英文原文未修改的 `diagnosing-bugs`、`research`、`retro`、`tdd`、`codebase-design`、`improve-codebase-architecture`、`to-questionnaire`、`writing-for-agents`、`pr`（MIT 授權，授權聲明在 `skills/LICENSE-mattpocock`；唯一改過的地方是 `improve-codebase-architecture` 拿掉呼叫 `domain-modeling`、寫 `GLOSSARY.md` 與 ADR 的步驟，因為沒有安裝 `domain-modeling`，也避免在團隊 repo 建立這兩種檔案；`retro`、`improve-codebase-architecture`、`to-questionnaire` 只能用 `/` 指令手動呼叫）
 - **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`firmware:coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）、`auto-commit-push-mr.md`（commit、push、開 MR、合併 MR 由 Claude 直接做）
