@@ -16,8 +16,8 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 
 - **references** — `glab.md`（glab 的環境與指令注意事項，`rules/auto-commit-push-mr.md` 指向它）。放在 `rules/` 外面，才不會每次對話都讀進來
 
-- **skills** — `host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）；`ai-coding-terms`；以及同樣取自 mattpocock/skills、保留英文原文未修改的 `diagnosing-bugs`、`research`、`retro`、`tdd`、`codebase-design`、`improve-codebase-architecture`、`to-questionnaire`、`writing-for-agents`、`pr`（MIT 授權，授權聲明在 `skills/LICENSE-mattpocock`；唯一改過的地方是 `improve-codebase-architecture` 拿掉呼叫 `domain-modeling`、寫 `GLOSSARY.md` 與 ADR 的步驟，因為沒有安裝 `domain-modeling`，也避免在團隊 repo 建立這兩種檔案；`retro`、`improve-codebase-architecture`、`to-questionnaire` 只能用 `/` 指令手動呼叫）
-- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`firmware:coding-rules` skill 的用法）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）、`auto-commit-push-mr.md`（commit、push、開 MR、合併 MR 由 Claude 直接做）
+- **skills** — `coding-rules`（程式寫法規則，含 hook、githooks 與 `tools/check_changes.py`）、`fw-review`（開 MR 前審查）、`blast-radius`、`measurement-check`（改寫自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，MIT 授權，聲明在 `skills/LICENSE-pstack`）、`host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）；`ai-coding-terms`；以及同樣取自 mattpocock/skills、保留英文原文未修改的 `diagnosing-bugs`、`research`、`retro`、`tdd`、`codebase-design`、`improve-codebase-architecture`、`to-questionnaire`、`writing-for-agents`、`pr`（MIT 授權，授權聲明在 `skills/LICENSE-mattpocock`；唯一改過的地方是 `improve-codebase-architecture` 拿掉呼叫 `domain-modeling`、寫 `GLOSSARY.md` 與 ADR 的步驟，因為沒有安裝 `domain-modeling`，也避免在團隊 repo 建立這兩種檔案；`retro`、`improve-codebase-architecture`、`to-questionnaire` 只能用 `/` 指令手動呼叫）
+- **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`coding-rules` skill 的用法）、`design-basis.md`（設計要有依據）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）、`auto-commit-push-mr.md`（commit、push、開 MR、合併 MR 由 Claude 直接做）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
   放跨專案的通用規則：commit 訊息風格、對外文件用語（不用棘輪等行話）。
@@ -28,28 +28,48 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 
 使用者層級的 `~/.claude/CLAUDE.md` 不再使用。它是單一檔案，不能用 junction 同步，
 原本的內容已經搬到 `rules/`（`~/.claude/rules/` 裡的檔案作用跟它相同）。
-所有專案共用的新規則，在 `rules/` 新增一個 `.md` 檔；程式寫法的規則、設計依據的規則則寫進 `firmware` plugin。
+所有專案共用的新規則，在 `rules/` 新增一個 `.md` 檔；程式寫法的規則寫進 `skills/coding-rules`，設計依據的規則寫進 `rules/design-basis.md`。
 
-## firmware plugin（程式寫法規則、設計依據、fw-review）
+## 程式寫法規則、設計依據、fw-review
 
-`coding-rules` skill、它的 hook 和 `design-basis.md` 在 2026-11-04 搬到團隊共用的
-`ci/firmware-workflow`，做成 Claude Code plugin `firmware`，同事也用同一份。這裡不再保留副本。
+`coding-rules`、`fw-review` 兩個 skill 和 `rules/design-basis.md` 在 2026-11-04 曾搬到 `ci/firmware-workflow`
+做成 plugin `firmware`；2026-11-05 使用者決定 workflow 不放 skill、skill 只給自己用，全部搬回這裡，不再使用 plugin。
 
-repo 的 `settings.json` 已經登記 marketplace 並啟用 plugin（`extraKnownMarketplaces`、`enabledPlugins`，
-`autoUpdate` 打開），`install.ps1` 複製過去後，下次開 Claude Code 會自動 clone 並安裝。
-新機器的 `~/.claude/settings.json` 如果已經有自己的設定、不想被覆蓋，改在 Claude Code 裡執行：
+`design-basis.md` 放在 `rules/`，每次對話開始自動載入。`coding-rules` 的兩個 hook 寫在 `settings.json`：
+改 `.c`／`.h` 前確認已載入 skill（PreToolUse，`skills/coding-rules/hooks/require_coding_rules.py`）、
+改完檢查禁用函式與排版（PostToolUse，`skills/coding-rules/hooks/check_after_edit.py`）。手動加的話，下面這段放進 `"hooks"`：
 
+```json
+"PreToolUse": [
+  {
+    "matcher": "Edit|Write",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
+        "timeout": 10
+      }
+    ]
+  }
+],
+"PostToolUse": [
+  {
+    "matcher": "Edit|Write",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/check_after_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
+        "timeout": 90
+      }
+    ]
+  }
+]
 ```
-/plugin marketplace add git@10.10.2.6:ci/firmware-workflow.git
-/plugin install firmware@firmware-workflow
-```
 
-前提：這台機器的 SSH 金鑰不用輸入密碼就能連 `10.10.2.6`（`ssh -T git@10.10.2.6` 會回 `Welcome to GitLab`）。
-plugin 的 hook（改 `.c`／`.h` 前確認已載入 skill、改完檢查）由 plugin 自己提供，`settings.json` 不用再寫。
 各韌體 repo 的 commit／push 前檢查要另外啟用一次：
 
 ```
-git config core.hooksPath ~/.claude/plugins/marketplaces/firmware-workflow/plugins/firmware/skills/coding-rules/githooks
+git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 ```
 
 `hooks/check_reply_language.py` 是 Stop hook：每一輪回覆結束時，去掉程式碼、網址、路徑後，
@@ -83,7 +103,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到這個 repo 的十五個 skill，加上 `firmware` plugin 的兩個（`firmware:coding-rules`、`firmware:fw-review`），`/context` 的 Memory files 看得到 `rules/` 裡的檔，
+裝完重開 Claude Code。`/skills` 應該看得到這個 repo 的十九個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，

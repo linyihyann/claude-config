@@ -1,0 +1,199 @@
+"""check_changes.py 的測試：在暫存的 git repo 裡實際執行 hook。
+
+執行：python -m unittest discover -s ~/.claude/skills/coding-rules/tools -p "test_*.py"
+
+只用禁用函式（sprintf）當違規的例子；cppcheck 指到不存在的路徑，讓結果不受各台電腦的 cppcheck 影響。
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CHECK_CHANGES = Path(__file__).resolve().parent / "check_changes.py"
+PROJECT_DIR = "fw"
+OLD_PATH = "fw/old/legacy.c"
+NEW_PATH = "fw/legacy.c"
+LEGACY_CODE = "void legacy(char *out)\n{\n    sprintf(out, \"x\");\n}\n"
+ADDED_LINE = "void added(char *out) { sprintf(out, \"y\"); }\n"
+ADDED_LINE_NUMBER = 5
+EXIT_PASS = 0
+EXIT_BLOCK = 1
+BUILD_DIR = "Debug"
+COMPILE_COMMANDS_PATH = "Debug/compile_commands.json"
+C_FLAGS = ("-DBOARD_BASE_MCU -DDEBUG -DVERSION=\\\"1.0\\\" -I\"{root}/Core/Inc\" -I\"{root}/Drivers/CMSIS/Include\" "
+           "-mcpu=cortex-m33 -std=gnu11")
+ASM_FLAGS = "-DDEBUG -mcpu=cortex-m33 -x assembler-with-cpp"
+
+sys.path.insert(0, str(CHECK_CHANGES.parent))
+import check_changes  # noqa: E402  要先把 tools/ 加進搜尋路徑
+
+
+def git(repo, *arguments, stdin_text=None):
+    return subprocess.run(["git", *arguments], cwd=repo, input=stdin_text, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def run_hook(repo, hook_name, *hook_arguments, stdin_text=""):
+    return subprocess.run([sys.executable, str(CHECK_CHANGES), hook_name, *hook_arguments], cwd=repo,
+                          input=stdin_text, capture_output=True, text=True, encoding="utf-8", check=False)
+
+
+class RenamedFileTest(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+        (self.repo / OLD_PATH).parent.mkdir(parents=True)
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+        self.base_sha = git(self.repo, "rev-parse", "HEAD")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def append_added_line(self, relative_path):
+        with (self.repo / relative_path).open("a", encoding="utf-8") as source:
+            source.write(ADDED_LINE)
+        git(self.repo, "add", relative_path)
+
+    def test_pre_commit_passes_a_moved_file_without_changes(self):
+        git(self.repo, "mv", OLD_PATH, NEW_PATH)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_pre_commit_reports_only_the_line_added_to_a_moved_file(self):
+        git(self.repo, "mv", OLD_PATH, NEW_PATH)
+        self.append_added_line(NEW_PATH)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{NEW_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertNotIn(f"{NEW_PATH}:3", result.stderr)
+
+    def test_pre_commit_reports_only_the_line_added_to_a_file_that_stays(self):
+        self.append_added_line(OLD_PATH)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertNotIn(f"{OLD_PATH}:3", result.stderr)
+
+    def test_pre_push_passes_a_moved_file_without_changes(self):
+        git(self.repo, "mv", OLD_PATH, NEW_PATH)
+        git(self.repo, "commit", "-q", "-m", "move")
+        local_sha = git(self.repo, "rev-parse", "HEAD")
+        push_line = f"refs/heads/main {local_sha} refs/heads/main {self.base_sha}\n"
+        result = run_hook(self.repo, "pre-push", "origin", stdin_text=push_line)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+
+class WorkingTreeDiffersTest(unittest.TestCase):
+    """檢查讀工作目錄的檔案，所以工作目錄和要 commit／push 的內容不同時，要擋下並請使用者先處理，
+    不能用工作目錄的內容算出結果。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+        (self.repo / NEW_PATH).parent.mkdir(parents=True)
+        (self.repo / NEW_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+        self.base_sha = git(self.repo, "rev-parse", "HEAD")
+        (self.repo / NEW_PATH).write_text(LEGACY_CODE + ADDED_LINE, encoding="utf-8")
+        git(self.repo, "add", NEW_PATH)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def push_line(self):
+        local_sha = git(self.repo, "rev-parse", "HEAD")
+        return f"refs/heads/main {local_sha} refs/heads/main {self.base_sha}\n"
+
+    def remove_added_line_from_working_tree(self):
+        (self.repo / NEW_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+
+    def test_pre_commit_blocks_a_staged_file_with_unstaged_changes(self):
+        self.remove_added_line_from_working_tree()
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(NEW_PATH, result.stderr)
+        self.assertIn("git stash", result.stderr)
+
+    def test_pre_push_reports_the_line_added_in_the_pushed_commit(self):
+        git(self.repo, "commit", "-q", "-m", "add")
+        result = run_hook(self.repo, "pre-push", "origin", stdin_text=self.push_line())
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{NEW_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+
+    def test_pre_push_blocks_when_the_working_tree_differs_from_the_pushed_commit(self):
+        git(self.repo, "commit", "-q", "-m", "add")
+        self.remove_added_line_from_working_tree()
+        result = run_hook(self.repo, "pre-push", "origin", stdin_text=self.push_line())
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(NEW_PATH, result.stderr)
+        self.assertIn("git stash", result.stderr)
+
+
+class CompileCommandsSettingsTest(unittest.TestCase):
+    """CMake 專案從 compile_commands.json 讀 include 路徑與巨集。command 照 CMake 在 Windows 上寫的樣子：
+    編譯器與輸出路徑用 \\ 分隔，include 路徑用 / 分隔並加引號（路徑裡有空白）。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="has space ")
+        self.repo = Path(self.temp_dir.name)
+        self.project_root = self.repo / PROJECT_DIR
+        (self.project_root / BUILD_DIR).mkdir(parents=True)
+        self.project = {"project_dir": PROJECT_DIR, "compile_commands": COMPILE_COMMANDS_PATH,
+                        "compiler_defines": ["__GNUC__=13"]}
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def entry(self, source, flags):
+        root = self.project_root.as_posix()
+        command = (f"C:\\gcc\\bin\\arm-none-eabi-gcc.exe {flags.format(root=root)} "
+                   f"-o CMakeFiles\\app.dir\\{source}.obj -c \"{root}/{source}\"")
+        return {"directory": f"{root}/{BUILD_DIR}", "command": command, "file": f"{root}/{source}"}
+
+    def write_database(self, entries):
+        (self.project_root / COMPILE_COMMANDS_PATH).write_text(json.dumps(entries), encoding="utf-8")
+
+    def test_reads_include_dirs_relative_to_the_project_and_defines_of_c_files(self):
+        self.write_database([
+            self.entry("Core/Src/main.c", C_FLAGS),
+            self.entry("Core/Src/bank.c", C_FLAGS),
+            self.entry("Core/Startup/startup.s", ASM_FLAGS),
+        ])
+        include_dirs, defines = check_changes.compiler_settings(self.repo, self.project)
+        self.assertEqual(include_dirs, ["Core/Inc", "Drivers/CMSIS/Include"])
+        self.assertEqual(defines, ["BOARD_BASE_MCU", "DEBUG", "VERSION=\"1.0\"", "__GNUC__=13"])
+
+    def test_rejects_c_files_with_different_settings(self):
+        self.write_database([
+            self.entry("Core/Src/main.c", C_FLAGS),
+            self.entry("Core/Src/bank.c", "-DDEBUG -I\"{root}/Core/Inc\""),
+        ])
+        with self.assertRaises(check_changes.ConfigError):
+            check_changes.compiler_settings(self.repo, self.project)
+
+    def test_missing_database_asks_to_build_first(self):
+        with self.assertRaisesRegex(check_changes.ConfigError, "建置"):
+            check_changes.compiler_settings(self.repo, self.project)
+
+
+if __name__ == "__main__":
+    unittest.main()

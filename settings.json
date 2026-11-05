@@ -25,18 +25,30 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/check_after_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 90
+          }
+        ]
+      }
     ]
-  },
-  "extraKnownMarketplaces": {
-    "firmware-workflow": {
-      "source": {
-        "source": "git",
-        "url": "git@10.10.2.6:ci/firmware-workflow.git"
-      },
-      "autoUpdate": true
-    }
-  },
-  "enabledPlugins": {
-    "firmware@firmware-workflow": true
   }
 }
