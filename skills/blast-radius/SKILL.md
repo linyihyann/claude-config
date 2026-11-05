@@ -7,7 +7,7 @@ description: 韌體改動的影響範圍（blast radius）：在 diff 之外找�
 
 找出這次改動在**別的地方**弄壞什麼。列出呼叫端不是重點，grep 一秒就找得到；要找的是 grep 找不到的破壞。
 
-和 `firmware:fw-review` 的分工：fw-review 審查 diff 本身寫得對不對；這個 skill 看 diff 以外、讀同一份資料或依賴同一個約定的地方。
+和 `fw-review` 的分工：fw-review 審查 diff 本身寫得對不對；這個 skill 看 diff 以外、讀同一份資料或依賴同一個約定的地方。
 
 ## 可信程度
 
@@ -19,7 +19,7 @@ description: 韌體改動的影響範圍（blast radius）：在 diff 之外找�
 4. 實際執行過：主機端測試（`tools/test`）、讀 `.map`／`.elf` 的小程式（`arm-none-eabi-nm`、`readelf`）、解析 `.srec`／`.bin` 的腳本；錯了會明確失敗
 5. 實機測試重現
 
-依據照 `firmware` plugin 的 `rules/design-basis.md`：「安全」要建立在規格、手冊、已寫進文件的約定上，不建立在「目前的檔案剛好長這樣」。
+依據照 `rules/design-basis.md`：「安全」要建立在規格、手冊、已寫進文件的約定上，不建立在「目前的檔案剛好長這樣」。
 
 ## 步驟
 
