@@ -14,7 +14,7 @@
 - `glab api` 的路徑前面不加斜線：`glab api user` 可以，`glab api /user` 會回 404
 - ci-common 用 `glab mr ...` 會回 404，改用 `glab api projects/130/merge_requests/...`
 - 其他 repo 可以用 `projects/:id/...` 代表目前的 repo，例如取 job 的 log 與 artifact：`glab api "projects/:id/jobs/<id>/trace"`、`glab api "projects/:id/jobs/<id>/artifacts"`
-- `glab mr view -F json` 沒有 `merge_status` 欄位，要看 `detailed_merge_status`
+- 查 MR 能不能合併：用 `glab api projects/<id>/merge_requests/<iid>` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
 - GitLab 14.6 的 protected_branches 不支援用 PATCH 改 `allowed_to_push`，要先 DELETE 再 POST
 
 ## Git Bash
