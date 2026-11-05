@@ -16,7 +16,7 @@
 沒有用的分支（本機或 remote）直接刪除，不用問。「沒有用」要同時符合：
 
 - 每個 commit 都已經在目標分支裡：`git cherry <目標分支> <分支>` 沒有 `+`（目標分支以 remote 上的為準，例如 `origin/main`）
-- 不是長期分支：`main`、`master`、`AB_Bank`、`AB_Bank_Testing` 這類主線，以及受保護的分支，不刪
+- 不是長期分支：`main`、`master`、`AB_Bank`、`LoRa_Collision` 這類主線，以及受保護的分支，不刪
 - 記憶裡沒有寫明要留著（例如 `cmc-test-auto-version-stays-unmerged`）
 
 刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。

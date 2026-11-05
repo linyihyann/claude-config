@@ -2,7 +2,7 @@
 
 worktree 裡的工作完成後，就把 worktree 和本機分支刪除，不要留在本機：
 
-- 「完成」的意思：分支已經合併進目標分支（例如 `AB_Bank`、`AB_Bank_Testing`），合併結果也推上 remote 了
+- 「完成」的意思：分支已經合併進目標分支（例如 `AB_Bank`、`LoRa_Collision`），合併結果也推上 remote 了
 - 確認前先 `git fetch`，把本機的目標分支 fast-forward 到 remote（例如 `git fetch origin AB_Bank:AB_Bank`；目標分支正在某個 worktree 裡使用時，git 會拒絕這樣更新，改到那個 worktree 執行 `git merge --ff-only origin/AB_Bank`）。本機目標分支落後時，`git cherry` 會出現 `+`，`git branch -d` 也會回 not fully merged
 - 刪除前先確認三件事：
   - `git status` 沒有還沒 commit 的變更
