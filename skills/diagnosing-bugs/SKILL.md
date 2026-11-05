@@ -95,6 +95,8 @@ Each hypothesis must be **falsifiable**: state the prediction it makes.
 
 If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen it.
 
+**Persisted state first.** When the bug appears only after a reset, power cycle, watchdog reset or firmware update, rank hypotheses about persisted state first: flash, EEPROM, A/B bank metadata, option bytes, backup registers, no-init RAM. Read the actual stored bytes rather than inferring them.
+
 **Show the ranked list to the user before testing.** They often have domain knowledge that re-ranks instantly ("we just deployed a change to #3"), or know hypotheses they've already ruled out. Cheap checkpoint, big time saver. Don't block on it; proceed with your ranking if the user is AFK.
 
 ## Phase 4: Instrument
@@ -109,7 +111,7 @@ Tool preference:
 
 **Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
 
-**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
+**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second. Vet every number with the `measurement-check` skill before acting on it.
 
 ## Phase 5: Fix + regression test
 
@@ -127,6 +129,10 @@ If a correct seam exists:
 4. Watch it pass.
 5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
 
+**Attack the premise.** When two fixes that share one premise have both left the loop red, the premise is the suspect, not the fixes. Write the premise down as one sentence, then make one observation that would come out differently if it were false, before writing a third fix. If the evidence contradicts it, return to Phase 3 with the premise struck out.
+
+**The pattern, not the instance.** Once the cause is a wrong decision in the code, search for every other place making the same decision and fix them in the same change, or list them in the report.
+
 ## Phase 6: Cleanup
 
 Required before declaring done:
@@ -136,3 +142,7 @@ Required before declaring done:
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
 - [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns
+- [ ] Every other site with the same fault is fixed or listed
+- [ ] If the deciding fact took a deep dig to find, the report proposes the cheap, always-on signal that would have shown it at first look (a fault-status dump, a reset-cause log, a metadata check on boot)
+
+The "Persisted state first", "Attack the premise" and "pattern, not the instance" additions are adapted from pstack's `principle-fix-root-causes` and `principle-attack-the-premise` skills (Lauren Tan, MIT, see `../LICENSE-pstack`).
