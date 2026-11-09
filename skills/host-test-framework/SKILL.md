@@ -14,7 +14,7 @@ description: 主機端韌體測試（CMake + CTest + Unity + FFF，引擎在 ci-
 |---|---|
 | 規定與原因 | firmware-workflow repo 的 `test-tools-evaluation.md`（`D:\01. Project\98. firmware-workflow`），先看〈4. 規定總表〉 |
 | 引擎正本 | ci-common `toolkit/host-test/`（`D:\01. Project\99. ci-common`，v3.6.0 起），CI job 在 `templates/stm32cubeide-cmake.yml` 最後三個 |
-| 範例專案 | bootloader（`D:\01. Project\smart-road-active-warning-system_bootloader`，分支 `AB_Bank`）的 `tools/test/`，`CMakeLists.txt` 的註解與 `README.md` 寫了每個設定的原因。bootloader 改用引擎建置函式（ci-common 3.16.0）之前，開頭的 `HOSTCC` 檢查、`add_compile_options()`、自己的 preset 是舊寫法，新專案照第二節第 2 步 |
+| 範例專案 | bootloader（`D:\01. Project\smart-road-active-warning-system_bootloader`，分支 `AB_Bank`）的 `tools/test/`，`CMakeLists.txt` 的註解與 `README.md` 寫了每個設定的原因 |
 
 **底線：韌體原始碼不為測試而改，沒有 `#ifdef TEST`。** 在韌體裡加測試用的分支，測到的就不是出貨的那份程式。
 
