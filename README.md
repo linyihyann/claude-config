@@ -16,7 +16,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 
 - **references** — `glab.md`（glab 的環境與指令注意事項，`rules/auto-commit-push-mr.md` 指向它）。放在 `rules/` 外面，才不會每次對話都讀進來
 
-- **skills** — `coding-rules`（程式寫法規則，含 hook、githooks 與 `tools/check_changes.py`）、`fw-review`（開 MR 前審查）、`blast-radius`、`measurement-check`（改寫自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，MIT 授權，聲明在 `skills/LICENSE-pstack`）、`host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）；`ai-coding-terms`；以及同樣取自 mattpocock/skills、保留英文原文未修改的 `diagnosing-bugs`、`research`、`retro`、`tdd`、`codebase-design`、`improve-codebase-architecture`、`to-questionnaire`、`writing-for-agents`、`pr`（MIT 授權，授權聲明在 `skills/LICENSE-mattpocock`；唯一改過的地方是 `improve-codebase-architecture` 拿掉呼叫 `domain-modeling`、寫 `GLOSSARY.md` 與 ADR 的步驟，因為沒有安裝 `domain-modeling`，也避免在團隊 repo 建立這兩種檔案；`retro`、`improve-codebase-architecture`、`to-questionnaire` 只能用 `/` 指令手動呼叫）
+- **skills** — `coding-rules`（程式寫法規則，含 hook、githooks 與 `tools/check_changes.py`）、`fw-review`（開 MR 前審查）、`blast-radius`、`measurement-check`（改寫自 [pstack](https://github.com/cursor/plugins/tree/main/pstack)，MIT 授權，聲明在 `skills/LICENSE-pstack`）、`host-test-framework`、`release-package`、`weekly-report`、`grill-me` 與 `grilling`（逐輪追問計畫或設計，取自 [mattpocock/skills](https://github.com/mattpocock/skills) 的 `skills/productivity/`，已翻成中文；`grill-me` 只能用 `/grill-me` 手動呼叫，內容是轉呼叫 `grilling`）；`ai-coding-terms`；以及同樣取自 mattpocock/skills、保留英文原文未修改的 `diagnosing-bugs`、`research`、`retro`、`tdd`、`codebase-design`、`improve-codebase-architecture`、`to-questionnaire`、`writing-for-agents`、`pr`（MIT 授權，授權聲明在 `skills/LICENSE-mattpocock`；唯一改過的地方是 `improve-codebase-architecture` 拿掉呼叫 `domain-modeling`、寫 `GLOSSARY.md` 與 ADR 的步驟，因為沒有安裝 `domain-modeling`，也避免在團隊 repo 建立這兩種檔案；`retro`、`improve-codebase-architecture`、`to-questionnaire` 只能用 `/` 指令手動呼叫）；issue tracker 流程用的 `setup-matt-pocock-skills`、`to-spec`、`to-tickets`、`implement`、`wizard`、`git-guardrails-claude-code`，同樣取自 mattpocock/skills、保留英文原文，只改綁錯工具的地方（gh 改 glab、例子改成韌體），韌體的規則另外加在各 skill 最後一段；`git-guardrails-claude-code` 的 hook 腳本改用 Python（這台的 Git Bash 沒有 jq），攔到時跳出確認、不直接擋下；`wizard`、`git-guardrails-claude-code` 以外的四個只能用 `/` 指令手動呼叫
 - **rules** — 所有專案共用的規則，每次對話開始都會讀：`coding-rules-skill.md`（`coding-rules` skill 的用法）、`design-basis.md`（設計要有依據）、`explain-simply.md`（說明要簡單易懂）、`rules-location.md`（共用的規則要放在這裡）、`auto-commit-push-mr.md`（commit、push、開 MR、合併 MR 由 Claude 直接做）
 - **memory** — 5 個專案共 41 個 memory，目錄名是專案路徑編碼出來的 slug
 - **memory/C--Users-02172/** — 不在任何專案目錄下開 Claude Code 時（cwd 是 home）用的 memory，
@@ -103,7 +103,7 @@ cd D:\claude-config
 .\install.ps1
 ```
 
-裝完重開 Claude Code。`/skills` 應該看得到這個 repo 的十九個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
+裝完重開 Claude Code。`/skills` 應該看得到這個 repo 的二十五個 skill，`/context` 的 Memory files 看得到 `rules/` 裡的檔，
 進到對應專案目錄後 memory 也會被讀到。
 
 既有的 `skills` 和 `memory` 目錄不會被直接刪掉，
