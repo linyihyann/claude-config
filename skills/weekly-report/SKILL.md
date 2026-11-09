@@ -190,17 +190,16 @@ flowchart TD
 - **順序看 label**：`P1` → `P2` → `P3`，取代原本「`workflow-adoption-plan.md` → `TEAM-ROLLOUT.md` → 測試框架」的固定順序。同一級照 `iid` 由小到大（先開的先排）；使用者要調整順序時改 P label，不在週報裡另外排
 - **Blocked by 還沒關的不排**：內文 `## Blocked by` 列的 issue 還有 open 的，下週還不能開始
 - **沒有 P label 的不排**：在回覆裡列出來，請使用者加 label
-- **`workflow-adoption-plan.md` §三的週表**留在文件裡，項目連到 issue。週表排的週次和 P label 的順序不一致時，列在回覆裡請使用者決定改哪一邊，不自己挑一邊
 - 例子：`ci/firmware-workflow` 有 #3（P1）、#5（P1，Blocked by #3）、#4（P2）、#7（P2）。排出的順序是 #3 → #4 → #7；#5 等 #3 關掉才能排
 
-**還沒搬到 issues 的待辦文件**（搬完的文件，清單會改成連到 issue）：照舊讀文件裡的未勾選項，排在同一張表對應的列，並在回覆最後提醒這份還沒搬：
+**沒有搬到 issues 的待辦文件**：照舊讀文件裡的未勾選項，排在同一張表對應的列。這兩份 2026-11-09 使用者決定先不開 issue，不要在回覆裡提醒搬移：
 
 | 文件 | 對應週報列 |
 |---|---|
 | `ci/firmware-workflow` 的 `workflow-adoption-plan.md` §三 | **3 控制器** |
 | `ci/ci-common` 的 `docs/TEAM-ROLLOUT.md` | **3 控制器** |
-| controller repo 的 `docs/MQTT斷線問題分析與修正.md` §7「待辦」（另讀 §6.7 最後幾筆測試結果） | **4 智慧號誌** |
-| bootloader repo 的 `V3_nonTrustZone_changegroup/docs/AB_bank更新.md` §8、§10.7，與同目錄的 `AB_bank_app端修改.md` | **4 智慧號誌** |
+
+controller 的 `docs/MQTT斷線問題分析與修正.md` §7、bootloader 的 `AB_bank更新.md` §8 與 `AB_bank_app端修改.md` §7 已在 2026-11-09 搬到 issues，清單改成連到 issue，只從 issues 讀。
 
 測試框架的待辦原本寫在 `test-framework-scaling.md`，這份檔案已不存在（2026-11-09 使用者確認），測試框架的待辦只從 `ci/firmware-workflow` 的 issues 讀。
 `ci-standardization.md`、`refactor_plan.md` 不參考（2026-10-27 使用者指示）。
