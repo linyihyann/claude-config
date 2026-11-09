@@ -99,13 +99,14 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 | `D:\01. Project\00. Mario\01. Source Code\S32DS_VS_94G002_bootloader` | **3 控制器**（⚠️ 2026-09-04 起：**這個 repo 沒有 remote**） |
 | `D:\01. Project\98. firmware-workflow`（⚠️ 2026-09-11 實測**資料夾是空的**，repo 只在 GitLab `ci/firmware-workflow`） | **3 控制器**（工作流導入計畫與跨專案的流程規範，純文件 repo） |
 | `D:\01. Project\smart-road-active-warning-system_controller`（remote `Enni/smart-road-active-warning-system_controller`，工作分支 `mqtt_issue`，A/B 用 `AB_Bank`） | **4 智慧號誌**（2026-10-02 加進這張表。⚠️ `D:\01. Project\V3_nonTrustZone` 是同一個 remote 的舊 clone，停在 9/03，不要掃。`D:\01. Project\smart-road-active-warning-system_controller_AB` 是同一個 repo 的 worktree（`AB_Bank`），用 `git log --all` 掃主 repo 就涵蓋，不要重複計算） |
+| `D:\01. Project\smart-road-active-warning-system_basestation`（remote `Enni/smart-road-active-warning-system_basestation`，工作分支 `AB_Bank`） | **4 智慧號誌**（智慧號誌的基地台，2026-11-09 加進這張表） |
 | `D:\01. Project\smart-road-active-warning-system_bootloader`（工作分支 `AB_Bank`，2026-10-05 起有原始碼） | **4 智慧號誌**（A/B bank 的 bootloader 端。2026-10-08 加進這張表；10/02 的 `9bbf486 up to git` 是 owner 的第一筆，不是我們的工作） |
 
 > ⚠️ **本機 clone 會落後遠端，而且不會告訴你。** 2026-09-11 實測 `99. ci-common` 本機停在 v2.5.1，
 > 遠端 `main` 已到 v3.2.0（差 15 版、兩天的工作）；`Controller_Refactor` 本機的 `origin/master` 也是舊的。
 > **每個 repo 掃之前先 `git ls-remote --heads <url>` 跟本機 `git log -1 origin/<預設分支>` 對一次**，
 > 對不上就 `git fetch --prune`（只更新 remote-tracking，不動工作樹）或 bare clone 到 scratchpad 讀。
-> 讀 backlog（`TEAM-ROLLOUT.md`）也要讀遠端那份，本機那份可能是上週的。
+> 讀還沒搬到 issues 的待辦文件（例如 `TEAM-ROLLOUT.md`）也要讀遠端那份，本機那份可能是上週的。
 
 > ⚠️ **Hino 那一列不是整包歸第 2 列**——2026-09-04 實測，Hino repo 那週六筆 commit
 > **每一筆都是框架或 CI**，第 2 列因此整列空白。**先看 commit 在做什麼，再決定歸哪一列。**
@@ -153,35 +154,68 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 
 ### 4. 排下週規劃
 
-**下週要做什麼由 backlog 決定，不是憑感覺列。順序是固定的：**
+**下週要做什麼由 open issues 決定，不是憑感覺列。** 待辦開在改動所在的 repo；跨 repo 的工作（工作流程、ci-common、測試框架）開在 `ci/firmware-workflow`（2026-11-09 決定，見各 repo 的 `docs/agents/issue-tracker.md`）。讀這幾個專案的 open issues：
 
-| 順序 | 文件 | 對應週報列 |
-|---|---|---|
-| 1 | `D:\01. Project\98. firmware-workflow\workflow-adoption-plan.md`（repo `ci/firmware-workflow`，2026-09-11 起） | **3 控制器**（工作流導入：HIL 測試台、發版鏈、審查規則） |
-| 2 | `99. ci-common\docs\TEAM-ROLLOUT.md` | **3 控制器**（團隊化，每項都有可驗證的完成判準） |
-| 3 | `D:\00. To-do List\test-framework-scaling.md` | **3 控制器**（測試框架模組化 Phase 0～3） |
+| GitLab 專案 | 對應週報列 |
+|---|---|
+| `ci/firmware-workflow` | **3 控制器** |
+| `ci/ci-common` | **3 控制器** |
+| `Enni/smart-road-active-warning-system_controller` | **4 智慧號誌** |
+| `Enni/smart-road-active-warning-system_bootloader` | **4 智慧號誌** |
+| `Enni/smart-road-active-warning-system_basestation` | **4 智慧號誌** |
 
-**先照 `workflow-adoption-plan.md` §三的週表排；它排不滿的時間才依序進
-`TEAM-ROLLOUT.md`、`test-framework-scaling.md`。**
-三份 backlog 全掛在第 3 列，所以那一列的「下週」是這個排序的直接產物。
+指令一律用 `glab api`（`ci/ci-common` 的 `glab issue`／`glab mr` 會回 404，見 `D:\claude-config\references\glab.md`），專案路徑的 `/` 寫成 `%2F`：
+
+```bash
+glab api "projects/ci%2Ffirmware-workflow/issues?state=opened&per_page=100"
+```
+
+回傳的每個 issue 用 `iid`、`title`、`labels`、`description`（找 `## Blocked by`）、`web_url`。
+
+下圖是從 open issues 排出下週的流程：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["一個 open issue"] --> B{"有 owner-Enni？"}
+    B -- 有 --> C["不排；回覆裡列給 Enni"]
+    B -- 沒有 --> D{"Blocked by 裡<br/>還有 open 的 issue？"}
+    D -- 有 --> E["不排；回覆裡寫卡在哪個 issue"]
+    D -- 沒有 --> F{"有 P1／P2／P3？"}
+    F -- 沒有 --> G["不排；回覆裡請使用者加 label"]
+    F -- 有 --> H["依 P1 → P2 → P3 排<br/>同一級照 iid 由小到大"]
+    H --> I{"排滿 5 個工作天？"}
+    I -- 否 --> H
+    I -- 是 --> J["其餘寫進回覆的不排入理由"]
+```
+
+- **順序看 label**：`P1` → `P2` → `P3`，取代原本「`workflow-adoption-plan.md` → `TEAM-ROLLOUT.md` → 測試框架」的固定順序。同一級照 `iid` 由小到大（先開的先排）；使用者要調整順序時改 P label，不在週報裡另外排
+- **`owner-Enni` 不排**：這些 issue 改的是只有 Enni（陳恩妮）能改的檔案（app 端的 `lora_cmd.c`、`flash.c`、`main.c`，bootloader 的 `Core/sx126x`），只能列給她，不能排成自己的工作
+- **Blocked by 還沒關的不排**：內文 `## Blocked by` 列的 issue 還有 open 的，下週還不能開始
+- **沒有 P label 的不排**：在回覆裡列出來，請使用者加 label
+- **`workflow-adoption-plan.md` §三的週表**留在文件裡，項目連到 issue。週表排的週次和 P label 的順序不一致時，列在回覆裡請使用者決定改哪一邊，不自己挑一邊
+- 例子：`ci/firmware-workflow` 有 #3（P1）、#5（P1，Blocked by #3）、#4（P2，`owner-Enni`）、#7（P2）。排出的順序是 #3 → #7；#5 等 #3 關掉才能排，#4 列給 Enni
+
+**還沒搬到 issues 的待辦文件**（搬完的文件，清單會改成連到 issue）：照舊讀文件裡的未勾選項，排在同一張表對應的列，並在回覆最後提醒這份還沒搬：
+
+| 文件 | 對應週報列 |
+|---|---|
+| `ci/firmware-workflow` 的 `workflow-adoption-plan.md` §三 | **3 控制器** |
+| `ci/ci-common` 的 `docs/TEAM-ROLLOUT.md` | **3 控制器** |
+| controller repo 的 `docs/MQTT斷線問題分析與修正.md` §7「待辦」（另讀 §6.7 最後幾筆測試結果） | **4 智慧號誌** |
+| bootloader repo 的 `V3_nonTrustZone_changegroup/docs/AB_bank更新.md` §8、§10.7，與同目錄的 `AB_bank_app端修改.md` | **4 智慧號誌** |
+
+測試框架的待辦原本寫在 `D:\00. To-do List\test-framework-scaling.md`，2026-11-09 查過這個資料夾已不存在，D 槽與 `ci/firmware-workflow`、`ci/ci-common` 的歷史裡也找不到這份檔案；之後只從 `ci/firmware-workflow` 的 issues 讀。
 `ci-standardization.md`、`refactor_plan.md` 不參考（2026-10-27 使用者指示）。
 
-**第 1 列（為昇科）與第 2 列（Hino）沒有 backlog 文件**——前者由客戶需求驅動，
-後者跟著發行走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 backlog 抄；
+**第 1 列（為昇科）與第 2 列（Hino）沒有 issues**——前者由客戶需求驅動，
+後者跟著發行走。那兩列的「下週」要從本週的 commit 與未完項推，不是從 issues 抄；
 **沒有產品端進度就留空**。
-
-**第 4 列（智慧號誌）的 backlog 是 `smart-road-active-warning-system_controller\docs\MQTT斷線問題分析與修正.md` §7「待辦」**，
-不在上面的排序裡。排它的下週時讀 §7 的未勾選項與 §6.7 最後幾筆測試結果。2026-10-05 起還有 A/B bank 的 backlog：
-bootloader repo `V3_nonTrustZone_changegroup\docs\AB_bank更新.md` §8（驗證項目、待決定事項）、§10.7，與同目錄的 `AB_bank_app端修改.md`。
-修改範圍（2026-10-08 起）：app 端除了 `lora_cmd.c`、`flash.c`、`main.c` 都可以改，bootloader repo 除了 `Core/sx126x` 都可以改；
-這三個檔案的問題只能列給 owner（Enni，陳恩妮），不能排成自己的工作。
 
 排的時候：
 
-0. **先讀 `workflow-adoption-plan.md` §三的週表與 §九最後一列（估時太緊時延後的順序）**——
-   整份不到 30KB，可以整份讀。§十是月底要對的驗收清單，§附錄 D 是每週五要對的四個問題。
 1. **一週以 5 個工作天計，別排超過。** 排不下就明講排不下，寫成「全部都做」沒有用。
-2. **把「不排入的理由」寫在回覆裡給使用者**（不寫進 xlsx）。沒寫的話下週會從頭再爭論一次同樣的事。
+2. **把「不排入的理由」寫在回覆裡給使用者**（不寫進 xlsx）：被 block、`owner-Enni`、沒有 P label、排不下。沒寫的話下週會從頭再爭論一次同樣的事。
 
 ### 5. 找出沒記在文件裡的待處理事項
 
@@ -271,8 +305,8 @@ xlsx 只放精簡的內容。下面這些寫在回覆裡給使用者看，不另
 |---|---|---|---|---|
 | 1 | 已開案 | 為昇科<br>CMC DH 控制器 | Cubtek_CMC 的**產品端**工作（雷達協定、需求、實車） | 無，客戶需求驅動 |
 | 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型的**產品端**工作：發行流程、版本交付、實車 | 無，跟著發行走 |
-| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `workflow-adoption-plan.md`→`TEAM-ROLLOUT.md`→`test-framework-scaling.md` |
-| 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改） | `docs/MQTT斷線問題分析與修正.md` §7；bootloader repo `AB_bank更新.md` §8、§10.7 |
+| 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `ci/firmware-workflow`、`ci/ci-common` 的 open issues（依 P label） |
+| 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改） | controller、bootloader、basestation 的 open issues（依 P label） |
 | 5 | 未立案 | C2<br>（擔當：Scott、林義晏） | C2 軟體與 C2 Sensor。沒有 repo，內容由使用者提供，不要自己補 | 無 |
 
 > **CI、基礎建設與測試框架一律歸第 3 列「控制器」，不要放進為昇科或 Hino 那列**——
@@ -282,8 +316,8 @@ xlsx 只放精簡的內容。下面這些寫在回覆裡給使用者看，不另
 > ⚠️ **測試框架歸第 3 列，這是 2026-09-04 訂的，之前寫在第 2 列是錯的。**
 > 理由跟 CI 一樣：框架的改動**同時落在 CMC 與 Hino 兩個 repo**，解決的是
 > 「改一次要不要改兩份」，不是任何單一產品的功能進度。掛在 Hino 那列會讓
-> **下次排 backlog 的人找不到它該掛在哪**——而它的 backlog（`test-framework-scaling.md`）
-> 本來就跟 CI 那兩份並列在第 3 列。
+> **下次排下週的人找不到它該掛在哪**——而它的待辦（`ci/firmware-workflow` 的 issues）
+> 本來就跟 CI 並列在第 3 列。
 >
 > 判斷方式：**問「這件事做完，受益的是一個產品還是所有專案？」** 所有專案 → 第 3 列。
 
@@ -302,7 +336,7 @@ backlog 該掛哪裡。
 | 專案名稱 | 用**別人認得的產品名**，不是 repo 名或資料夾名（`Hino 500 Heavy 控制器`，不是 `94A010_BUS_77G_20260504_...`） |
 | 涵蓋／backlog | 寫進上面那張表，並在 §3 的 repo 表補一行對應，否則下週會再問一次同樣的問題 |
 
-新增之後**把 §3 repo 表與 §4 backlog 表一起更新**——三張表描述同一件事，
+新增之後**把 §3 repo 表與 §4 的 GitLab 專案表一起更新**——三張表描述同一件事，
 漏改一張就會像 2026-08-28 那樣互相矛盾。
 
 E 欄的寫法（每一列各自一份；「下週目標」不能省）：
