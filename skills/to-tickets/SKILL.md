@@ -46,7 +46,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Labels**: `ready-for-agent` or `ready-for-human`, the priority `P1`/`P2`/`P3`, and `owner-Enni` where it applies (see Firmware repos)
+- **Labels**: `ready-for-agent` or `ready-for-human`, the priority `P1`/`P2`/`P3`
 
 Ask the user:
 
@@ -109,6 +109,5 @@ In either form, avoid specific file paths or code snippets: they go stale fast. 
 
 - Write ticket titles and bodies in Traditional Chinese with Taiwan usage; keep the template's English section headings.
 - **Labels.** `ready-for-human` when any acceptance criterion needs a person at the hardware (flashing a board, a HIL run, a bench measurement); `ready-for-agent` otherwise. Split a ticket so the host-verifiable part lands as its own `ready-for-agent` ticket when that keeps both slices complete. Ask the user for each ticket's priority `P1`/`P2`/`P3` in step 4.
-- **Enni-only files.** A ticket that changes a file only Enni may change gets `owner-Enni` and no assignee; the user decides who is assigned. These files are `Core/Src/lora_cmd.c`, `Core/Src/flash.c`, `Core/Src/main.c` in the app repos, and `Core/sx126x/` in the bootloader repo.
 - **Projects.** Each ticket lives in the project whose code it changes; cross-project work goes to `ci/firmware-workflow` (see the tracker doc's **Where an issue lives**). A blocker in another project is written `- <group>/<project>#<number>`.
 - **Publishing.** Once the user approves the breakdown in step 4, publish every ticket without asking again (`D:\claude-config\rules\auto-commit-push-mr.md`).

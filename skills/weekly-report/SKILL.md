@@ -177,9 +177,7 @@ glab api "projects/ci%2Ffirmware-workflow/issues?state=opened&per_page=100"
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
 flowchart TD
-    A["一個 open issue"] --> B{"有 owner-Enni？"}
-    B -- 有 --> C["不排；回覆裡列給 Enni"]
-    B -- 沒有 --> D{"Blocked by 裡<br/>還有 open 的 issue？"}
+    A["一個 open issue"] --> D{"Blocked by 裡<br/>還有 open 的 issue？"}
     D -- 有 --> E["不排；回覆裡寫卡在哪個 issue"]
     D -- 沒有 --> F{"有 P1／P2／P3？"}
     F -- 沒有 --> G["不排；回覆裡請使用者加 label"]
@@ -190,11 +188,10 @@ flowchart TD
 ```
 
 - **順序看 label**：`P1` → `P2` → `P3`，取代原本「`workflow-adoption-plan.md` → `TEAM-ROLLOUT.md` → 測試框架」的固定順序。同一級照 `iid` 由小到大（先開的先排）；使用者要調整順序時改 P label，不在週報裡另外排
-- **`owner-Enni` 不排**：這些 issue 改的是只有 Enni（陳恩妮）能改的檔案（app 端的 `lora_cmd.c`、`flash.c`、`main.c`，bootloader 的 `Core/sx126x`），只能列給她，不能排成自己的工作
 - **Blocked by 還沒關的不排**：內文 `## Blocked by` 列的 issue 還有 open 的，下週還不能開始
 - **沒有 P label 的不排**：在回覆裡列出來，請使用者加 label
 - **`workflow-adoption-plan.md` §三的週表**留在文件裡，項目連到 issue。週表排的週次和 P label 的順序不一致時，列在回覆裡請使用者決定改哪一邊，不自己挑一邊
-- 例子：`ci/firmware-workflow` 有 #3（P1）、#5（P1，Blocked by #3）、#4（P2，`owner-Enni`）、#7（P2）。排出的順序是 #3 → #7；#5 等 #3 關掉才能排，#4 列給 Enni
+- 例子：`ci/firmware-workflow` 有 #3（P1）、#5（P1，Blocked by #3）、#4（P2）、#7（P2）。排出的順序是 #3 → #4 → #7；#5 等 #3 關掉才能排
 
 **還沒搬到 issues 的待辦文件**（搬完的文件，清單會改成連到 issue）：照舊讀文件裡的未勾選項，排在同一張表對應的列，並在回覆最後提醒這份還沒搬：
 
@@ -205,7 +202,7 @@ flowchart TD
 | controller repo 的 `docs/MQTT斷線問題分析與修正.md` §7「待辦」（另讀 §6.7 最後幾筆測試結果） | **4 智慧號誌** |
 | bootloader repo 的 `V3_nonTrustZone_changegroup/docs/AB_bank更新.md` §8、§10.7，與同目錄的 `AB_bank_app端修改.md` | **4 智慧號誌** |
 
-測試框架的待辦原本寫在 `D:\00. To-do List\test-framework-scaling.md`，2026-11-09 查過這個資料夾已不存在，D 槽與 `ci/firmware-workflow`、`ci/ci-common` 的歷史裡也找不到這份檔案；之後只從 `ci/firmware-workflow` 的 issues 讀。
+測試框架的待辦原本寫在 `test-framework-scaling.md`，這份檔案已不存在（2026-11-09 使用者確認），測試框架的待辦只從 `ci/firmware-workflow` 的 issues 讀。
 `ci-standardization.md`、`refactor_plan.md` 不參考（2026-10-27 使用者指示）。
 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 issues**——前者由客戶需求驅動，
@@ -215,7 +212,7 @@ flowchart TD
 排的時候：
 
 1. **一週以 5 個工作天計，別排超過。** 排不下就明講排不下，寫成「全部都做」沒有用。
-2. **把「不排入的理由」寫在回覆裡給使用者**（不寫進 xlsx）：被 block、`owner-Enni`、沒有 P label、排不下。沒寫的話下週會從頭再爭論一次同樣的事。
+2. **把「不排入的理由」寫在回覆裡給使用者**（不寫進 xlsx）：被 block、沒有 P label、排不下。沒寫的話下週會從頭再爭論一次同樣的事。
 
 ### 5. 找出沒記在文件裡的待處理事項
 
@@ -306,7 +303,7 @@ xlsx 只放精簡的內容。下面這些寫在回覆裡給使用者看，不另
 | 1 | 已開案 | 為昇科<br>CMC DH 控制器 | Cubtek_CMC 的**產品端**工作（雷達協定、需求、實車） | 無，客戶需求驅動 |
 | 2 | 已開案 | Hino 500 Heavy<br>控制器 | HINO 500 重型的**產品端**工作：發行流程、版本交付、實車 | 無，跟著發行走 |
 | 3 | 未立案 | 控制器 | Mario 線的控制器：`94A010_BUS_77G` 重構計畫，**以及跨專案的 CI／runner／工具鏈／標準化／測試框架／工作流導入** | `ci/firmware-workflow`、`ci/ci-common` 的 open issues（依 P label） |
-| 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改） | controller、bootloader、basestation 的 open issues（依 P label） |
+| 4 | 已開案 | 智慧號誌<br>（擔當：陳恩妮、林義晏） | 陳恩妮（Enni）的 STM32U385 控制器，repo `smart-road-active-warning-system_controller` 與 `…_bootloader`。我們負責 MQTT 與 A/B bank 更新（2026-10-08 起 app 端除了 lora_cmd.c、flash.c、main.c 都可以改；2026-11-09 起這三個檔案和 bootloader 的 Core/sx126x 在分支上也可以改，只是不直接改 master／main） | controller、bootloader、basestation 的 open issues（依 P label） |
 | 5 | 未立案 | C2<br>（擔當：Scott、林義晏） | C2 軟體與 C2 Sensor。沒有 repo，內容由使用者提供，不要自己補 | 無 |
 
 > **CI、基礎建設與測試框架一律歸第 3 列「控制器」，不要放進為昇科或 Hino 那列**——

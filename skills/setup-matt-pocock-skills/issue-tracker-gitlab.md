@@ -22,7 +22,6 @@ Open the issue in the project whose code the work changes. Work that spans proje
 
 - `ready-for-agent`: Claude can do and verify the whole ticket on its own (build, host tests, static checks).
 - `ready-for-human`: verifying the ticket needs a person at the hardware: flashing a board, a HIL run, a bench measurement.
-- `owner-Enni`: the ticket changes a file only Enni may change. Leave the assignee empty; the user decides who is assigned.
 - `P1` / `P2` / `P3`: priority, `P1` first. `weekly-report` plans next week from these.
 
 ## Blocking
