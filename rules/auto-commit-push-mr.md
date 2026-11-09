@@ -11,6 +11,14 @@
 - 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除還有用的分支。這些會改到別人在用的分支，或做了很難復原
 - 工作樹裡有不是這次工作改的檔案時，不放進 commit，在回覆裡說明還留著哪些檔案
 
+## Issue
+
+GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、label 的意思見各 repo 的 `docs/agents/issue-tracker.md`）：
+
+- 開 issue：`to-spec`、`to-tickets` 產出的草稿，先給使用者看過、確認一次，再直接開；搬待辦時一份文件確認一次，整份一起開
+- 更新 issue 內文、留言、加或拿掉 label：直接做，不用問
+- 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR
+
 ## 沒有用的分支
 
 沒有用的分支（本機或 remote）直接刪除，不用問。「沒有用」要同時符合：
@@ -21,4 +29,4 @@
 
 刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。
 
-原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。
+原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。2026-11-09 導入 issue tracker 流程時，使用者同意加上「Issue」一段的授權。
