@@ -14,7 +14,7 @@ description: 主機端韌體測試（CMake + CTest + Unity + FFF，引擎在 ci-
 |---|---|
 | 規定與原因 | firmware-workflow repo 的 `test-tools-evaluation.md`（`D:\01. Project\98. firmware-workflow`），先看〈4. 規定總表〉 |
 | 引擎正本 | ci-common `toolkit/host-test/`（`D:\01. Project\99. ci-common`，v3.6.0 起），CI job 在 `templates/stm32cubeide-cmake.yml` 最後三個 |
-| 範例專案 | bootloader（`D:\01. Project\smart-road-active-warning-system_bootloader`，分支 `AB_Bank`）的 `tools/test/`，`CMakeLists.txt` 的註解與 `README.md` 寫了每個設定的原因 |
+| 範例專案 | bootloader（`D:\01. Project\smart-road-active-warning-system_bootloader`，分支 `AB_Bank`）的 `tools/test/`，`CMakeLists.txt` 的註解與 `README.md` 寫了每個設定的原因。bootloader 改用引擎建置函式（ci-common 3.16.0）之前，開頭的 `HOSTCC` 檢查、`add_compile_options()`、自己的 preset 是舊寫法，新專案照第二節第 2 步 |
 
 **底線：韌體原始碼不為測試而改，沒有 `#ifdef TEST`。** 在韌體裡加測試用的分支，測到的就不是出貨的那份程式。
 
@@ -28,8 +28,8 @@ CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runn
 
 | 層 | 檔案 | 怎麼處理 |
 |---|---|---|
-| 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`discover_tests.cmake`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`crap.py`、`gitlab_junit.py`、`toolchain.json`，共 20 個檔（ci-common v3.7.0 起） | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 20 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
-| 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`、`fake/`、`harness/`、`tests/`、`mutants.json`，`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
+| 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`host-gcc.cmake`、`host-test-presets.json`、`discover_tests.cmake`、`check_standins.py`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`crap.py`、`gitlab_junit.py`、`toolchain.json`，共 23 個檔（ci-common 3.16.0 起） | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 23 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
+| 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`（只 include 引擎的 preset）、`fake/`、`harness/`、`tests/`、`mutants.json`，`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
 
 ---
 
@@ -73,19 +73,23 @@ Copy-Item -Force <ci-common>\toolkit\host-test\ci\* tools\ci\
 
 ### 2. CMake 專案與 `project.json`
 
-照 bootloader 的 `tools/test/CMakeLists.txt` 改，要保留的設定：
+編譯器、ABI 旗標、preset 由引擎提供（ci-common 3.16.0 起，評估文件〈5〉「引擎提供的建置部分」），專案只寫自己才知道的部分：
 
-- `project()` 之前檢查 `HOSTCC` 有設定、gcc 的資料夾在 PATH 上（照 bootloader 開頭兩段）
-- 編譯選項 `-std=gnu11 -m32 -g -O0 -fshort-enums -mno-ms-bitfields`，連結 `-m32`。後兩個讓 enum、bit-field 的排法和板子的
-  arm-none-eabi-gcc 相同（評估文件〈5〉「編譯選項」），寫在 `add_compile_options()`，每個目的檔都用同一組
-- 要編進測試的韌體檔在 `FW_MODULES` **逐一列出**（〈4〉「韌體檔案」）
+- `CMakePresets.json` 只寫 `{"version": 10, "include": ["engine/host-test-presets.json"]}`。preset 指定 toolchain 檔
+  `engine/host-gcc.cmake`：檢查 `HOSTCC`、gcc 的資料夾在 PATH 上、`CFLAGS`／`LDFLAGS` 沒設定，加上 ABI 旗標
+  `-std=gnu11 -m32 -g -O0 -fshort-enums -mno-ms-bitfields`。`CMakeLists.txt` 不再寫這些，也不在 preset 設 `CMAKE_C_FLAGS`
+  （cache 有它時 toolchain 的 ABI 旗標整組被略過）
+- `include(engine/host_test.cmake)`
+- 先建替身函式庫（`add_library(test_support STATIC fake/… harness/…)`），再用
+  `host_test_firmware(firmware SOURCES <韌體檔>... SUPPORT test_support)` 建韌體函式庫：互相連結、覆蓋率都在裡面。
+  要編進測試的韌體檔**逐一列出**（〈4〉「韌體檔案」）
+- 替身標頭抄了真標頭的巨集值時，`host_test_check_standins(firmware MACROS … REAL … STANDIN …)`。`REAL` 不存在 configure 就停止；
+  它所在的資料夾不在 `app_root` 底下時，寫進 `project.json` 的 `test.source_dirs`，`mutate.py` 的工作區才有
 - `include_directories` 把 `fake/` 排在專案的 `inc/` 前面，韌體 include 的標頭才會用到假的那一份
-- 韌體路徑寫小寫的 `src/`、`inc/`：`mutate.py` 只把 `app_root` 底下這兩個資料夾複製到它的工作區
-- `include(engine/host_test.cmake)`，每個測試檔呼叫一次 `add_host_test(<名稱> SOURCE tests/<名稱>.c LIBRARIES ... COMPILE_OPTIONS ...)`
+- 韌體路徑寫小寫的 `src/`、`inc/`：`mutate.py` 只把 `app_root` 底下這兩個資料夾（加上 `test.source_dirs`）複製到它的工作區
+- 每個測試檔呼叫一次 `add_host_test(<名稱> SOURCE tests/<名稱>.c LIBRARIES test_support COMPILE_OPTIONS ...)`
 - 測試程式和替身加 `-Wall -Wextra -Werror`；韌體不加（韌體在主機的編譯器下會有警告，例如位址放在 `uint32_t`）
-
-`CMakePresets.json` 照 bootloader 原樣複製：preset 名稱 `host-test`、Ninja、建置資料夾 `out`、
-`noTestsAction: error`（一個測試都沒登記時 ctest 失敗，不會顯示通過）。
+- 要用 `objcopy` 時用 `${CMAKE_OBJCOPY}`（`host-gcc.cmake` 設成 gcc 同一個資料夾的那一個）
 
 `tools/ci/project.json` 給 `mutate.py` 讀：`app_root`（放 `src/`、`inc/` 的資料夾）、`test.build_dir`（`out`）。
 
@@ -251,7 +255,7 @@ flowchart LR
     A["改 ci-common<br/>toolkit/host-test/"] --> B["python tools/toolkit_checksums.py --write<br/>更新範本裡的校驗碼"]
     B --> C["ci-common MR 合併、自動發版"]
     C --> D["第二節第 1 步的兩行 Copy-Item<br/>複製進每個專案"]
-    D --> E["專案的 toolkit:host-test<br/>比對 20 個 sha256"]
+    D --> E["專案的 toolkit:host-test<br/>比對 23 個 sha256"]
 ```
 
 - ci-common 的 pipeline 會檢查範本裡的校驗碼和 `toolkit/` 相同（`toolkit_checksums.py --check`），
@@ -274,7 +278,7 @@ flowchart LR
 | `mutants.json` 的 `kills` 寫 `名稱` | 寫 `test_名稱` |
 | `runner.c`、`Makefile`、`CHECK` 巨集 | 刪掉 |
 
-- `Makefile` 裡測試以外的步驟照搬成 CMake（例如 basestation 的 `check_standins.py`，〈4〉）
+- `Makefile` 裡測試以外的步驟照搬成 CMake；替身標頭抄巨集值的比對用 `host_test_check_standins()`（〈4〉）
 - 舊的替身照第二節第 3 步的圖逐一分類，只計次的換 FFF
 - 舊的測試標「回歸」、需求文件沒有對應章節時，先在需求文件找到或補上章節，`REQUIREMENT` 才有 `§` 可以寫；
   找不到依據的數值列進需求文件的待確認事項（basestation 在 §3.3 補了 0x12、0x28）
@@ -306,7 +310,7 @@ flowchart LR
 ## 七、遇過的問題
 
 1. **`C:\MinGW\bin` 不在 PATH 上，gcc 回 exit 1 而且不印任何訊息。** `cc1.exe` 靠 PATH 找
-   `libgmp-10.dll` 等 DLL。bootloader 的 `CMakeLists.txt` 開頭會檢查；移植時這段要一起帶過去。
+   `libgmp-10.dll` 等 DLL。引擎的 `host-gcc.cmake` 會檢查，PATH 沒設好時 configure 就停止。
    Git Bash 的 `/mingw64/bin` 是另一套 gcc，不能代替
 2. **需求原文不用 Unity 的 `TEST_MESSAGE`**：Unity 2.7.0 把 32～126 以外的 byte 印成 `\xNN`，中文會變成一串跳脫碼。
    `REQUIREMENT()` 直接用 `printf` 印
