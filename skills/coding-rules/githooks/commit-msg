@@ -1,0 +1,11 @@
+#!/bin/sh
+# commit 訊息檢查：轉呼叫 repo 裡 ci-common 的副本 tools/ci/hooks/commit-msg
+# git 只認一個 core.hooksPath，這個資料夾已經給 coding-rules 用，所以在這裡轉呼叫，
+# 檢查邏輯只留 ci-common 那一份（CI 的 commit-msg:lint 也用同一份）
+# repo 沒有那個檔案時直接通過：還沒導入 semantic-release 的 repo 沒有訊息規則可以依據
+
+HOOK="$(git rev-parse --show-toplevel)/tools/ci/hooks/commit-msg"
+if [ ! -f "$HOOK" ]; then
+    exit 0
+fi
+exec sh "$HOOK" "$@"
