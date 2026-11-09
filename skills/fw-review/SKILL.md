@@ -1,6 +1,6 @@
 ---
 name: fw-review
-description: 開 MR 前審查韌體分支的改動：先用內建 /code-review（high）找邏輯錯誤，再檢查設計依據（rules/design-basis.md），分「必須修正／建議修正／需人工對照手冊」三組只回報、不修改；使用者選定要修的項目並修完後，用 glab 把審查紀錄與審查到的 commit SHA 寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄。
+description: 開 MR 前審查韌體分支的改動：先用內建 /code-review（high）找邏輯錯誤，再檢查設計依據（rules/design-basis.md）、對照分支要完成的 issue 裡的 spec 找漏做與多做，分「必須修正／建議修正／需人工對照手冊」三組只回報、不修改；使用者選定要修的項目並修完後，用 glab 把審查紀錄與審查到的 commit SHA 寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄。
 disable-model-invocation: true
 ---
 
@@ -8,10 +8,11 @@ disable-model-invocation: true
 
 開 MR 前由 Claude 審查分支的改動，結果寫進 MR 描述，再由人核准合併。Claude 的審查不取代人工核准：Claude 看不到電路圖，也不一定有手冊，硬體相關的判斷要人看。
 
-審查只找兩種問題，寫法規則（命名、巢狀、禁用函式、MISRA）不在這裡審，已經由 cppcheck、CRAP、行數檢查和 commit 前的 hook 負責：
+審查只找三種問題，寫法規則（命名、巢狀、禁用函式、MISRA）不在這裡審，已經由 cppcheck、CRAP、行數檢查和 commit 前的 hook 負責：
 
 - **邏輯錯誤**：在某個輸入或狀態下會得到錯的結果、當機、漏掉檢查
 - **設計沒有依據**：判斷、格式、參數值、流程沒有寫出事先規定的依據，或是從結果回推的規則（依 `rules/design-basis.md`，對話開始時已經放進對話；沒看到時讀這個 skill 目錄的 `../../rules/design-basis.md`）
+- **和 spec 不符**：這個分支要完成的 issue（`to-spec` 寫的 spec、`to-tickets` 拆的 ticket）裡的驗收條件漏做，或改了 issue 沒有要求、甚至寫在 Out of Scope 的東西
 
 下圖是整個流程：
 
@@ -28,11 +29,14 @@ flowchart TD
     E --> G["3 內建 /code-review high<br/>參數帶第 2 步的範圍"]
     F --> G
     G --> H["4 檢查設計依據"]
-    H --> I["5 分三組回報，不修改"]
-    I --> J["6 使用者選要修的項目<br/>邏輯錯誤先寫重現測試"]
+    H --> S{"5 分支有對應的 issue？"}
+    S -- 有 --> T["逐條對照驗收條件<br/>找漏做、多做"]
+    S -- 沒有 --> I
+    T --> I["6 分三組回報，不修改"]
+    I --> J["7 使用者選要修的項目<br/>邏輯錯誤先寫重現測試"]
     J --> K{"必須修正都修完<br/>或寫了不修的原因？"}
     K -- 否 --> J
-    K -- 是 --> L["7 glab 寫進 MR 描述"]
+    K -- 是 --> L["8 glab 寫進 MR 描述"]
 ```
 
 ## 1. 讀設定
@@ -79,17 +83,42 @@ flowchart TD
 - **邏輯層有沒有直接碰硬體**：`hal_dirs` 以外的檔案直接存取暫存器或呼叫廠商 SDK。只檢查 `.coding-rules.json` 的 `cppcheck_projects` 裡 `project_dir` 底下的檔案（和 `tools/check_changes.py` 用同一個依據）：主機端測試的假 HAL（例如 `tools/test/fake/`）在 PC 上執行，不是韌體的邏輯層
 - **和已經決定的事項衝突**：code-review 回報的項目如果和 repo 的 `docs/` 裡已經決定、寫明原因的設計衝突（例如「沒有 metadata 的 bank 不啟動」），不列為必須修正，改成在回報裡寫出那份文件的章節
 
-## 5. 回報
+## 5. 對照 spec
+
+先找這個分支要完成的 issue，依序看：使用者執行時指定的 issue、第 2 步找到的 MR 描述裡的 `Closes #N`、這個分支的 commit 訊息裡的 `#N`。都沒有時，在回報最後一行寫「沒有對應的 issue，未對照 spec」，跳過這一步，不從分支名稱或改動內容推測是哪個 issue。
+
+找到後用 `glab issue view <N> --comments` 讀 issue；issue 的 `## Parent` 指到 spec 時，也讀那份 spec。依下圖逐條對照第 2 步的範圍：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["issue 的一條驗收條件"] --> B{"範圍內有做到？"}
+    B -- 有 --> C["不列"]
+    B -- 沒有 --> D{"要硬體才能驗證？"}
+    D -- 是 --> E["寫在最後一行的<br/>沒有審到的部分"]
+    D -- 否 --> F["漏做：必須修正"]
+    G["範圍內的一處改動"] --> H{"issue 有要求？"}
+    H -- 有 --> C
+    H -- 沒有 --> I{"寫在 Out of Scope？"}
+    I -- 是 --> J["多做：必須修正"]
+    I -- 否 --> K["多做：建議修正<br/>建議另開 issue"]
+```
+
+- **漏做**：issue 的 `## Acceptance criteria`（spec 是 `## User Stories` 與 `## Implementation Decisions`）裡，範圍內找不到對應改動的項目。要燒錄、HIL、量測才能確認的條件，讀程式看不出有沒有做到，不列為漏做，寫在最後一行「沒有審到的部分」，請使用者在硬體上確認
+- **多做**：範圍內的改動，issue 裡找不到要求它的項目。為了完成驗收條件必須跟著改的地方（例如介面改了，呼叫端跟著改）不算多做
+- 例子：ticket 的驗收條件是「收到版本較舊的韌體時拒絕更新」與「拒絕時回錯誤碼 0x05 給 PC 工具」，範圍裡只有拒絕的判斷、沒有回錯誤碼 → 第二條是漏做；範圍裡另外改了 LoRa 的重送次數 → issue 沒有要求，是多做
+
+## 6. 回報
 
 **只回報，不修改程式碼。** code-review 回報的寫法問題（magic number、命名、`static`、重複的程式）不列：不在這個審查的範圍。分三組列出，每一項寫：`檔案:行號`、問題、會在什麼情況出錯（具體的輸入或狀態 → 錯的結果）、建議的修法：
 
-1. **必須修正**：有具體出錯情境的邏輯錯誤；完全沒有依據的判斷或數值；依據的文件在 repo 裡，對照後不一致
-2. **建議修正**：可能有問題但說不出具體出錯情境；依據寫得不完整（例如只寫手冊名稱沒寫章節）
+1. **必須修正**：有具體出錯情境的邏輯錯誤；完全沒有依據的判斷或數值；依據的文件在 repo 裡，對照後不一致；spec 的漏做、改了 Out of Scope 的多做（位置寫 issue 的驗收條件，例如 `#12 驗收條件 2`）
+2. **建議修正**：可能有問題但說不出具體出錯情境；依據寫得不完整（例如只寫手冊名稱沒寫章節）；issue 沒有要求的其他多做
 3. **需人工對照手冊**：依據的文件不在 repo 裡、硬體時序、暫存器、errata
 
-最後一行寫各組數量、審查到的 commit（`git rev-parse HEAD`），以及沒有審到的部分。
+最後一行寫各組數量、審查到的 commit（`git rev-parse HEAD`）、對照的 issue，以及沒有審到的部分。
 
-## 6. 修正
+## 7. 修正
 
 使用者選要修哪幾項，Claude 才動手：
 
@@ -97,16 +126,16 @@ flowchart TD
 - 修邏輯錯誤時先寫一個能重現問題、目前會失敗的測試，確認它失敗後再修（coding-rules「修 bug 先寫能重現的測試」）
 - 修完並 commit 後，回到第 2 步只審新的 commit
 - 使用者決定不修的「必須修正」，請使用者說明原因，寫進紀錄
-- 「必須修正」每一項都已經修正，或寫了不修的原因，才進到第 7 步。「建議修正」「需人工對照手冊」不擋，寫進紀錄
+- 「必須修正」每一項都已經修正，或寫了不修的原因，才進到第 8 步。「建議修正」「需人工對照手冊」不擋，寫進紀錄
 
-## 7. 寫進 MR 描述
+## 8. 寫進 MR 描述
 
 紀錄的格式以 repo 裡的 `.gitlab/merge_request_templates/fw-review.md` 為準。repo 沒有這個檔案時，問使用者要不要從這個 skill 目錄的 `mr-template.md` 複製過去（同意後列為這個分支要 commit 的改動），不自己另外寫一套格式。
 
 1. 先 push 分支，確認 `git rev-parse HEAD` 和遠端分支一致：紀錄的 SHA 要是 MR 上看得到的 commit
 2. 依範本填入這次的結果。補審時保留原本的項目，更新「審查到的 commit」，在「補審紀錄」加一列
 3. 寫進 MR：
-   - 還沒有 MR：`glab mr create --source-branch <分支> --target-branch <target_branch> --title "<標題>" --description "<內容>"`
+   - 還沒有 MR：`glab mr create --source-branch <分支> --target-branch <target_branch> --title "<標題>" --description "<內容>"`；第 5 步找到的每個 issue，在「改動說明」寫一行 `Closes #N`
    - 已經有 MR：只替換描述裡 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 之間的內容，其他內容保留，再用 `glab mr update <編號> --description "<內容>"` 寫回
 4. 寫完用 `glab mr view <編號>` 確認紀錄的 SHA 和 MR 最新的 commit 一致，把 MR 網址給使用者
 
