@@ -307,7 +307,7 @@ repo 根目錄有 `.coding-rules.json` 時，`git commit`、`git push` 前的 ho
 
 ## 改完程式後跑哪些測試
 
-專案有主機端測試與 mutant（`tools/test/mutants.json`）時，改完程式依下圖決定要跑什麼。完整的 `mutate.py` 每個 mutant 都要重新編譯、再跑全部的測試（2026-11-02 bootloader 128 個約 36 分鐘），不在每次改程式後跑：
+專案有主機端測試與 mutant（`tools/test/mutants/*.json`，ci-common 3.x 與 Makefile 版是 `tools/test/mutants.json`）時，改完程式依下圖決定要跑什麼。完整的 `mutate.py` 每個 mutant 都要重新編譯、再跑全部的測試（2026-11-02 bootloader 128 個約 36 分鐘），不在每次改程式後跑：
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
