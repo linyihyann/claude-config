@@ -20,9 +20,11 @@ Open the issue in the project whose code the work changes. Work that spans proje
 
 ## Labels
 
-- `ready-for-agent`: Claude can do and verify the whole ticket on its own (build, host tests, static checks).
-- `ready-for-human`: verifying the ticket needs a person at the hardware: flashing a board, a HIL run, a bench measurement.
+- `no-hardware`: build, host tests, and static checks are enough to verify the whole ticket; no hardware needed.
+- `needs-hardware`: verifying the ticket needs a person at the hardware: flashing a board, a HIL run, a bench measurement.
 - `P1` / `P2` / `P3`: priority, `P1` first. `weekly-report` plans next week from these.
+
+Issue titles, descriptions, comments, and labels never mention Claude, AI, agents, or similar wording: GitLab issues are read by the whole team. Describe the work and how it is verified, not who or what does it.
 
 ## Blocking
 

@@ -16,7 +16,7 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below and show the user the draft, with the labels you will apply: `ready-for-agent` or `ready-for-human` (see the issue tracker file) and a priority `P1`/`P2`/`P3` the user picks. Once the user confirms, publish it to the project issue tracker - no need for additional triage.
+3. Write the spec using the template below and show the user the draft, with the labels you will apply: `no-hardware` or `needs-hardware` (see the issue tracker file) and a priority `P1`/`P2`/`P3` the user picks. Once the user confirms, publish it to the project issue tracker - no need for additional triage.
 
 <spec-template>
 
@@ -77,6 +77,7 @@ Any further notes about the feature.
 ## Firmware repos
 
 - Write the spec text in Traditional Chinese with Taiwan usage; keep the template's English section headings so `fw-review` and `to-tickets` find them.
+- The spec never mentions Claude, AI, or agents: the issue is read by the whole team.
 - Every implementation decision names its basis: a datasheet or reference-manual section, a protocol definition, a requirement, or a decision already written in the repo's docs (`D:\claude-config\rules\design-basis.md`). Every value (timeout, threshold, retry count, size limit) carries its source. A decision or value without one goes under **Further Notes** as an open question for the user, not into Implementation Decisions.
-- Testing Decisions name, for each behaviour, where it is verified: a host test (`host-test-framework`) or the hardware (flashing, HIL, a bench measurement). Hardware-only verification makes the spec `ready-for-human`.
+- Testing Decisions name, for each behaviour, where it is verified: a host test (`host-test-framework`) or the hardware (flashing, HIL, a bench measurement). Hardware-only verification makes the spec `needs-hardware`.
 - Look beyond the diff the spec implies with `blast-radius`: flash layout, A/B bank metadata, the bootloader–app interface, packet formats shared with the PC tool or basestation, shipped older versions. List what the spec must keep compatible under Implementation Decisions.
