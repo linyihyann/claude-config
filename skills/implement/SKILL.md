@@ -20,5 +20,5 @@ When opening the MR, write `Closes #<number>` in its description for each ticket
 
 ## Firmware repos
 
-- A `ready-for-human` ticket needs a person at the hardware. Finish and commit everything Claude can verify, then walk the user through the hardware steps with `wizard`, and record the observed results in the ticket with `glab issue note`.
+- A `needs-hardware` ticket needs a person at the hardware. Finish and commit everything Claude can verify, then walk the user through the hardware steps with `wizard`, and record the observed results in the ticket with `glab issue note`.
 - A measured result (timing, throughput, a rate) goes through `measurement-check` before it counts as an acceptance criterion met.

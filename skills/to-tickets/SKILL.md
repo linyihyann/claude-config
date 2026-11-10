@@ -46,7 +46,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Labels**: `ready-for-agent` or `ready-for-human`, the priority `P1`/`P2`/`P3`
+- **Labels**: `no-hardware` or `needs-hardware`, the priority `P1`/`P2`/`P3`
 
 Ask the user:
 
@@ -61,7 +61,7 @@ Iterate until the user approves the breakdown.
 Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitLab, GitHub, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Set each ticket's "Blocked by" to the blocking issues, in the form the tracker doc's **Blocking** section gives. If the source was an existing issue, fill each ticket's "Parent" with it. Apply `ready-for-agent` when Claude can verify the ticket alone, `ready-for-human` when verifying it needs a person at the hardware, plus the priority label the user picked.
+- **A real issue tracker (GitLab, GitHub, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Set each ticket's "Blocked by" to the blocking issues, in the form the tracker doc's **Blocking** section gives. If the source was an existing issue, fill each ticket's "Parent" with it. Apply `no-hardware` when build, host tests, and static checks verify the ticket, `needs-hardware` when verifying it needs a person at the hardware, plus the priority label the user picked.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
@@ -75,7 +75,7 @@ Do NOT close or modify any parent issue.
 
 **Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
 
-**Status:** ready-for-agent
+**Status:** no-hardware
 
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
@@ -108,6 +108,7 @@ In either form, avoid specific file paths or code snippets: they go stale fast. 
 ## Firmware repos
 
 - Write ticket titles and bodies in Traditional Chinese with Taiwan usage; keep the template's English section headings.
-- **Labels.** `ready-for-human` when any acceptance criterion needs a person at the hardware (flashing a board, a HIL run, a bench measurement); `ready-for-agent` otherwise. Split a ticket so the host-verifiable part lands as its own `ready-for-agent` ticket when that keeps both slices complete. Ask the user for each ticket's priority `P1`/`P2`/`P3` in step 4.
+- **Labels.** `needs-hardware` when any acceptance criterion needs a person at the hardware (flashing a board, a HIL run, a bench measurement); `no-hardware` otherwise. Split a ticket so the host-verifiable part lands as its own `no-hardware` ticket when that keeps both slices complete. Ask the user for each ticket's priority `P1`/`P2`/`P3` in step 4.
 - **Projects.** Each ticket lives in the project whose code it changes; cross-project work goes to `ci/firmware-workflow` (see the tracker doc's **Where an issue lives**). A blocker in another project is written `- <group>/<project>#<number>`.
+- **Wording.** Ticket titles and bodies never mention Claude, AI, or agents: the issues are read by the whole team. Write what to build and how it is verified.
 - **Publishing.** Once the user approves the breakdown in step 4, publish every ticket without asking again (`D:\claude-config\rules\auto-commit-push-mr.md`).
