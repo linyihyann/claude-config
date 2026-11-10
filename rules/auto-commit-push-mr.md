@@ -4,6 +4,7 @@
 
 - 用 glab 開 MR、合併 MR、查 pipeline 前，先讀 `D:\claude-config\references\glab.md`（API 路徑、會回 404 的指令、JSON 欄位名稱）
 - 照 repo 的流程走：在預設分支或受保護的分支上時，先開 feature 分支，再 commit、push、開 MR
+- commit 訊息、MR 的標題與描述不寫 Claude、AI 這類字眼，只寫改了什麼、為什麼改（使用者 2026-11-10 要求）
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
 - 合併 MR 前確認 CI pipeline 通過（repo 沒有 CI 時略過）、沒有衝突；不通過時不合併，在回覆裡說明原因
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉（見下面「沒有用的分支」與 `worktree-cleanup.md`）
