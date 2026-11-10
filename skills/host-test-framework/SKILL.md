@@ -184,6 +184,10 @@ flowchart TD
 MR 合併後在 GitLab 建排程（GitLab 14.6 的 CI/CD → Schedules）：`ref` 是主要分支、cron `0 12 * * *`、時區 `Asia/Taipei`。
 push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時在排程頁按 play。
 
+建排程前先把 mutation runner 開放給專案（Settings → CI/CD → Runners，`build-pc-d182-mutation` 按 Enable，或
+`glab api -X POST "projects/<id>/runners" -f runner_id=6`）。它是 project 型的 runner，只會接已開放專案的 job；
+有 `d182-mutation` 標籤的只有它，沒開放時 `test:mutation` 會一直 pending（2026-11-10 controller pipeline 1116）。
+
 最後開 MR 確認 pipeline 通過。本機通過不代表 runner 通過：工具路徑、環境變數只有在 runner 上才驗證得到。
 
 ---
