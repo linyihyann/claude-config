@@ -225,6 +225,11 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    - COLLATERAL 的 log（ci-common 3.10.0 起）在每個多殺的測試後面寫它是失敗還是逾時、跑了幾秒：
      `also killed test_fail (failed, 0.037s), test_slow (timed out, 12.053s)`。`failed` 是 mutant 真的影響到那個測試；
      `timed out` 也可能是機器忙碌讓測試變慢，先在本機用 `--filter` 重跑再判斷（評估文件〈15〉）
+   - ci-common 4.0.1 起，`kills` 以外的測試**只有逾時、沒有失敗**時不算 COLLATERAL：結論印 `killed`，
+     後面寫 `not judged, timed out outside kills: test_slow (9.680s)`，算符合目錄，總結另外計數。
+     原因：controller pipeline 1116 的 `csq-timeout-resend`、`rx-buf2-restart` 因 runner 忙碌讓 `test_session_day`
+     超過 T 而被判 COLLATERAL，本機不設逾時單跑兩個都通過。代價：mutant 讓 `kills` 以外的測試卡死（無窮迴圈）
+     時也不會被標出來，只看得到這行提醒
 5. 在 repo 根目錄確認：
 
    ```
