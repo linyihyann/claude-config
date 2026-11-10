@@ -29,7 +29,7 @@ CMC 等還沒改 CMake 的專案用自己 repo 裡的舊版（`Makefile`＋`runn
 | 層 | 檔案 | 怎麼處理 |
 |---|---|---|
 | 引擎 | `tools/test/engine/`（Unity、FFF、`THIRD_PARTY`、`host_test.cmake`、`host-gcc.cmake`、`host-test-presets.json`、`discover_tests.cmake`、`check_standins.py`、`requirement.h`、`mutate.py`），`tools/ci/` 的 `check_requirements.py`、`check_toolchain.py`、`crap.py`、`gitlab_junit.py`、`toolchain.json`，共 23 個檔（ci-common 3.16.0 起） | 從 ci-common 複製，**專案裡不改**。CI 的 `toolkit:host-test` 比對這 23 個檔的 sha256，少一個或內容不同就 FAIL。要改照第四節 |
-| 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`（只 include 引擎的 preset）、`fake/`、`harness/`、`tests/`、`mutants.json`，`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
+| 專案 | `tools/test/CMakeLists.txt`、`CMakePresets.json`（只 include 引擎的 preset）、`fake/`、`harness/`、`tests/`、`mutants/<模組>.json`（ci-common 4.0.0 起，3.x 是單一的 `mutants.json`），`tools/ci/project.json` | 每個專案自己寫，bootloader 的同名檔案可以當範本 |
 
 ---
 
@@ -133,7 +133,7 @@ ctest --preset host-test
 
 ### 5. 照需求寫其他測試
 
-把需求文件逐節翻成測試，每寫一個測試就在 `mutants.json` 加對應的 mutant（第三節）。
+把需求文件逐節翻成測試，每寫一個測試就在 `mutants/<模組>.json` 加對應的 mutant（第三節）。
 
 ### 6. CI
 
@@ -197,7 +197,12 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    - 參數順序是**期望值在前、實際值在後**
    - `_MESSAGE` 的訊息只能是固定字串，不能帶 `%u`；比對數值時 Unity 自己會印出期望值和實際值
    - 期望值來自需求文件，不從韌體抄常數，並在註解寫明依據。從韌體抄的話，韌體的值錯了測試也會通過
-4. 在 `mutants.json` 加 mutant（bootloader 的實際例子）：
+4. 在 `mutants/<模組>.json` 加 mutant（bootloader 的實際例子，放在 `mutants/bank.json` 的 `{"mutants": [...]}` 裡）：
+
+   - 檔名用 mutant 改到的韌體模組名稱（改 `bank.c` 放 `bank.json`）；只是慣例，`mutate.py` 只看 `file` 欄位
+   - id 在所有 `.json` 裡只能出現一次，重複時 `mutate.py` 停止並寫出兩個檔名
+   - 沒有 `mutants/` 時 `mutate.py` 停止，不讀舊的 `mutants.json`（評估文件〈9〉「mutant 目錄」）
+
 
    ```json
    {
@@ -275,7 +280,7 @@ flowchart LR
 | `g_tests[]` 登記 `{"名稱", "需求原文", test_名稱}` | 不登記；函式第一行 `REQUIREMENT("§…")`（開頭統一成 `§`） |
 | `CHECK(條件, "格式 %u", ...)` | `TEST_ASSERT_TRUE_MESSAGE(條件, "固定字串")` |
 | `CHECK_EQ(實際值, 期望值, ...)` | `TEST_ASSERT_EQUAL_*_MESSAGE(期望值, 實際值, ...)`，**順序對調** |
-| `mutants.json` 的 `kills` 寫 `名稱` | 寫 `test_名稱` |
+| `mutants.json` 的 `kills` 寫 `名稱` | 寫 `test_名稱`，依模組拆進 `mutants/<模組>.json`（ci-common 4.0.0 起） |
 | `runner.c`、`Makefile`、`CHECK` 巨集 | 刪掉 |
 
 - `Makefile` 裡測試以外的步驟照搬成 CMake；替身標頭抄巨集值的比對用 `host_test_check_standins()`（〈4〉）
