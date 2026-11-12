@@ -6,9 +6,11 @@
 - 照 repo 的流程走：在預設分支或受保護的分支上時，先開 feature 分支，再 commit、push、開 MR
 - commit 訊息、MR 的標題與描述不寫 Claude、AI 這類字眼，只寫改了什麼、為什麼改（使用者 2026-11-10 要求）
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
-- 合併 MR 前確認 CI pipeline 通過（repo 沒有 CI 時略過）、沒有衝突；不通過時不合併，在回覆裡說明原因
+- 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開
+- 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f merge_when_pipeline_succeeds=true -f should_remove_source_branch=true`。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
+- 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉（見下面「沒有用的分支」與 `worktree-cleanup.md`）
-- 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、是否已合併
+- 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、已合併或已設定通過後自動合併
 - 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除還有用的分支。這些會改到別人在用的分支，或做了很難復原
 - 工作樹裡有不是這次工作改的檔案時，不放進 commit，在回覆裡說明還留著哪些檔案
 
@@ -44,4 +46,4 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 
 刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。
 
-原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。2026-11-09 導入 issue tracker 流程時，使用者同意加上「Issue」一段的授權。
+原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。2026-11-09 導入 issue tracker 流程時，使用者同意加上「Issue」一段的授權。2026-11-12 使用者反映「不用每個 commit 都 MR，很浪費時間在等待 CI」：一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（basestation `fix/lora-tx-limit` 共約 70 分鐘，分支那條 15 分鐘是在對話裡等的），改成一件工作一個 MR、開 MR 時設定通過後自動合併。
