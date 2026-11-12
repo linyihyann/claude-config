@@ -21,6 +21,19 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 - issue 的標題、內文、留言、label 不寫 Claude、AI、agent 這類字眼：issue 是整個團隊看的，只寫要做什麼、怎麼驗證，不寫由誰或什麼工具做（使用者 2026-11-10 要求）
 - 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR
 
+## 卡住的 CI job
+
+卡住的 CI job 或 pipeline，Claude 直接取消再 retry，不用問：
+
+- 判斷卡住：job 跑的時間遠超過同一個 job 以前成功時的時間（用 `glab api "projects/:id/jobs?scope[]=success"` 查），而且 log 最後一段一直沒有新輸出。只有一項成立時（例如跑得比較久，但 log 還在動），不取消
+- 取消與 retry：`glab api -X POST "projects/:id/jobs/<id>/cancel"`、`.../jobs/<id>/retry`；整條用 `.../pipelines/<id>/cancel`、`.../pipelines/<id>/retry`
+- 會發行版本的 job（例如 `release:version`）被取消、又沒有較新的 pipeline 接手時，retry 它，確認版本有發出去
+- 回覆裡寫出：取消了哪些 job、為什麼判斷卡住（跑了多久、以前多久、log 停在哪）、retry 後的 job id
+- 同一個 job retry 後又在同一步卡住，就不再 retry，在回覆裡寫出卡住的位置，請使用者到 runner 上處理
+- 自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的規則
+
+原因：使用者 2026-11-12 看到 controller #1222、bootloader #1221 的 job 卡在 D182 上一個多小時，同意 Claude 取消後要求「寫進規則」，以後卡住的 pipeline 直接取消、retry。
+
 ## 沒有用的分支
 
 沒有用的分支（本機或 remote）直接刪除，不用問。「沒有用」要同時符合：
