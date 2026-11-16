@@ -1,0 +1,29 @@
+# 開發流程的順序
+
+一件韌體工作（新功能、改行為、修 bug）照下面的順序做。每一步的做法寫在它自己的 skill 或 rules，這份只規定順序、哪一步可以跳過、做完的條件：
+
+1. 追問：`grilling`。做完的條件：前緣空了，使用者確認理解一致
+2. 原型：照 `prototype.md`。只在討論講不清楚、要先看到結果才能決定時做；做法已經清楚就跳過
+3. spec：`to-spec`，草稿給使用者確認後開 issue
+4. ticket：`to-tickets`，草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）
+5. 紅：`fw-test-writer`。prompt 的預期結果與依據引用 issue 的內容
+6. 綠：`fw-code-writer`
+7. 審查：`fw-reviewer`。有必須修正的項目時，用 SendMessage 交回第 5 或第 6 步原本的 subagent 修，修完請審查再看修正的 diff；沒有必須修正才往下
+8. PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，描述寫 `Closes #N`
+
+第 5～8 步的分工見 `coding-rules-skill.md`。
+
+## 從哪一步開始
+
+- 想法還不清楚、有幾種做法要選：從第 1 步開始
+- 要做的 issue 已經寫明預期行為與依據（小 bug、已開好的 ticket）：從第 5 步開始
+- issue 沒有寫預期行為或依據：先補進 issue，再從第 5 步開始；不拿對話裡的說法當 `fw-test-writer` 的依據
+- 沒改 `.c`／`.h` 的工作（文件、設定、rules）：不走第 5～7 步，改完直接到第 8 步
+
+開始一件工作時，在回覆裡用一行寫出從哪一步開始、跳過哪幾步與原因；使用者指定從哪一步開始時照使用者的。
+
+## 換階段
+
+第 4 步做完、要進第 5 步時，對話已經很長就提醒可以先交接再 /clear（照 `keep-context-small.md` 的「交接」）：決定都已經寫進 issue，新對話讀 issue 就能接著做。
+
+原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。
