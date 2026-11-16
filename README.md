@@ -36,7 +36,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 做成 plugin `firmware`；2026-11-05 使用者決定 workflow 不放 skill、skill 只給自己用，全部搬回這裡，不再使用 plugin。
 
 `design-basis.md` 放在 `rules/`，每次對話開始自動載入。`coding-rules` 的兩個 hook 寫在 `settings.json`：
-改 `.c`／`.h` 前確認已載入 skill（PreToolUse，`skills/coding-rules/hooks/require_coding_rules.py`）、
+寫檔前確認已載入規定的 skill（PreToolUse，`skills/coding-rules/hooks/require_coding_rules.py`：`.c`／`.h` 要 `coding-rules`、`tdd`，給人看的 `.md` 要 `humanizer-zh-tw`，範圍見 `rules/docs-humanizer.md`；測試在同一個資料夾的 `test_require_coding_rules.py`）、
 改完檢查禁用函式與排版（PostToolUse，`skills/coding-rules/hooks/check_after_edit.py`）。手動加的話，下面這段放進 `"hooks"`：
 
 ```json
