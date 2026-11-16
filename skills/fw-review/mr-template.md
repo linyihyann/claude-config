@@ -3,7 +3,7 @@
 <!-- 這個 MR 改了什麼、為什麼 -->
 
 <!-- fw-review:start -->
-## Claude 審查紀錄（fw-review）
+## 審查紀錄（fw-review）
 
 > 核准前確認：「審查到的 commit」等於這個 MR 最新的 commit；「必須修正」每一項都有處理。紀錄缺少或 SHA 不是最新的，不核准。
 

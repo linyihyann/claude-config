@@ -8,7 +8,7 @@
 - 寫測試、寫正式程式、`fw-review` 各由一個獨立的 subagent 執行，主對話不自己做；PR（commit、push、開 MR、設定自動合併）由主對話做。三個 subagent 用 `D:\claude-config\agents\`（`~/.claude/agents` 是指向它的 junction）的定義，`subagent_type` 指定名稱；載入哪些 skill、能改哪些檔案、回報格式、effort 都寫在定義檔，prompt 不重寫，只寫這次的內容
   - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫要做的行為、預期結果與依據、相關檔案與行號
   - 寫正式程式（TDD 的綠）：`fw-code-writer`。prompt 寫要做的行為、測試檔路徑、紅的輸出、相關檔案與行號。它認為測試有錯而停下時，主對話交回 `fw-test-writer` 判斷
-  - `fw-review`：`fw-reviewer`，整個審查（不只第 1～6 步）。prompt 寫 repo 路徑、分支、目標分支、要完成的 issue；它沒有 Edit／Write，只回報結果，要修的項目由主對話交給寫測試或寫正式程式的 subagent 修（缺測試的交給寫測試的，先紅再綠）
+  - `fw-review`：`fw-reviewer`，做審查的第 1～6 步（包括載入 `coding-rules` 檢查工具查不到的寫法規則）；第 7、8 步（修正、寫進 MR）由主對話照 `fw-review/after-review.md` 做。prompt 寫 repo 路徑、分支、目標分支、要完成的 issue；它沒有 Edit／Write，只回報結果，要修的項目由主對話交給寫測試或寫正式程式的 subagent 修（缺測試的交給寫測試的，先紅再綠）
   - 定義檔沒有用 frontmatter 的 `skills` 預先載入：那樣不一定在 transcript 留下 Skill 的呼叫，hook 會擋下 Edit；定義檔改寫成「先用 Skill 載入」
   - 審查要修的項目，用 SendMessage 交回原本寫測試或寫正式程式的 subagent，不另開新的：原本的 subagent 已經讀過相關檔案
   - PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，PR 描述照 `pr` skill 寫
