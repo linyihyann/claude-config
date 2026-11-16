@@ -1,59 +1,23 @@
-# When to Mock
+# 假函式（FFF）用在哪裡
 
-Mock at **system boundaries** only:
+只假 **HAL 層**（`.coding-rules.json` 的 `hal_dirs`）對外的函式，以及系統邊界：
 
-- External APIs (payment, email, etc.)
-- Databases (sometimes - prefer test DB)
-- Time/randomness
-- File system (sometimes)
+- 暫存器、廠商 SDK（STM32 HAL／LL、S32K SDK）
+- flash／EEPROM 的寫入與抹除（也用來模擬寫到一半斷電）
+- 時間（tick、延遲）、亂數
+- 無線電、UART 這類通訊介面
 
-Don't mock:
+同一層的邏輯模組（協定解析、狀態機、CRC）連結真的 `.c`，不做假函式。
 
-- Your own classes/modules
-- Internal collaborators
-- Anything you control
+## 假的 HAL 層用來做什麼
 
-## Designing for Mockability
+- 控制輸入：設定 `xxx_fake.return_val`、`custom_fake`，讓 HAL 層回傳錯誤、逾時、收到特定封包
+- 觀察輸出：檢查送到 HAL 層的內容（`xxx_fake.arg1_history`），例如送出的封包 byte，這是對外的行為
 
-At system boundaries, design interfaces that are easy to mock:
-
-**1. Use dependency injection**
-
-Pass external dependencies in rather than creating them internally:
-
-```typescript
-// Easy to mock
-function processPayment(order, paymentClient) {
-  return paymentClient.charge(order.total);
-}
-
-// Hard to mock
-function processPayment(order) {
-  const client = new StripeClient(process.env.STRIPE_KEY);
-  return client.charge(order.total);
-}
+```c
+/* 讓 flash 寫入失敗，驗證上層回報錯誤 */
+HAL_FLASH_Program_fake.return_val = HAL_ERROR;
+TEST_ASSERT_EQUAL(BANK_ERR_WRITE, BANK_commit(&image));
 ```
 
-**2. Prefer SDK-style interfaces over generic fetchers**
-
-Create specific functions for each external operation instead of one generic function with conditional logic:
-
-```typescript
-// GOOD: Each function is independently mockable
-const api = {
-  getUser: (id) => fetch(`/users/${id}`),
-  getOrders: (userId) => fetch(`/users/${userId}/orders`),
-  createOrder: (data) => fetch('/orders', { method: 'POST', body: data }),
-};
-
-// BAD: Mocking requires conditional logic inside the mock
-const api = {
-  fetch: (endpoint, options) => fetch(endpoint, options),
-};
-```
-
-The SDK approach means:
-- Each mock returns one specific shape
-- No conditional logic in test setup
-- Easier to see which endpoints a test exercises
-- Type safety per endpoint
+邏輯層要能接上假的 HAL 層，前提是它不直接碰硬體（`coding-rules`「碰硬體的程式只放 HAL 層」）。做不到時回報是哪段程式直接碰了硬體。
