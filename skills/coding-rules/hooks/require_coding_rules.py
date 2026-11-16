@@ -1,15 +1,32 @@
-"""PreToolUse hook：用 Edit／Write 改 .c／.h 之前，確認這次對話已經載入規定的個人 skill（coding-rules、tdd）。
+"""PreToolUse hook：用 Edit／Write 寫檔之前，確認這次對話已經載入該類檔案規定的個人 skill。
 
-規則放在 skill 裡，要載入才會出現在對話中；這個 hook 讓「改 C 程式之前規則已經載入」
+- .c／.h：coding-rules、tdd
+- 給人看的 .md 文件：humanizer-zh-tw
+
+規則放在 skill 裡，要載入才會出現在對話中；這個 hook 讓「寫之前規則已經載入」
 不必靠記得。hook 本身出錯時一律放行，檢查失敗不應該擋住工作。
 """
 import json
+import os
 import re
 import sys
 
 # 個人 skill（~/.claude/skills/）在 Skill 工具與斜線指令裡的名稱就是目錄名稱
 # tdd：使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」
-REQUIRED_SKILLS = ("coding-rules", "tdd")
+CODE_SKILLS = ("coding-rules", "tdd")
+# 使用者 2026-11-16 要求「以後製作文件都要跑 humanizer-zh-tw」
+DOC_SKILLS = ("humanizer-zh-tw",)
+DOC_EXTENSION = ".md"
+# 寫給 Claude 讀的 .md 不算文件（使用者 2026-11-16 選定的範圍）：潤飾成給人讀的語氣會拿掉 Claude 需要的細節
+AGENT_FILE_NAMES = ("claude.md", "agents.md", "skill.md")
+AGENT_DIR_MARKERS = (
+    "d:/handoff/",
+    "/.claude/",
+    "d:/claude-config/memory/",
+    "d:/claude-config/skills/",
+    "d:/claude-config/rules/",
+    "d:/claude-config/references/",
+)
 SKILL_TOOL_NAME = "Skill"
 SLASH_COMMAND_TAG_FMT = "<command-name>/{}</command-name>"
 # Claude Code 把 skill 內容放進對話時，第一行是這個開頭加上 skill 的目錄
@@ -29,8 +46,21 @@ def deny_reason(missing_skills):
     )
 
 
-def is_guarded_file(file_path):
-    return file_path.lower().endswith(GUARDED_EXTENSIONS)
+def is_human_doc(file_path):
+    normalized = file_path.replace("\\", "/").lower()
+    if not normalized.endswith(DOC_EXTENSION):
+        return False
+    if os.path.basename(normalized) in AGENT_FILE_NAMES:
+        return False
+    return not any(marker in normalized for marker in AGENT_DIR_MARKERS)
+
+
+def skills_required_for(file_path):
+    if file_path.lower().endswith(GUARDED_EXTENSIONS):
+        return CODE_SKILLS
+    if is_human_doc(file_path):
+        return DOC_SKILLS
+    return ()
 
 
 def dict_parts(content):
@@ -60,11 +90,11 @@ def skill_of_content(part):
     return PATH_SEPARATOR_PATTERN.split(skill_dir)[-1]
 
 
-def skills_in_slash_command(content):
-    return {name for name in REQUIRED_SKILLS if SLASH_COMMAND_TAG_FMT.format(name) in content}
+def skills_in_slash_command(content, required_skills):
+    return {name for name in required_skills if SLASH_COMMAND_TAG_FMT.format(name) in content}
 
 
-def skills_loaded_by_record(record):
+def skills_loaded_by_record(record, required_skills):
     message = record.get("message")
     if not isinstance(message, dict):
         return set()
@@ -75,14 +105,14 @@ def skills_loaded_by_record(record):
     if record_type != "user":
         return set()
     if isinstance(content, str):
-        return skills_in_slash_command(content)
+        return skills_in_slash_command(content, required_skills)
     if not record.get("isMeta"):
         return set()
     return {skill_of_content(part) for part in dict_parts(content)}
 
 
-def missing_skills_in_transcript(transcript_path):
-    missing = set(REQUIRED_SKILLS)
+def missing_skills_in_transcript(transcript_path, required_skills):
+    missing = set(required_skills)
     with open(transcript_path, encoding="utf-8", errors="replace") as transcript:
         for line in transcript:
             # 三種載入紀錄（Skill 工具、斜線指令、skill 內容的目錄）都含有 skill 的目錄名稱，先用它略過無關的行
@@ -93,10 +123,10 @@ def missing_skills_in_transcript(transcript_path):
             except ValueError:
                 continue
             if isinstance(record, dict):
-                missing -= skills_loaded_by_record(record)
+                missing -= skills_loaded_by_record(record, required_skills)
             if not missing:
                 break
-    return [name for name in REQUIRED_SKILLS if name in missing]
+    return [name for name in required_skills if name in missing]
 
 
 def skills_to_load_before_edit(hook_input):
@@ -106,12 +136,13 @@ def skills_to_load_before_edit(hook_input):
     file_path = tool_input.get("file_path")
     if not isinstance(file_path, str):
         return []
-    if not is_guarded_file(file_path):
+    required_skills = skills_required_for(file_path)
+    if not required_skills:
         return []
     transcript_path = hook_input.get("transcript_path")
     if not isinstance(transcript_path, str):
         return []
-    return missing_skills_in_transcript(transcript_path)
+    return missing_skills_in_transcript(transcript_path, required_skills)
 
 
 def read_hook_input():
