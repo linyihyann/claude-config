@@ -8,7 +8,14 @@
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
 - 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開
 - 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f merge_when_pipeline_succeeds=true -f should_remove_source_branch=true`。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
-- 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式、commit／push／開 MR 也各由獨立的 subagent 做，分工見 `coding-rules-skill.md`）；有沒修的必須修正、需人工對照手冊、要在硬體上確認的項目時，開 MR 但不設定自動合併，在回覆裡列出來。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題；硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
+- 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式也各由獨立的 subagent 做，commit／push／開 MR 由主對話做，分工見 `coding-rules-skill.md`）；有沒修的必須修正、需人工對照手冊、要在硬體上確認的項目時，開 MR 但不設定自動合併，在回覆裡列出來。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題；硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
+- PR 的時機：下面全部成立才 commit、push、開 MR，一件工作只做一次
+  - 測試都通過（看寫正式程式的 subagent 回報的實際輸出）；沒改 `.c`／`.h` 的工作免這項與下一項
+  - `fw-review` 跑完，必須修正都修好；修完後請審查的 subagent 再看修正的 diff，因為 MR 描述寫的審查 commit SHA 要和最後的程式一致
+  - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
+  - 不在下面情況開 PR：每做完一筆 commit 就開、審查還沒跑完或要修的還沒修完就開（自動合併可能在修正推上去前合併舊版）
+  - 審查留下需人工對照手冊、要在硬體上確認的項目時，仍照時機開 MR，但不設定自動合併，把這些項目寫進 MR 描述與回覆
+  - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉（見下面「沒有用的分支」與 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、已合併或已設定通過後自動合併

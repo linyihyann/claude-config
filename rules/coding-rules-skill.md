@@ -5,13 +5,14 @@
 - 寫程式或改程式之前（包括只改一行、在回覆裡提出程式碼修改），先載入 `coding-rules`，照裡面的規則寫
 - 新增或修改程式寫法的規則時，寫進這個 skill，不寫在這個檔案
 - 寫程式或改程式之前，也載入 `tdd`，照 TDD 的順序做（先寫會失敗的測試，再寫程式讓它通過）；測試做不到的修改，照 `coding-rules` 的「修 bug 先寫能重現的測試」在回覆裡寫出重現步驟和預期結果
-- 寫測試、寫正式程式、`fw-review`、PR（commit、push、開 MR、設定自動合併）各由一個獨立的 subagent 執行，主對話不自己做。兩個寫程式的 subagent 都要在 prompt 寫明先載入 `coding-rules`、`tdd`：subagent 看不到主對話載入的 skill，hook 也只看 subagent 自己的紀錄
+- 寫測試、寫正式程式、`fw-review` 各由一個獨立的 subagent 執行，主對話不自己做；PR（commit、push、開 MR、設定自動合併）由主對話做。兩個寫程式的 subagent 都要在 prompt 寫明先載入 `coding-rules`、`tdd`：subagent 看不到主對話載入的 skill，hook 也只看 subagent 自己的紀錄
   - 寫測試（TDD 的紅）：主對話整理好要做的行為、預期結果與依據、相關檔案，交給新的 subagent；subagent 只寫測試、不改正式程式，跑一次確認測試因為「功能還沒做」而失敗（不是編譯錯誤或測試寫錯），回報測試檔、失敗的實際輸出
   - 寫正式程式（TDD 的綠）：主對話把要做的行為、測試檔路徑、紅的輸出交給另一個新的 subagent；subagent 只改正式程式、不改測試，寫到測試通過，回報測試的實際輸出與改過的檔案。認為測試本身有錯時不自己改，回報原因，由主對話交回寫測試的 subagent 判斷
   - `fw-review`：整個審查（不只第 1～6 步）交給另一個新的 subagent，不用寫測試或寫正式程式的 subagent；subagent 只回報結果，要修的項目由主對話再交給寫測試或寫正式程式的 subagent 修（缺測試的交給寫測試的，先紅再綠）
-  - PR：審查通過後交給另一個新的 subagent，照 `auto-commit-push-mr.md` commit、push、開 MR、設定自動合併、清理分支，回報 commit 標題、檔案、分支、MR 連結與合併狀態；PR 描述照 `pr` skill 寫
-  - 主對話只負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、轉述給使用者
+  - 審查要修的項目，用 SendMessage 交回原本寫測試或寫正式程式的 subagent，不另開新的：原本的 subagent 已經讀過相關檔案
+  - PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，PR 描述照 `pr` skill 寫
+  - 主對話負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、做 PR、轉述給使用者
 - 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查 `coding-rules` 與 `tdd` 有沒有載入
 - 設計依據的規則在 `rules/design-basis.md`，和這個檔案一樣在每次對話開始時自動載入
 
-原因：使用者 2026-11-05 要求「以後 workflow 不放 skill，skill 都是個人使用」（放置位置見 `rules-location.md`）。使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」，所以 hook 也檢查 `tdd`。2026-11-16 使用者要求「寫程式時 tdd 與 fw-review 都由獨立的 subagent 執行」：寫程式的對話會認定自己的做法是對的，審查換一個沒看過對話的 subagent 比較容易看出問題；寫程式交給 subagent，主對話也不會被測試輸出和 diff 撐大。同一天使用者要求「寫程式與 pr 也由另一個 subagent，hook 要可以正常執行」，hook 改成在 subagent 裡讀 subagent 自己的 transcript。同一天使用者要求「tdd 和正式版程式要分開兩個 subagent」：同一個 subagent 寫測試又寫程式，容易把測試寫成配合自己的實作，或在程式寫不出來時改測試讓它通過；分開後，測試只照主對話給的行為與依據寫，正式程式只能靠通過測試證明做對。
+原因：使用者 2026-11-05 要求「以後 workflow 不放 skill，skill 都是個人使用」（放置位置見 `rules-location.md`）。使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」，所以 hook 也檢查 `tdd`。2026-11-16 使用者要求「寫程式時 tdd 與 fw-review 都由獨立的 subagent 執行」：寫程式的對話會認定自己的做法是對的，審查換一個沒看過對話的 subagent 比較容易看出問題；寫程式交給 subagent，主對話也不會被測試輸出和 diff 撐大。同一天使用者要求「寫程式與 pr 也由另一個 subagent，hook 要可以正常執行」，hook 改成在 subagent 裡讀 subagent 自己的 transcript。同一天使用者要求「tdd 和正式版程式要分開兩個 subagent」：同一個 subagent 寫測試又寫程式，容易把測試寫成配合自己的實作，或在程式寫不出來時改測試讓它通過；分開後，測試只照主對話給的行為與依據寫，正式程式只能靠通過測試證明做對。同一天使用者要求「把 PR 從 subagent 拿掉」：commit、push、開 MR 照規則做，不需要沒看過對話的判斷，開 subagent 只多付一次載入 rules 與重新了解工作的 token；glab 的輸出短，留在主對話不會撐大對話，主對話也最清楚 commit 該怎麼分。
