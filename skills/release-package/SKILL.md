@@ -1,6 +1,6 @@
 ---
 name: release-package
-description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, generate the release notes and changelog from the commit history, tag the release, and file it all under docs/Release Version/<app version>, verifying each file against its source. Use whenever the user is releasing or delivering firmware, or asks to "發行版本", "發行版本 <客戶>用" (e.g. "發行版本 為昇科用", "發行版本 為升電裝用"), "產生 .04", "release 版本", "打包版本", "出貨", "release notes", "發行說明", "產生 changelog", or to produce release files or release notes from a build.
+description: Package a firmware release for an S32DS/S32K project - generate the encrypted .04 image, rename the Combine .srec to the dated [a]app[b]bootloader convention, copy in the test-instruction document, generate the release notes and changelog from the commit history, tag the release, and file it all under docs/Release Version/<app version>, verifying each file against its source. Use whenever the user is releasing, packaging or delivering firmware (發行版本、出貨, including for a named customer), or asks for the .04 image, release notes (發行說明), a changelog, or other release files from a build.
 ---
 
 # Firmware release packaging
@@ -244,8 +244,7 @@ Two things it must not be "cleaned up" into:
 - It sets `[Console]::OutputEncoding` to UTF-8 **before the first `git`
   call**. PowerShell decodes a native program's output with that encoding,
   which on D182 is big5; git writes UTF-8, so the notes are already mojibake
-  when read and the UTF-8 send faithfully delivers the damage. b9-b11 shipped
-  that way and were repaired by hand (2026-10-20).
+  when read and the UTF-8 send faithfully delivers the damage.
 
 If that GitLab rejects `JOB-TOKEN` on the Releases API, set a masked
 `RELEASE_TOKEN` (api scope) on the project and the job switches to

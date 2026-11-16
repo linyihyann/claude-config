@@ -12,4 +12,4 @@
 - 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查 `coding-rules` 與 `tdd` 有沒有載入
 - 設計依據的規則在 `rules/design-basis.md`，和這個檔案一樣在每次對話開始時自動載入
 
-原因：使用者 2026-11-05 要求「以後 workflow 不放 skill，skill 都是個人使用」。原本放在 `ci/firmware-workflow` 的 `firmware` plugin（coding-rules、fw-review、design-basis、hooks）全部搬進 claude-config。使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」，hook 改成同時檢查 `tdd`。2026-11-16 使用者要求「寫程式時 tdd 與 fw-review 都由獨立的 subagent 執行」：寫程式的對話會認定自己的做法是對的，審查換一個沒看過對話的 subagent 比較容易看出問題；寫程式交給 subagent，主對話也不會被測試輸出和 diff 撐大。
+原因：使用者 2026-11-05 要求「以後 workflow 不放 skill，skill 都是個人使用」（放置位置見 `rules-location.md`）。使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」，所以 hook 也檢查 `tdd`。2026-11-16 使用者要求「寫程式時 tdd 與 fw-review 都由獨立的 subagent 執行」：寫程式的對話會認定自己的做法是對的，審查換一個沒看過對話的 subagent 比較容易看出問題；寫程式交給 subagent，主對話也不會被測試輸出和 diff 撐大。

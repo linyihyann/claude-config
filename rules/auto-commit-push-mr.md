@@ -35,7 +35,7 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 - 同一個 job retry 後又在同一步卡住，就不再 retry，在回覆裡寫出卡住的位置，請使用者到 runner 上處理
 - 自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 的 `autoMode.allow` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的說明（設定內容見 `permissions-settings.md`）
 
-原因：使用者 2026-11-12 看到 controller #1222、bootloader #1221 的 job 卡在 D182 上一個多小時，同意 Claude 取消後要求「寫進規則」，以後卡住的 pipeline 直接取消、retry。
+原因：卡住的 job 會一直占著 D182 上的 runner，後面的 pipeline 都要等；使用者要求卡住的 pipeline 直接取消、retry，不用問。
 
 ## 沒有用的分支
 
@@ -47,4 +47,4 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 
 刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。
 
-原因：使用者 2026-11-04 要求「commit push MR 都授權給 Claude 自動完成，不需要再給我確認」，取代 2026-09-08 的「commit 與 push 前都要先確認」；同一天再要求「MR 也由 Claude 完成」，合併 MR 也納入授權；之後又要求「只要是沒有用的分支可以直接刪除，不需要問我」。2026-11-09 導入 issue tracker 流程時，使用者同意加上「Issue」一段的授權。2026-11-12 使用者反映「不用每個 commit 都 MR，很浪費時間在等待 CI」：一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（basestation `fix/lora-tx-limit` 共約 70 分鐘，分支那條 15 分鐘是在對話裡等的），改成一件工作一個 MR、開 MR 時設定通過後自動合併。
+原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 時設定通過後自動合併。

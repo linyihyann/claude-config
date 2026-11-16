@@ -9,6 +9,6 @@
 - 顏色照 `mermaid-colors.md` 指定
 - 更新既有的文件時，原本沒有圖的段落也補上
 - 不用在回覆裡請使用者用預覽確認圖能不能顯示
-- 例外：交接文件（`D:\handoff\` 下的檔案，見 `keep-context-small.md` 的「交接」）不加流程圖
+- 例外：寫給 Claude 讀的檔案不加流程圖：`D:\handoff\` 的交接文件（見 `keep-context-small.md` 的「交接」）、memory、skills、rules、references、`CLAUDE.md`、`AGENTS.md`、`SKILL.md`（範圍和 `docs-humanizer.md` 相同）
 
 原因：使用者 2026-10-20 在 `LoRa碰撞分析.md` 加完流程圖後要求「以後內容都要加入流程圖說明」。2026-11-04 使用者要求「交接文件內容不用加上流程圖」，同一天要求「以後不用再提醒確認能不能正常顯示」。
