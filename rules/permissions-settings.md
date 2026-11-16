@@ -1,0 +1,29 @@
+# 權限設定：做錯收不回來的事寫成規則
+
+`~/.claude/settings.json` 是每台電腦各自一份，不會跟著這個 repo 同步。換電腦或重裝時，照這份把設定補上；要新增或拿掉權限規則時，先更新這份再改 `settings.json`。
+
+## 判斷要不要寫規則
+
+看「Claude 做錯一次，能不能復原」：
+
+- 能復原的（改程式、改文件、git 可以 revert 的變更）：交給 auto mode 判斷，不另外寫規則
+- 收不回來的（讀出密鑰讓它留在對話紀錄裡、刪掉沒 commit 的變更、把資料送到外部）：寫成 `permissions.deny`，或用 hook 先詢問。deny 規則在 auto mode 之前檢查，比對到就擋下，不靠 auto mode 判斷
+- 一定要做到的檢查（禁用函式、排版）：寫成 hook，失敗時回結束碼 2，Claude 才會回去修；回 1 會被當成完成
+
+## 目前的設定
+
+- `permissions.deny`
+  - `Read(~/.ssh/**)`：SSH 私鑰
+  - `Read(//c/GitLab-Runner/config.toml*)`：runner 的 token，備份檔 `config.toml.bak*` 裡也有，所以用 `*` 一起擋
+  - Windows 的絕對路徑要寫成 `//c/...`；`//C:/...`、`C:\\...` 都比對不到（2026-11-16 在 D182 實測）。同一條規則也會擋住 shell 的 `cat`
+- `autoMode.environment`：寫明 10.10.2.6 的 GitLab、`D:\claude-config`、`D:\handoff`、`D:\references`、`D:\01. Project` 是信任的位置，以及 D182 同時是 CI runner 主機
+- `autoMode.allow`：用 `glab api` 取消、retry 卡住的 job 和 pipeline（依 `auto-commit-push-mr.md` 的「卡住的 CI job」）；開 MR、合併 MR、設定通過後自動合併（依同一份的授權）
+- `autoMode.soft_deny`：使用者沒有在這次對話要求時，不改 `C:\GitLab-Runner` 底下的設定和服務
+- `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
+
+## 不適用的做法
+
+- 本機 sandbox：只支援 macOS、Linux、WSL2，原生 Windows 不支援
+- 雲端 session：連不到內網的 GitLab，也沒有 S32DS 可以建置
+
+原因：使用者 2026-11-16 要求把 Lydia Hallie 的演講〈Rethinking Claude Code Best Practices〉加入 workflow。演講說明 auto mode 在測試裡大約有一成的危險指令沒擋到，要保證不做的事只能用 deny 規則；auto mode 預設只信任目前的資料夾和 repo，其他信任的位置要寫進 `autoMode` 設定。原本 `auto-commit-push-mr.md` 要求 `settings.json` 要允許取消 job，但一直沒有加上，這次一起補上。
