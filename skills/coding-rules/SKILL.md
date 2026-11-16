@@ -1,6 +1,6 @@
 ---
 name: coding-rules
-description: "產出或修改程式碼時一律遵守的寫法規則，所有專案共用（以 C 韌體為主）：寫程式前先評估模組化、變數存取只有一個進入點、標頭檔只放對外的函式、變數在使用時才宣告、常數用 #define 表示、HAL 層不能自己決定 reset、碰硬體的程式只放 HAL 層、不寫深層巢狀與超過 60 行的函式、同一件事只做一次、if 的條件保持簡短、switch 與狀態機的寫法、邊界檢查、中斷與共用資料、錯誤處理與輪詢逾時、斷電與重開後要能收斂、型別與記憶體、函式宣告與格式、硬體相關的數值要有依據、變數名稱要看得懂、註解只寫為什麼、偏離規則要登記、修 bug 先寫能重現的測試、改完程式後跑哪些測試（不每次跑完整的 mutate.py）。Use before writing or modifying code in any project — 寫程式、改程式、新增函式、重構、修 bug、在回覆裡提出程式碼修改 — even for a one-line change."
+description: "產出或修改程式碼時一律遵守的寫法規則，所有專案共用（以 C 韌體為主）：模組與分層、變數與標頭檔、函式結構、中斷與錯誤處理、硬體數值的依據、命名與註解、測試與偏離登記。Use before writing or modifying code in any project — 寫程式、改程式、新增函式、重構、修 bug、在回覆裡提出程式碼修改 — even for a one-line change."
 ---
 
 # 程式寫法規則
