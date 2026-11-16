@@ -1,38 +1,38 @@
 ---
 name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: Test-driven development（先寫測試、紅綠循環）：寫出值得留下的主機端測試。Use when writing tests test-first, fixing a bug with a reproducing test, or the user mentions TDD、red-green、先寫測試.
 ---
 
 # Test-Driven Development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+TDD 是 red → green 循環。這份是寫測試時的參考：好的測試長什麼樣、寫在哪裡、要避開哪些寫法。每個循環都適用。
 
-When exploring the codebase, read `GLOSSARY.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+## 好的測試
 
-## What a good test is
+測試透過公開介面（`.h` 宣告的函式）驗證行為，不碰內部實作。內部整個改寫，測試仍然成立。測試名稱讀起來像規格：`test_reply_drops_frame_shorter_than_header` 說出情境和預期結果。
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+範例見 [tests.md](tests.md)；假函式（FFF）用在哪裡見 [mocking.md](mocking.md)。
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+## Seam：測試寫在哪裡
 
-## Seams: where tests go
+**seam** 是測試觀察行為的公開邊界。測試只寫在 seam 上。
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+- 主對話交派時會寫出要測的介面；就在那個介面寫測試
+- 介面沒寫清楚、或要測的行為從公開函式觀察不到時，停下來回報缺什麼，不自己挑內部函式來測
+- 介面本身的形狀有疑問（模組多深、seam 放哪裡）時，用 Skill 載入 `codebase-design` 取得用語
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+## 預期值的依據
 
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+預期值來自獨立的依據：規格、協定定義、手冊的數值、手算的例子（依 `rules/design-basis.md`）。測試第一行用 `REQUIREMENT("§<章節>: <說明>")` 寫出依據。依據不清楚時回報缺什麼，不從實作推出預期值。
 
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+## 要避開的寫法
 
-## Anti-patterns
+- **綁實作**：讀模組的 `static` 變數、測 `static` 函式、用 FFF 檢查同一層邏輯模組的內部呼叫次數與順序。判斷方式：行為沒變、只是重構，測試就壞了
+- **套套邏輯**：預期值用和程式相同的算法算出來（同一支 CRC 函式算預期的 CRC），測試永遠和程式一致，抓不到錯
+- **水平切片**：先寫完全部測試再寫程式。改成**垂直切片**：一個測試 → 一段實作 → 下一個，每個測試是一顆 **tracer bullet**，依上一輪學到的調整
 
-- **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
-- **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
-- **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
+## 循環的規則
 
-## Rules of the loop
-
-- **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
-- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+- **先紅再綠**：先看到測試因為功能還沒做而失敗，才寫程式
+- **一次一片**：一個 seam、一個測試、一段最小的實作
+- **重構不在循環裡**：留給審查（`fw-review`）

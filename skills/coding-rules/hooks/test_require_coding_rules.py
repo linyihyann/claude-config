@@ -133,6 +133,26 @@ class RequireSkillsHookTest(unittest.TestCase):
         hook_input["agent_id"] = AGENT_ID
         self.assert_denied_for(self.run_hook_with_input(hook_input), "coding-rules")
 
+    def run_typed_subagent_hook(self, agent_type, subagent_skills):
+        session_dir = self.make_session_dir()
+        main_path = os.path.join(session_dir, "session.jsonl")
+        write_transcript(main_path, [])
+        subagent_path = os.path.join(session_dir, "session", "subagents", "agent-" + AGENT_ID + ".jsonl")
+        write_transcript(subagent_path, subagent_skills)
+        hook_input = edit_hook_input(C_PATH, main_path)
+        hook_input["agent_id"] = AGENT_ID
+        hook_input["agent_type"] = agent_type
+        return self.run_hook_with_input(hook_input)
+
+    def test_code_writer_needs_only_coding_rules(self):
+        self.assertIsNone(self.run_typed_subagent_hook("fw-code-writer", ["coding-rules"]))
+
+    def test_code_writer_without_coding_rules_is_denied(self):
+        self.assert_denied_for(self.run_typed_subagent_hook("fw-code-writer", []), "coding-rules")
+
+    def test_test_writer_without_tdd_is_denied(self):
+        self.assert_denied_for(self.run_typed_subagent_hook("fw-test-writer", ["coding-rules"]), "tdd")
+
     def test_missing_subagent_transcript_falls_back_to_transcript_path(self):
         decision = self.run_subagent_hook(main_skills=[], subagent_skills=None)
         self.assert_denied_for(decision, "coding-rules")

@@ -1,77 +1,41 @@
-# Good and Bad Tests
+# 好的測試與壞的測試（C／Unity）
 
-## Good Tests
+## 好的：透過公開介面驗證行為
 
-**Integration-style**: Test through real interfaces, not mocks of internal parts.
+```c
+void test_parser_rejects_frame_with_bad_crc(void)
+{
+    REQUIREMENT("§4.2: CRC 不符的訊框丟棄");
+    /* 依據：協定文件 §4.2 範例訊框，最後一個 byte 改壞 */
+    const uint8_t frame[] = {0x7E, 0x71, 0x02, 0x10, 0x20, 0xAB, 0x00};
 
-```typescript
-// GOOD: Tests observable behavior
-test("user can checkout with valid cart", async () => {
-  const cart = createCart();
-  cart.add(product);
-  const result = await checkout(cart, paymentMethod);
-  expect(result.status).toBe("confirmed");
-});
+    TEST_ASSERT_EQUAL(PARSE_BAD_CRC, PROTO_parse(frame, sizeof(frame)));
+}
 ```
 
-Characteristics:
+- 只呼叫 `.h` 宣告的函式
+- 一個測試只驗證一個行為，名稱寫出情境和預期結果
+- 內部重寫後仍然成立
 
-- Tests behavior users/callers care about
-- Uses public API only
-- Survives internal refactors
-- Describes WHAT, not HOW
-- One logical assertion per test
+## 壞的：綁實作
 
-## Bad Tests
+```c
+/* 壞：檢查模組內部的 static 變數（靠 #include "proto.c" 或測試用的 getter 才看得到） */
+TEST_ASSERT_EQUAL(STATE_WAIT_LEN, s_parser_state);
 
-**Implementation-detail tests**: Coupled to internal structure.
-
-```typescript
-// BAD: Tests implementation details
-test("checkout calls paymentService.process", async () => {
-  const mockPayment = jest.mock(paymentService);
-  await checkout(cart, payment);
-  expect(mockPayment.process).toHaveBeenCalledWith(cart.total);
-});
+/* 壞：用 FFF 檢查同一層的邏輯函式被呼叫幾次 */
+TEST_ASSERT_EQUAL(1, crc16_calc_fake.call_count);
 ```
 
-Red flags:
+改成從公開介面觀察結果：送下一個 byte 後回傳什麼、回應封包的內容。
 
-- Mocking internal collaborators
-- Testing private methods
-- Asserting on call counts/order
-- Test breaks when refactoring without behavior change
-- Test name describes HOW not WHAT
-- Verifying through external means instead of interface
+## 壞的：套套邏輯
 
-```typescript
-// BAD: Bypasses interface to verify
-test("createUser saves to database", async () => {
-  await createUser({ name: "Alice" });
-  const row = await db.query("SELECT * FROM users WHERE name = ?", ["Alice"]);
-  expect(row).toBeDefined();
-});
+```c
+/* 壞：預期值用和程式相同的函式算，CRC 算法寫錯也會通過 */
+uint16_t expected = CRC16_calc(payload, sizeof(payload));
+TEST_ASSERT_EQUAL_HEX16(expected, PROTO_frame_crc(frame));
 
-// GOOD: Verifies through interface
-test("createUser makes user retrievable", async () => {
-  const user = await createUser({ name: "Alice" });
-  const retrieved = await getUser(user.id);
-  expect(retrieved.name).toBe("Alice");
-});
-```
-
-**Tautological tests**: Expected value restates the implementation, so the test passes by construction.
-
-```typescript
-// BAD: Expected value is recomputed the way the code computes it
-test("calculateTotal sums line items", () => {
-  const items = [{ price: 10 }, { price: 5 }];
-  const expected = items.reduce((sum, i) => sum + i.price, 0);
-  expect(calculateTotal(items)).toBe(expected);
-});
-
-// GOOD: Expected value is an independent, known literal
-test("calculateTotal sums line items", () => {
-  expect(calculateTotal([{ price: 10 }, { price: 5 }])).toBe(15);
-});
+/* 好：預期值是規格給的數值 */
+TEST_ASSERT_EQUAL_HEX16(0x29B1, CRC16_calc(check_input, sizeof(check_input))); /* CRC-16/CCITT-FALSE 對 "123456789" 的檢查值 */
 ```

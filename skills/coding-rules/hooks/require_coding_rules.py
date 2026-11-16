@@ -1,6 +1,6 @@
 """PreToolUse hook：用 Edit／Write 寫檔之前，確認這次對話已經載入該類檔案規定的個人 skill。
 
-- .c／.h：coding-rules、tdd
+- .c／.h：coding-rules、tdd（fw-code-writer 只要 coding-rules）
 - 給人看的 .md 文件：humanizer-zh-tw
 
 規則放在 skill 裡，要載入才會出現在對話中；這個 hook 讓「寫之前規則已經載入」
@@ -14,6 +14,9 @@ import sys
 # 個人 skill（~/.claude/skills/）在 Skill 工具與斜線指令裡的名稱就是目錄名稱
 # tdd：使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」
 CODE_SKILLS = ("coding-rules", "tdd")
+# fw-code-writer 只改正式程式、不寫測試，tdd 的內容用不到；它要遵守的「只寫到測試通過」寫在定義檔
+# （使用者 2026-11-16 同意）。agent_type 是 Claude Code 給 subagent 的 hook 輸入欄位
+CODE_SKILLS_BY_AGENT = {"fw-code-writer": ("coding-rules",)}
 # 使用者 2026-11-16 要求「以後製作文件都要跑 humanizer-zh-tw」
 DOC_SKILLS = ("humanizer-zh-tw",)
 DOC_EXTENSION = ".md"
@@ -59,9 +62,9 @@ def is_human_doc(file_path):
     return not any(marker in normalized for marker in AGENT_DIR_MARKERS)
 
 
-def skills_required_for(file_path):
+def skills_required_for(file_path, agent_type):
     if file_path.lower().endswith(GUARDED_EXTENSIONS):
-        return CODE_SKILLS
+        return CODE_SKILLS_BY_AGENT.get(agent_type, CODE_SKILLS)
     if is_human_doc(file_path):
         return DOC_SKILLS
     return ()
@@ -163,7 +166,7 @@ def skills_to_load_before_edit(hook_input):
     file_path = tool_input.get("file_path")
     if not isinstance(file_path, str):
         return []
-    required_skills = skills_required_for(file_path)
+    required_skills = skills_required_for(file_path, hook_input.get("agent_type"))
     if not required_skills:
         return []
     transcript_path = transcript_of_caller(hook_input)
