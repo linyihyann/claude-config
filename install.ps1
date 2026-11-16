@@ -140,6 +140,8 @@ $oldClaudeMd = Join-Path $ClaudeHome 'CLAUDE.md'
 if (Test-Path -LiteralPath $oldClaudeMd) {
     Write-Warning "  $oldClaudeMd 還在。共用的規則已改放 rules\，內容重複的話請刪掉或改名，免得同一份規則讀兩次"
 }
+# subagent 的定義（寫測試、寫正式程式、fw-review 的角色），分工見 rules\coding-rules-skill.md
+Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'agents') -Target (Join-Path $RepoRoot 'agents')
 
 # --- 5. 所有專案共用的 hook 程式 -------------------------------------------
 # settings.json 的 hook 設定指向 ~/.claude/hooks/，設定本身要照 README 手動加

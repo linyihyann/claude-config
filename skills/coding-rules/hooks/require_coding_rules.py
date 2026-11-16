@@ -26,6 +26,7 @@ AGENT_DIR_MARKERS = (
     "d:/claude-config/skills/",
     "d:/claude-config/rules/",
     "d:/claude-config/references/",
+    "d:/claude-config/agents/",
 )
 SKILL_TOOL_NAME = "Skill"
 SLASH_COMMAND_TAG_FMT = "<command-name>/{}</command-name>"
