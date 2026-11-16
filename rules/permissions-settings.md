@@ -26,4 +26,4 @@
 - 本機 sandbox：只支援 macOS、Linux、WSL2，原生 Windows 不支援
 - 雲端 session：連不到內網的 GitLab，也沒有 S32DS 可以建置
 
-原因：使用者 2026-11-16 要求把 Lydia Hallie 的演講〈Rethinking Claude Code Best Practices〉加入 workflow。演講說明 auto mode 在測試裡大約有一成的危險指令沒擋到，要保證不做的事只能用 deny 規則；auto mode 預設只信任目前的資料夾和 repo，其他信任的位置要寫進 `autoMode` 設定。原本 `auto-commit-push-mr.md` 要求 `settings.json` 要允許取消 job，但一直沒有加上，這次一起補上。
+原因：使用者 2026-11-16 要求把 Lydia Hallie 的演講〈Rethinking Claude Code Best Practices〉加入 workflow。演講說明 auto mode 在測試裡大約有一成的危險指令沒擋到，要保證不做的事只能用 deny 規則；auto mode 預設只信任目前的資料夾和 repo，其他信任的位置要寫進 `autoMode` 設定。
