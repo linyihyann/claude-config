@@ -102,6 +102,14 @@ class RequireSkillsHookTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIsNone(self.run_hook(path, []))
 
+    def test_subagent_definition_md_is_allowed_without_humanizer(self):
+        for path in (
+            "D:/claude-config/agents/fw-reviewer.md",
+            r"D:\claude-config\agents\fw-reviewer.md",
+        ):
+            with self.subTest(path=path):
+                self.assertIsNone(self.run_hook(path, []))
+
     def test_c_file_without_coding_skills_is_denied(self):
         decision = self.run_hook(C_PATH, [])
         self.assert_denied_for(decision, "coding-rules")
