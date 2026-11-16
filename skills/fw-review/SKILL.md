@@ -13,8 +13,8 @@ Claude 照 `rules/auto-commit-push-mr.md` 自己開 MR、而且分支改到 `.c`
 
 - 第 1～6 步交給一個新的 subagent 做（Agent 工具，`general-purpose`），prompt 寫明 repo 路徑、分支、要它載入 `fw-review` 做到第 6 步回報為止、不修改任何檔案。寫程式的對話已經認定自己的做法是對的，沒看過這段對話的 subagent 比較容易看出問題
 - 第 1 步缺設定、或沒有 `.coding-rules.json` 時，不自動補，停下來在回覆裡問使用者，這個分支先不開 MR
-- 第 7 步由 Claude 修完所有「必須修正」，修完回到第 2 步，用新的 subagent 只審新的 commit；Claude 認為某一項不該修（例如和 `docs/` 已決定的設計一致、回報有誤）時，不自己決定不修，寫進回覆請使用者決定
-- 第 8 步不用先給使用者看，照 `rules/auto-commit-push-mr.md` 直接開 MR、寫紀錄
+- 第 7 步由主對話把所有「必須修正」交給寫程式的 subagent 修（分工見 `rules/coding-rules-skill.md`），修完回到第 2 步，用新的審查 subagent 只審新的 commit；主對話認為某一項不該修（例如和 `docs/` 已決定的設計一致、回報有誤）時，不自己決定不修，寫進回覆請使用者決定
+- 第 8 步交給 PR 的 subagent，不用先給使用者看，照 `rules/auto-commit-push-mr.md` 直接開 MR、寫紀錄
 - 有以下任何一項時，開 MR 但**不設定通過後自動合併**，在回覆裡列出項目，請使用者處理後再合併：還有沒修的「必須修正」、有「需人工對照手冊」的項目、最後一行「沒有審到的部分」裡有要在硬體上確認的驗收條件。這些是本段開頭說的硬體判斷，要人看
 - 都沒有時，照 `rules/auto-commit-push-mr.md` 設定通過後自動合併；「建議修正」寫進紀錄與回覆，不擋合併
 
@@ -25,12 +25,12 @@ Claude 照 `rules/auto-commit-push-mr.md` 自己開 MR、而且分支改到 `.c`
 flowchart TD
     A["分支改到 .c／.h"] --> B["新的 subagent<br/>做第 1～6 步，只回報"]
     B --> C{"有必須修正？"}
-    C -- 有，Claude 認為該修 --> D["Claude 修正<br/>回到第 2 步審新的 commit"]
+    C -- 有，Claude 認為該修 --> D["寫程式的 subagent 修正<br/>回到第 2 步審新的 commit"]
     D --> B
     C -- 有，Claude 認為不該修 --> F["開 MR，不設定自動合併<br/>回覆裡請使用者決定"]
     C -- 沒有 --> E{"有需人工對照手冊、<br/>要在硬體上確認的項目？"}
     E -- 有 --> F
-    E -- 沒有 --> G["開 MR、寫紀錄<br/>設定通過後自動合併"]
+    E -- 沒有 --> G["PR 的 subagent 開 MR、寫紀錄<br/>設定通過後自動合併"]
 ```
 
 審查只找三種問題，寫法規則（命名、巢狀、禁用函式、MISRA）不在這裡審，已經由 cppcheck、CRAP、行數檢查和 commit 前的 hook 負責：
@@ -145,9 +145,9 @@ flowchart TD
 
 ## 7. 修正
 
-使用者選要修哪幾項，Claude 才動手：
+使用者選要修哪幾項後，主對話把這些項目交給寫程式的 subagent（分工見 `rules/coding-rules-skill.md`）：
 
-- 改程式前先載入 `coding-rules`
+- subagent 改程式前先載入 `coding-rules`、`tdd`
 - 修邏輯錯誤時先寫一個能重現問題、目前會失敗的測試，確認它失敗後再修（coding-rules「修 bug 先寫能重現的測試」）
 - 修完並 commit 後，回到第 2 步只審新的 commit
 - 使用者決定不修的「必須修正」，請使用者說明原因，寫進紀錄
