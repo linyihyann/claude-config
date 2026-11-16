@@ -1,12 +1,37 @@
 ---
 name: fw-review
-description: 開 MR 前審查韌體分支的改動：先用內建 /code-review（high）找邏輯錯誤，再檢查設計依據（rules/design-basis.md）、對照分支要完成的 issue 裡的 spec 找漏做與多做，分「必須修正／建議修正／需人工對照手冊」三組只回報、不修改；使用者選定要修的項目並修完後，用 glab 把審查紀錄與審查到的 commit SHA 寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄。
-disable-model-invocation: true
+description: 開 MR 前審查韌體分支的改動：先用內建 /code-review（high）找邏輯錯誤，再檢查設計依據（rules/design-basis.md）、對照分支要完成的 issue 裡的 spec 找漏做與多做，分「必須修正／建議修正／需人工對照手冊」三組只回報、不修改；使用者選定要修的項目（或自動執行時由 Claude 修完必須修正）後，用 glab 把審查紀錄與審查到的 commit SHA 寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄, or before Claude opens an MR for a branch that changes .c/.h files (see 自動執行).
 ---
 
 # 韌體 MR 審查（fw-review）
 
 開 MR 前由 Claude 審查分支的改動，結果寫進 MR 描述，再由人核准合併。Claude 的審查不取代人工核准：Claude 看不到電路圖，也不一定有手冊，硬體相關的判斷要人看。
+
+## 自動執行
+
+Claude 照 `rules/auto-commit-push-mr.md` 自己開 MR、而且分支改到 `.c`／`.h` 時，開 MR 前自動跑這個審查，和使用者執行 `/fw-review` 的差別：
+
+- 第 1～6 步交給一個新的 subagent 做（Agent 工具，`general-purpose`），prompt 寫明 repo 路徑、分支、要它載入 `fw-review` 做到第 6 步回報為止、不修改任何檔案。寫程式的對話已經認定自己的做法是對的，沒看過這段對話的 subagent 比較容易看出問題
+- 第 1 步缺設定、或沒有 `.coding-rules.json` 時，不自動補，停下來在回覆裡問使用者，這個分支先不開 MR
+- 第 7 步由 Claude 修完所有「必須修正」，修完回到第 2 步，用新的 subagent 只審新的 commit；Claude 認為某一項不該修（例如和 `docs/` 已決定的設計一致、回報有誤）時，不自己決定不修，寫進回覆請使用者決定
+- 第 8 步不用先給使用者看，照 `rules/auto-commit-push-mr.md` 直接開 MR、寫紀錄
+- 有以下任何一項時，開 MR 但**不設定通過後自動合併**，在回覆裡列出項目，請使用者處理後再合併：還有沒修的「必須修正」、有「需人工對照手冊」的項目、最後一行「沒有審到的部分」裡有要在硬體上確認的驗收條件。這些是本段開頭說的硬體判斷，要人看
+- 都沒有時，照 `rules/auto-commit-push-mr.md` 設定通過後自動合併；「建議修正」寫進紀錄與回覆，不擋合併
+
+下圖是自動執行時，審查結果怎麼決定要不要自動合併：
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A["分支改到 .c／.h"] --> B["新的 subagent<br/>做第 1～6 步，只回報"]
+    B --> C{"有必須修正？"}
+    C -- 有，Claude 認為該修 --> D["Claude 修正<br/>回到第 2 步審新的 commit"]
+    D --> B
+    C -- 有，Claude 認為不該修 --> F["開 MR，不設定自動合併<br/>回覆裡請使用者決定"]
+    C -- 沒有 --> E{"有需人工對照手冊、<br/>要在硬體上確認的項目？"}
+    E -- 有 --> F
+    E -- 沒有 --> G["開 MR、寫紀錄<br/>設定通過後自動合併"]
+```
 
 審查只找三種問題，寫法規則（命名、巢狀、禁用函式、MISRA）不在這裡審，已經由 cppcheck、CRAP、行數檢查和 commit 前的 hook 負責：
 
@@ -139,4 +164,4 @@ flowchart TD
    - 已經有 MR：只替換描述裡 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 之間的內容，其他內容保留，再用 `glab mr update <編號> --description "<內容>"` 寫回
 4. 寫完用 `glab mr view <編號>` 確認紀錄的 SHA 和 MR 最新的 commit 一致，把 MR 網址給使用者
 
-開 MR、改 MR 描述是對外的動作，執行前先把要寫的內容給使用者看過，使用者同意後再執行。
+使用者執行 `/fw-review` 時，開 MR、改 MR 描述前先把要寫的內容給使用者看過，使用者同意後再執行；自動執行時照上面「自動執行」一段，不用先問。

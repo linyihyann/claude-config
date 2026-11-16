@@ -8,6 +8,7 @@
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
 - 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開
 - 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f merge_when_pipeline_succeeds=true -f should_remove_source_branch=true`。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
+- 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（第 1～6 步交給新的 subagent）；有沒修的必須修正、需人工對照手冊、要在硬體上確認的項目時，開 MR 但不設定自動合併，在回覆裡列出來。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題；硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉（見下面「沒有用的分支」與 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、已合併或已設定通過後自動合併
