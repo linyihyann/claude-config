@@ -32,7 +32,7 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 - 會發行版本的 job（例如 `release:version`）被取消、又沒有較新的 pipeline 接手時，retry 它，確認版本有發出去
 - 回覆裡寫出：取消了哪些 job、為什麼判斷卡住（跑了多久、以前多久、log 停在哪）、retry 後的 job id
 - 同一個 job retry 後又在同一步卡住，就不再 retry，在回覆裡寫出卡住的位置，請使用者到 runner 上處理
-- 自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的規則
+- 自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 的 `autoMode.allow` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的說明（設定內容見 `permissions-settings.md`）
 
 原因：使用者 2026-11-12 看到 controller #1222、bootloader #1221 的 job 卡在 D182 上一個多小時，同意 Claude 取消後要求「寫進規則」，以後卡住的 pipeline 直接取消、retry。
 
