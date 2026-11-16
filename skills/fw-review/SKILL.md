@@ -147,7 +147,7 @@ flowchart TD
 
 使用者選要修哪幾項後，主對話把這些項目交給寫程式的 subagent（分工見 `rules/coding-rules-skill.md`）：
 
-- subagent 改程式前先載入 `coding-rules`、`tdd`
+- subagent 改程式前先載入 skill：寫測試的載入 `coding-rules`、`tdd`，寫正式程式的只載入 `coding-rules`（見各自的定義檔）
 - 修邏輯錯誤時先寫一個能重現問題、目前會失敗的測試，確認它失敗後再修（coding-rules「修 bug 先寫能重現的測試」）
 - 修完並 commit 後，回到第 2 步只審新的 commit
 - 使用者決定不修的「必須修正」，請使用者說明原因，寫進紀錄
