@@ -34,6 +34,9 @@ SKILL_CONTENT_HEADER = "Base directory for this skill:"
 GUARDED_EXTENSIONS = (".c", ".h")
 PATH_SEPARATORS = "\\/"
 PATH_SEPARATOR_PATTERN = re.compile(r"[\\/]")
+# subagent 的 transcript 在 <主 transcript 去掉 .jsonl>/subagents/agent-<agent_id>.jsonl（Claude Code 的目錄配置）
+SUBAGENT_DIR_NAME = "subagents"
+SUBAGENT_FILE_FMT = "agent-{}.jsonl"
 HOOK_EVENT_NAME = "PreToolUse"
 PERMISSION_DENY = "deny"
 
@@ -129,6 +132,29 @@ def missing_skills_in_transcript(transcript_path, required_skills):
     return [name for name in required_skills if name in missing]
 
 
+def subagent_transcript_path(transcript_path, agent_id):
+    session_dir = os.path.splitext(transcript_path)[0]
+    return os.path.join(session_dir, SUBAGENT_DIR_NAME, SUBAGENT_FILE_FMT.format(agent_id))
+
+
+def transcript_of_caller(hook_input):
+    """回傳執行這次編輯的對話的 transcript：subagent 看不到主對話載入的 skill，要看它自己的紀錄。"""
+    transcript_path = hook_input.get("transcript_path")
+    if not isinstance(transcript_path, str):
+        return None
+    agent_id = hook_input.get("agent_id")
+    if not isinstance(agent_id, str):
+        return transcript_path
+    if os.path.basename(transcript_path) == SUBAGENT_FILE_FMT.format(agent_id):
+        return transcript_path
+    subagent_path = subagent_transcript_path(transcript_path, agent_id)
+    if os.path.isfile(subagent_path):
+        return subagent_path
+    # 目錄配置不是 Claude Code 規定的介面，改版後可能找不到檔案；找不到時檢查 transcript_path，
+    # 不因為讀檔失敗而放行，至少保住「沒有任何紀錄載入過就擋下」
+    return transcript_path
+
+
 def skills_to_load_before_edit(hook_input):
     tool_input = hook_input.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -139,8 +165,8 @@ def skills_to_load_before_edit(hook_input):
     required_skills = skills_required_for(file_path)
     if not required_skills:
         return []
-    transcript_path = hook_input.get("transcript_path")
-    if not isinstance(transcript_path, str):
+    transcript_path = transcript_of_caller(hook_input)
+    if transcript_path is None:
         return []
     return missing_skills_in_transcript(transcript_path, required_skills)
 
