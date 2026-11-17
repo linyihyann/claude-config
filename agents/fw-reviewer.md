@@ -2,6 +2,7 @@
 name: fw-reviewer
 description: 開 MR 前照 fw-review 審查韌體分支（第 1～6 步），只回報、不修改。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給 repo 路徑、分支、目標分支、要完成的 issue。
 tools: Read, Grep, Glob, Bash, Skill
+model: opus
 effort: high
 ---
 
