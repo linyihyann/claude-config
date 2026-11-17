@@ -127,7 +127,7 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
   - 自己定義的列舉（例如狀態）：每個合法值都有自己的 `case`，包括不需要動作的值（`case X: break;` 並註明原因）；`default` 只會收到不該出現的值，要回到已知狀態並留下紀錄，不能只寫 `break;`
   - 外部輸入（指令碼、封包類型）：未知值是正常情況，`default` 回錯誤碼或忽略，註解寫明
 - `case` 裡只放函式呼叫和 `break;`。只有一行、沒有分支的指定（例如 `next = MQTT_CSQ_STATE;`）可以直接寫；需要 `if`、迴圈或區域變數時抽成函式
-- 每個 `case` 以 `break;` 結束（Rule 16.3）：不寫 fall-through，不在 `case` 裡 `return`；多個值共用同一處理時，`case` 標籤連著寫
+- 每個 `case` 以 `break;` 結束（Rule 16.3），`return` 也不算；多個值共用同一處理時，`case` 標籤連著寫
 - 有 `default` 時，GCC 的 `-Wswitch` 不會提醒漏寫的列舉值：新專案的編譯選項加 `-Wswitch-enum`；既有專案要加時，先列出會新增的警告再問使用者
 - 要把既有 `default` 改成異常處理前，先確認有沒有合法值目前靠 `default` 處理（例如 mqtt.c 主狀態機的 `MQTT_READY_STATE`）
 
@@ -143,7 +143,7 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
 - 無號數相減前先確認結果不會小於 0（例如先檢查 `len > CRC16_LEN` 再算 `len - CRC16_LEN`）；轉成較窄的型別（`uint16_t` → `uint8_t`）前確認值在範圍內
 - 逐 byte 寫入（`buf[idx++] = byte`）前檢查 `idx < sizeof(buf)`，滿了之後怎麼處理要寫明
 - 回傳長度的函式回傳實際寫入的長度，不是來源的長度
-- 字串用有長度上限的函式（`snprintf`），不用 `sprintf`、`vsprintf`、`strcpy`、`strcat`、`gets`（MISRA 專案依 Rule 21.6 不用 `<stdio.h>` 時，改用自己寫的、有長度上限的函式）
+- 字串用有長度上限的函式（`snprintf`；MISRA 專案依 Rule 21.6 不用 `<stdio.h>` 時，用自己寫的、有長度上限的函式）
 - 以列舉為索引的表格：列舉最後加一個數量值（`XXX_COUNT`），表格長度用它宣告，存取前檢查 `idx < XXX_COUNT`
 - 對外函式檢查指標參數不是 NULL、長度參數不超過上限（上限寫在函式說明裡）
 
@@ -161,10 +161,9 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
 ## 型別與記憶體
 
 - 整數用 `<stdint.h>` 的固定寬度型別（`uint8_t`、`int32_t`），大小與索引可以用 `size_t`，布林用 `<stdbool.h>` 的 `bool`，`char` 只用在字串（MISRA C:2012 Dir 4.6）；函式庫或 HAL 規定的型別照它的規定（`snprintf` 回傳 `int`、`HAL_StatusTypeDef`）
-- 位元運算（`&`、`|`、`^`、`~`、`<<`、`>>`）只用在無號數（Rule 10.1）；整數常數的後綴用大寫 `U`、`UL`（Rule 7.3）
-- 不用動態配置記憶體（`malloc`、`calloc`、`realloc`、`free`，Rule 21.3），緩衝區用固定大小的陣列
-- 不用遞迴，包括經過其他函式繞回來的遞迴（Rule 17.2）
-- 不用可變長度陣列（`uint8_t buf[len];`，Rule 18.8）
+- 位元運算只用在無號數（Rule 10.1）；整數常數的後綴用大寫 `U`、`UL`（Rule 7.3）
+- 緩衝區用固定大小的陣列：不用動態配置記憶體（Rule 21.3）、可變長度陣列（Rule 18.8）
+- 不用遞迴，直接或間接都不用（Rule 17.2）
 - MCU 只有單精度 FPU 時（例如 STM32U385，`-mfpu=fpv5-sp-d16`），浮點常數加 `f` 後綴（`0.5f`），數學函式用 `float` 版（`sqrtf`）：不加時會提升成 `double`，改用軟體運算；沒有 FPU 的 MCU 不用浮點。新專案的編譯選項加 `-Wdouble-promotion`；既有專案要加時，先列出會新增的警告再問使用者
 
 原因：`int` 的寬度依編譯器而定；動態配置、遞迴和可變長度陣列讓記憶體用量到執行時才決定，堆疊和 RAM 用量無法事先算出。
@@ -173,9 +172,9 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
 
 - 不為了「將來可能需要」新增介面、抽象層或設定參數：小型 MCU 上每一層都占 flash 和執行時間，用不到的層也要有人維護
 - 只在本檔案使用的函式宣告為 `static`（MISRA C:2012 Rule 8.7）
-- 指標參數指向的內容在函式裡不會被修改時，加 `const`（`const uint8_t *data`，Rule 8.13）
-- 沒有參數的函式寫成 `void func(void)`，不寫 `void func()`（Rule 8.2：C 的空括號表示不檢查參數）
-- `if`、`else`、`for`、`while`、`do` 一律加大括號，即使只有一行（Rule 15.6）
+- 不修改內容的指標參數加 `const`（Rule 8.13）
+- 沒有參數的函式寫 `(void)`（Rule 8.2）
+- `if`、`else`、`for`、`while`、`do` 一律加大括號（Rule 15.6）
 - `if`／`else`、`for`、`while`、`switch` 的區塊結束後，空一行再寫下一段；接續的程式碼使用區塊剛算出的結果時不空行。下一行是外層的 `}`、或同一個敘述的 `else`／`while (...)` 時也不空行
 
   ```c
@@ -205,7 +204,7 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
 - 函式名稱用「模組前綴＋小寫底線」，前綴可以大寫（`MQTT_publish`、`IOT_can_publish`），同模組同前綴；巨集與列舉常數用大寫底線（`MQTT_T_5S`）；`typedef` 的型別以 `_t` 結尾
 - 不用表示型別的前綴（`u8Count`、`pu32Reg`）
 - 結構裡保留位元或對齊用的欄位叫 `reserved`
-- 不用底線開頭的名稱（`_buf`、`__MQTT_H`），保留給編譯器與標準函式庫（MISRA C:2012 Rule 21.2）；CubeMX 產生的不在此限
+- 不用底線開頭的名稱（MISRA C:2012 Rule 21.2）；CubeMX 產生的不在此限
 
 ## 註解只寫「為什麼」
 
