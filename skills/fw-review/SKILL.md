@@ -1,6 +1,6 @@
 ---
 name: fw-review
-description: 開 MR 前審查韌體分支的改動：先用內建 /code-review（high）找邏輯錯誤，再檢查設計依據（rules/design-basis.md）、對照分支要完成的 issue 裡的 spec 找漏做與多做、檢查改到的函式有沒有違反工具查不到的 coding-rules，分「必須修正／建議修正／需人工對照手冊」三組只回報、不修改；修正後用 glab 把審查紀錄與審查到的 commit SHA 寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄, or before Claude opens an MR for a branch that changes .c/.h files (see 自動執行).
+description: 開 MR 前審查韌體分支的改動（邏輯錯誤、設計依據、對照 issue 的 spec、工具查不到的 coding-rules），只回報不修改，結果寫進 MR 描述。Use when the user runs /fw-review, or asks to 審查這個分支、開 MR 前審查、review 韌體改動、更新 MR 的審查紀錄, or before Claude opens an MR for a branch that changes .c/.h files (see 自動執行).
 ---
 
 # 韌體 MR 審查（fw-review）

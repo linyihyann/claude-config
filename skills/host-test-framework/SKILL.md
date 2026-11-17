@@ -45,7 +45,7 @@ flowchart TD
     C --> D["3. 寫假周邊與替身"]
     D --> E["4. 先寫一個測試，本機三行指令通過"]
     E --> F["5. 照需求寫其他測試，每個測試配 mutant"]
-    F --> G["6. .gitlab-ci.yml 加三個 job，開 MR 看 pipeline 通過"]
+    F --> G["6. .gitlab-ci.yml 加四個 job，開 MR 看 pipeline 通過"]
 ```
 
 ### 0. 工具與環境變數
@@ -237,7 +237,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    python tools/test/engine/mutate.py --coverage      每個測試都有 mutant
    ```
 
-   全部 mutant 跑一次時不加 `--filter`（bootloader 109 個約 26 分鐘）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
+   全部 mutant 跑一次時不加 `--filter`（時間見下面「完整執行」）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
    （PIT 的預設值，〈8〉）；ci-common v3.7.0 和更早的 `mutate.py` 要給 `--job-timeout`，v3.7.1 起已拿掉。
 
 ### 改了程式之後要跑哪些 mutant
