@@ -9,5 +9,6 @@ for py in python py python3; do
     fi
 done
 
-echo "pre-push：找不到 Python 3.8 以上，這次沒有做 coding-rules 檢查" >&2
-exit 0
+# 放行等於沒有檢查卻看起來通過，所以擋下
+echo "pre-push：找不到 Python 3.8 以上，無法做 coding-rules 檢查，擋下 push。請安裝 Python 3.8 以上再重新 push" >&2
+exit 1
