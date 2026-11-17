@@ -18,7 +18,7 @@
 | 步驟 | model | effort | 在哪裡設定 |
 |---|---|---|---|
 | 1. 追問 | Fable | medium | 主對話，用 `/model` 切 |
-| 2. 原型 | Sonnet | medium | 主對話；結論不確定時升 Opus 重跑一次 |
+| 2. 原型 | Opus | medium | 主對話，用 `/model` 切 |
 | 3. spec | Sonnet | high | 主對話 |
 | 4. ticket | Sonnet | medium | 主對話 |
 | 5. 紅 | Opus | high | `agents/fw-test-writer.md` |
@@ -28,7 +28,7 @@
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
 - 第 1～4、8 步在主對話，開始這一步前提醒使用者用 `/model` 切到表上的 model 與 effort；已經是表上的設定就不提醒
-- 第 1 步（Fable）做完、決定已經交接後，用 /clear 開新對話再切 Sonnet，一路做到第 8 步：避免把很長的 Fable 對話用 Sonnet 重送一遍，也不用在同一個對話來回切換
+- 第 1 步（Fable）做完、決定已經交接後，用 /clear 開新對話，再依表上的設定切 model（第 2 步 Opus，第 3、4、8 步 Sonnet）：避免把很長的 Fable 對話用別的 model 重送一遍；沒做原型就直接用 Sonnet，不在同一個對話來回切換
 - 依據：錯誤越上游影響越大，所以追問用最強的 model；spec 是第 5 步預期結果的唯一依據，轉寫漏掉細節的代價大，所以 effort 用 high；第 6 步的綠只看測試有沒有通過，測試寫弱就沒有人把關，所以第 5 步寫測試用 Opus；第 6 步已有紅的測試擋著，做錯會被發現，Sonnet／medium 夠用；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效
 
 ## 從哪一步開始
