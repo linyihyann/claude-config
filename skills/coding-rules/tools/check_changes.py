@@ -17,6 +17,10 @@ cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppch
 移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
 和 git status 顯示 R 的判斷相同。
 
+手動檢查還沒 commit 的改動：在 repo 內任何目錄執行 python check_changes.py working-tree。改動的行是工作目錄
+（含已暫存與未暫存的修改）和 HEAD 的差異，加上沒有被 .gitignore 忽略的未追蹤檔案（整個檔案都算新的行）；
+這個模式讀的就是工作目錄，所以不擋工作目錄和暫存區不同的檔案。
+
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
 import fnmatch
@@ -35,6 +39,7 @@ CONFIG_FILE_NAME = ".coding-rules.json"
 GUARDED_EXTENSIONS = (".c", ".h")
 HOOK_PRE_COMMIT = "pre-commit"
 HOOK_PRE_PUSH = "pre-push"
+MODE_WORKING_TREE = "working-tree"
 CPPCHECK_GIT_CONFIG_KEY = "codingrules.cppcheck"
 ZERO_SHA = "0" * 40
 # git 的空樹物件：沒有基準版本（第一個 commit）時拿來比較，所有行都算新的
@@ -249,6 +254,25 @@ def pre_commit_changes(repo_root, config):
     changes = {}
     checked_paths = add_changes(changes, repo_root, ("--cached", base), names, config)
     return changes, working_tree_differences(repo_root, (), checked_paths)
+
+
+def untracked_lines(repo_root, relative_path):
+    code = (repo_root / relative_path).read_text(encoding="utf-8", errors="replace")
+    return set(range(1, len(code.split("\n")) + 1))
+
+
+def working_tree_changes(repo_root, config):
+    """回傳 (改動的行, 空集合)：工作目錄和 HEAD 的差異，加上沒有被 .gitignore 忽略的未追蹤檔案。
+    這個模式檢查的就是工作目錄，所以不擋工作目錄和暫存區不同的檔案。"""
+    base = head_or_empty_tree(repo_root)
+    names = run_git(repo_root, "diff", "-M", "--name-status", "--diff-filter=ACMR", "-z", base)
+    changes = {}
+    add_changes(changes, repo_root, (base,), names, config)
+    untracked = run_git(repo_root, "ls-files", "--others", "--exclude-standard", "-z")
+    for relative_path in (untracked or "").split("\0"):
+        if relative_path and is_checked_path(relative_path, config):
+            changes.setdefault(relative_path, set()).update(untracked_lines(repo_root, relative_path))
+    return changes, set()
 
 
 def new_branch_base(repo_root, local_sha, remote_name):
@@ -498,6 +522,8 @@ def report_differing_paths(hook_name, differing_paths):
 def collect_changes(hook_name, repo_root, config, hook_arguments):
     if hook_name == HOOK_PRE_COMMIT:
         return pre_commit_changes(repo_root, config)
+    if hook_name == MODE_WORKING_TREE:
+        return working_tree_changes(repo_root, config)
     remote_name = hook_arguments[0] if hook_arguments else ""
     return pre_push_changes(repo_root, config, remote_name, sys.stdin.read().splitlines())
 

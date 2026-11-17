@@ -148,6 +148,139 @@ class WorkingTreeDiffersTest(unittest.TestCase):
         self.assertIn("git stash", result.stderr)
 
 
+WORKING_TREE = "working-tree"
+UNTRACKED_PATH = "fw/new_module.c"
+IGNORED_PATH = "fw/build/generated.c"
+LEGACY_SPRINTF_LINE_NUMBER = 3
+SUBDIRECTORY = "fw"
+
+
+class WorkingTreeModeTest(unittest.TestCase):
+    """working-tree 模式：改動的行是工作目錄（含未暫存與已暫存的修改、未追蹤的檔案）和 HEAD 的差異。
+    依據：check_changes.py docstring「只回報改動的行，既有程式不回報」「讀的是工作目錄的檔案」，新模式的基準是 HEAD。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        (self.repo / OLD_PATH).parent.mkdir(parents=True)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def write_config(self):
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def commit_legacy_code(self):
+        self.write_config()
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+
+    def append_without_staging(self, relative_path):
+        with (self.repo / relative_path).open("a", encoding="utf-8") as source:
+            source.write(ADDED_LINE)
+
+    def test_reports_an_unstaged_line_added_to_a_tracked_file(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertNotIn(f"{OLD_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+    def test_reports_a_staged_line_added_to_a_tracked_file(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        git(self.repo, "add", OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+
+    def test_runs_from_a_subdirectory_of_the_repo(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        result = run_hook(self.repo / SUBDIRECTORY, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+
+    def test_reports_every_line_of_an_untracked_file(self):
+        self.commit_legacy_code()
+        (self.repo / UNTRACKED_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{UNTRACKED_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+    def test_skips_a_file_ignored_by_gitignore(self):
+        self.commit_legacy_code()
+        (self.repo / ".gitignore").write_text("fw/build/\n", encoding="utf-8")
+        git(self.repo, "add", ".gitignore")
+        git(self.repo, "commit", "-q", "-m", "ignore build")
+        (self.repo / IGNORED_PATH).parent.mkdir(parents=True)
+        (self.repo / IGNORED_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_passes_existing_code_without_changes(self):
+        self.commit_legacy_code()
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_passes_a_moved_file_without_changes(self):
+        self.commit_legacy_code()
+        git(self.repo, "mv", OLD_PATH, NEW_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_reports_only_the_line_added_to_a_moved_file(self):
+        self.commit_legacy_code()
+        git(self.repo, "mv", OLD_PATH, NEW_PATH)
+        self.append_without_staging(NEW_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{NEW_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertNotIn(f"{NEW_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+    def test_does_not_block_when_the_working_tree_differs_from_the_index(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        git(self.repo, "add", OLD_PATH)
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+        self.assertNotIn("git stash", result.stderr)
+
+    def test_reports_the_working_tree_line_when_it_differs_from_the_index(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        git(self.repo, "add", OLD_PATH)
+        self.append_without_staging(OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER + 1}", result.stderr)
+        self.assertNotIn("git stash", result.stderr)
+
+    def test_reports_every_line_when_the_repo_has_no_head(self):
+        self.write_config()
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+    def test_passes_without_coding_rules_config(self):
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+        self.append_without_staging(OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+
 class CompileCommandsSettingsTest(unittest.TestCase):
     """CMake 專案從 compile_commands.json 讀 include 路徑與巨集。command 照 CMake 在 Windows 上寫的樣子：
     編譯器與輸出路徑用 \\ 分隔，include 路徑用 / 分隔並加引號（路徑裡有空白）。"""
