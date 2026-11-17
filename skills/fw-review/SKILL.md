@@ -58,7 +58,7 @@ glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...`、`glab issu
 - **是不是回推**：從內容的特徵推測（看向量表位址判斷檔案對不對、看檔案大小猜類型）、資料用在它規定以外的用途、同一個判斷加了第二套依據的「保險」檢查
 - **邏輯層有沒有直接碰硬體**：`hal_dirs` 以外的檔案直接存取暫存器或呼叫廠商 SDK。只檢查 `.coding-rules.json` 的 `cppcheck_projects` 裡 `project_dir` 底下的檔案（和 `tools/check_changes.py` 同一個依據）：主機端測試的假 HAL（例如 `tools/test/fake/`）不是韌體的邏輯層
 - **和已經決定的事項衝突**：code-review 回報的項目和 repo 的 `docs/` 裡已決定、寫明原因的設計衝突（例如「沒有 metadata 的 bank 不啟動」）時，不列為必須修正，寫出那份文件的章節
-- **寫法規則**：用 Skill 載入 `coding-rules`，對範圍內新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數、變數名稱、註解。只看改到的地方（照 coding-rules 開頭的「新舊程式碼的範圍」）
+- **寫法規則**：用 Skill 載入 `coding-rules`，再讀它「特定情況的規則」列的六份檔案，對範圍內新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數、變數名稱、註解。只看改到的地方（照 coding-rules 開頭的「新舊程式碼的範圍」）
 
 ## 5. 對照 spec
 
