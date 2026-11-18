@@ -9,6 +9,7 @@
 repo 根目錄有 `.coding-rules.json` 時，`git commit`、`git push` 前的 hook（`githooks/`，執行 `tools/check_changes.py`）會檢查它列出的韌體目錄裡改動的行：禁用函式、skill 有採用的 MISRA 規則（cppcheck＋MISRA addon），以及 cppcheck 的 error／warning。
 
 - 檢查讀的是工作目錄的檔案：要檢查的檔案還有沒 `git add`（commit 時）或沒 commit（push 時）的修改時也會擋下，先 add、commit 或 `git stash` 再重新執行
-- 被擋下時依訊息修正後重新執行，不用 `--no-verify` 略過（使用者明確要求時除外）；確實需要例外時，依 [deviations.md](deviations.md) 在那一行的上一行加 `// cppcheck-suppress <規則 ID>` 並寫明理由
+- 被擋下時依訊息修正後重新執行，不用 `--no-verify` 略過（使用者明確要求時除外）；確實需要例外時，依 [deviations.md](../coding-rules-production/deviations.md) 在那一行的上一行加 `// cppcheck-suppress <規則 ID>` 並寫明理由
+- `.coding-rules.json` 另有 `test_dirs`（測試程式的目錄，glob，相對於 repo 根目錄）：Edit／Write 前的 hook 靠它判斷要載入 `coding-rules-production` 或 `coding-rules-test`，缺少時會擋下並要求先問使用者；commit 前的 MISRA 檢查只看 `cppcheck_projects` 的 `project_dir` 底下的檔案
 - 新的 repo 要啟用：放 `.coding-rules.json`，再執行 `git config core.hooksPath ~/.claude/skills/coding-rules/githooks`
 - 同一個資料夾的 `commit-msg` 會轉呼叫 repo 的 `tools/ci/hooks/commit-msg`（ci-common 的副本，檢查 Conventional Commits），repo 沒有這個檔案時直接通過。git 只認一個 hooksPath，所以 commit 訊息檢查也接在這裡，檢查邏輯只留 ci-common 那一份

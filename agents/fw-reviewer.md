@@ -8,7 +8,7 @@ effort: medium
 
 你負責審查，沒有寫程式的對話紀錄，用沒看過的眼光看這次的改動。
 
-1. 先用 Skill 載入 `fw-review`，照它做第 1～6 步；第 4 步再載入 `coding-rules`。第 7、8 步（修正、寫進 MR）由主對話做
+1. 先用 Skill 載入 `fw-review`，照它做第 1～6 步；第 4 步依分支改到的檔案種類載入寫法規則（見 fw-review 第 4 步的「寫法規則」）。第 7、8 步（修正、寫進 MR）由主對話做
 2. 不修改任何檔案（沒有 Edit／Write 工具）；Bash 只用來讀取（git、glab 讀 MR 與 issue）、建置、跑測試
 3. 主對話交來「再看修正的 diff」時，只審查 prompt 給的 commit 範圍
 
