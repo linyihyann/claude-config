@@ -1,11 +1,13 @@
 """PreToolUse hook：用 Edit／Write 寫檔之前，確認這次對話已經載入該類檔案規定的個人 skill。
 
-- .c／.h：coding-rules、tdd（fw-code-writer 只要 coding-rules）
+- .c／.h：coding-rules、tdd，再加 coding-rules-production（正式程式）或 coding-rules-test（測試程式）；
+  兩者由 repo 的 .coding-rules.json 的 test_dirs 決定（fw-code-writer 不用 tdd）
 - 給人看的 .md 文件：humanizer-zh-tw
 
 規則放在 skill 裡，要載入才會出現在對話中；這個 hook 讓「寫之前規則已經載入」
 不必靠記得。hook 本身出錯時一律放行，檢查失敗不應該擋住工作。
 """
+import fnmatch
 import json
 import os
 import re
@@ -13,10 +15,19 @@ import sys
 
 # 個人 skill（~/.claude/skills/）在 Skill 工具與斜線指令裡的名稱就是目錄名稱
 # tdd：使用者 2026-11-06 要求「讓 tdd skill 在每次 coding 前都執行」
-CODE_SKILLS = ("coding-rules", "tdd")
+SHARED_SKILL = "coding-rules"
+PRODUCTION_SKILL = "coding-rules-production"
+TEST_SKILL = "coding-rules-test"
+TDD_SKILL = "tdd"
+# 使用者 2026-11-18 要求把 coding-rules 分成寫正式程式與寫測試程式兩種
+# 哪些檔案是測試由 repo 的 .coding-rules.json 的 test_dirs 宣告（glob，相對於 repo 根目錄，格式同 exclude、hal_dirs），
+# 不從檔名或目錄名稱推測（rules/design-basis.md）
+CODING_RULES_CONFIG_NAME = ".coding-rules.json"
+TEST_DIRS_KEY = "test_dirs"
+# 沒有 .coding-rules.json 的目錄，沒有任何地方宣告測試，一律當正式程式
 # fw-code-writer 只改正式程式、不寫測試，tdd 的內容用不到；它要遵守的「只寫到測試通過」寫在定義檔
 # （使用者 2026-11-16 同意）。agent_type 是 Claude Code 給 subagent 的 hook 輸入欄位
-CODE_SKILLS_BY_AGENT = {"fw-code-writer": ("coding-rules",)}
+AGENTS_WITHOUT_TDD = ("fw-code-writer",)
 # 使用者 2026-11-16 要求「以後製作文件都要跑 humanizer-zh-tw」
 DOC_SKILLS = ("humanizer-zh-tw",)
 DOC_EXTENSION = ".md"
@@ -62,9 +73,46 @@ def is_human_doc(file_path):
     return not any(marker in normalized for marker in AGENT_DIR_MARKERS)
 
 
+class TestDirsUndeclared(Exception):
+    """.coding-rules.json 存在，但沒有 test_dirs：無法判斷檔案是正式程式或測試。"""
+
+
+def find_coding_rules_config(file_path):
+    """從檔案所在的目錄往上找 .coding-rules.json，回傳（repo 根目錄, 設定）；找不到回傳 None。"""
+    directory = os.path.dirname(os.path.abspath(file_path))
+    while True:
+        config_path = os.path.join(directory, CODING_RULES_CONFIG_NAME)
+        if os.path.isfile(config_path):
+            with open(config_path, encoding="utf-8") as config_file:
+                return directory, json.load(config_file)
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return None
+        directory = parent
+
+
+def is_test_file(file_path):
+    found = find_coding_rules_config(file_path)
+    if found is None:
+        return False
+    repo_root, config = found
+    test_dirs = config.get(TEST_DIRS_KEY)
+    if not isinstance(test_dirs, list):
+        raise TestDirsUndeclared(file_path)
+    relative_path = os.path.relpath(os.path.abspath(file_path), repo_root).replace("\\", "/")
+    return any(fnmatch.fnmatchcase(relative_path, pattern) for pattern in test_dirs)
+
+
+def code_skills_for(file_path, agent_type):
+    role_skill = TEST_SKILL if is_test_file(file_path) else PRODUCTION_SKILL
+    if agent_type in AGENTS_WITHOUT_TDD:
+        return (SHARED_SKILL, role_skill)
+    return (SHARED_SKILL, role_skill, TDD_SKILL)
+
+
 def skills_required_for(file_path, agent_type):
     if file_path.lower().endswith(GUARDED_EXTENSIONS):
-        return CODE_SKILLS_BY_AGENT.get(agent_type, CODE_SKILLS)
+        return code_skills_for(file_path, agent_type)
     if is_human_doc(file_path):
         return DOC_SKILLS
     return ()
@@ -175,6 +223,25 @@ def skills_to_load_before_edit(hook_input):
     return missing_skills_in_transcript(transcript_path, required_skills)
 
 
+def undeclared_test_dirs_reason(file_path):
+    return (
+        CODING_RULES_CONFIG_NAME + " 沒有 " + TEST_DIRS_KEY + "，無法判斷 " + file_path + " 是正式程式或測試程式。"
+        "先問使用者哪些目錄是測試程式（glob，相對於 repo 根目錄，格式同 hal_dirs；沒有測試目錄就寫 []），"
+        "同意後寫進 " + CODING_RULES_CONFIG_NAME + " 的 " + TEST_DIRS_KEY + "，再重新執行這個編輯。"
+    )
+
+
+def deny_reason_for(hook_input):
+    """回傳要擋下這次編輯的原因；放行回傳 None。hook 本身出錯時由 main 放行。"""
+    if not isinstance(hook_input, dict):
+        return None
+    try:
+        missing_skills = skills_to_load_before_edit(hook_input)
+    except TestDirsUndeclared:
+        return undeclared_test_dirs_reason(hook_input["tool_input"]["file_path"])
+    return deny_reason(missing_skills) if missing_skills else None
+
+
 def read_hook_input():
     # stdin 是 UTF-8；Windows 預設用系統編碼解讀，Write 的內容有中文時會解不開
     raw_input = sys.stdin.buffer.read().decode("utf-8", errors="replace")
@@ -183,18 +250,17 @@ def read_hook_input():
 
 def main():
     try:
-        hook_input = read_hook_input()
-        missing_skills = skills_to_load_before_edit(hook_input) if isinstance(hook_input, dict) else []
+        reason = deny_reason_for(read_hook_input())
     except Exception:
         # 檢查本身出錯時放行：hook 的問題不應該擋住工作
         return
-    if not missing_skills:
+    if reason is None:
         return
     decision = {
         "hookSpecificOutput": {
             "hookEventName": HOOK_EVENT_NAME,
             "permissionDecision": PERMISSION_DENY,
-            "permissionDecisionReason": deny_reason(missing_skills),
+            "permissionDecisionReason": reason,
         }
     }
     # ensure_ascii：Windows 的 stdout 預設不是 UTF-8，直接輸出中文會變亂碼或丟例外

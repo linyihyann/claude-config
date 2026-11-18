@@ -22,7 +22,13 @@ def skill_tool_record(skill_name):
 
 
 AGENT_ID = "a1b2c3d4"
-CODE_SKILL_NAMES = ["coding-rules", "tdd"]
+PRODUCTION_SKILL_NAMES = ["coding-rules", "coding-rules-production", "tdd"]
+TEST_SKILL_NAMES = ["coding-rules", "coding-rules-test", "tdd"]
+CODE_SKILL_NAMES = PRODUCTION_SKILL_NAMES
+CONFIG_NAME = ".coding-rules.json"
+PRODUCTION_RELATIVE_PATH = os.path.join("V3", "Core", "Src", "mqtt.c")
+TEST_RELATIVE_PATH = os.path.join("tools", "test", "tests", "test_mqtt.c")
+TEST_DIRS = ["tools/test/**"]
 
 
 def write_transcript(path, loaded_skills):
@@ -76,6 +82,26 @@ class RequireSkillsHookTest(unittest.TestCase):
         output = result.stdout.decode("utf-8").strip()
         return json.loads(output) if output else None
 
+    def make_repo(self, config):
+        """建立只有 .coding-rules.json 的 repo；config 為 None 時不放設定檔。回傳 repo 根目錄。"""
+        repo = tempfile.TemporaryDirectory()
+        self.addCleanup(repo.cleanup)
+        if config is not None:
+            with open(os.path.join(repo.name, CONFIG_NAME), "w", encoding="utf-8") as config_file:
+                json.dump(config, config_file)
+        return repo.name
+
+    def run_agent_hook(self, file_path, agent_type, loaded_skills):
+        session_dir = self.make_session_dir()
+        main_path = os.path.join(session_dir, "session.jsonl")
+        write_transcript(main_path, [])
+        subagent_path = os.path.join(session_dir, "session", "subagents", "agent-" + AGENT_ID + ".jsonl")
+        write_transcript(subagent_path, loaded_skills)
+        hook_input = edit_hook_input(file_path, main_path)
+        hook_input["agent_id"] = AGENT_ID
+        hook_input["agent_type"] = agent_type
+        return self.run_hook_with_input(hook_input)
+
     def assert_denied_for(self, decision, skill_name):
         self.assertIsNotNone(decision)
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -116,7 +142,7 @@ class RequireSkillsHookTest(unittest.TestCase):
         self.assertIn("tdd", decision["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_c_file_with_only_coding_skills_is_allowed(self):
-        self.assertIsNone(self.run_hook(C_PATH, ["coding-rules", "tdd"]))
+        self.assertIsNone(self.run_hook(C_PATH, PRODUCTION_SKILL_NAMES))
 
     def test_subagent_that_loaded_skills_is_allowed_even_if_main_did_not(self):
         self.assertIsNone(self.run_subagent_hook(main_skills=[], subagent_skills=CODE_SKILL_NAMES))
@@ -144,8 +170,8 @@ class RequireSkillsHookTest(unittest.TestCase):
         hook_input["agent_type"] = agent_type
         return self.run_hook_with_input(hook_input)
 
-    def test_code_writer_needs_only_coding_rules(self):
-        self.assertIsNone(self.run_typed_subagent_hook("fw-code-writer", ["coding-rules"]))
+    def test_code_writer_needs_only_coding_rules_and_production(self):
+        self.assertIsNone(self.run_typed_subagent_hook("fw-code-writer", ["coding-rules", "coding-rules-production"]))
 
     def test_code_writer_without_coding_rules_is_denied(self):
         self.assert_denied_for(self.run_typed_subagent_hook("fw-code-writer", []), "coding-rules")
@@ -156,6 +182,69 @@ class RequireSkillsHookTest(unittest.TestCase):
     def test_missing_subagent_transcript_falls_back_to_transcript_path(self):
         decision = self.run_subagent_hook(main_skills=[], subagent_skills=None)
         self.assert_denied_for(decision, "coding-rules")
+
+    def test_production_file_without_production_skill_is_denied(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        decision = self.run_hook(os.path.join(repo, PRODUCTION_RELATIVE_PATH), ["coding-rules", "tdd"])
+        self.assert_denied_for(decision, "coding-rules-production")
+
+    def test_production_file_does_not_accept_test_skill_instead(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        decision = self.run_hook(os.path.join(repo, PRODUCTION_RELATIVE_PATH), TEST_SKILL_NAMES)
+        self.assert_denied_for(decision, "coding-rules-production")
+
+    def test_production_file_with_production_skills_is_allowed(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        self.assertIsNone(self.run_hook(os.path.join(repo, PRODUCTION_RELATIVE_PATH), PRODUCTION_SKILL_NAMES))
+
+    def test_test_file_without_test_skill_is_denied(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        decision = self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), ["coding-rules", "tdd"])
+        self.assert_denied_for(decision, "coding-rules-test")
+        self.assertNotIn("coding-rules-production", decision["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_test_file_does_not_accept_production_skill_instead(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        decision = self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), PRODUCTION_SKILL_NAMES)
+        self.assert_denied_for(decision, "coding-rules-test")
+
+    def test_test_file_with_test_skills_is_allowed(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        self.assertIsNone(self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), TEST_SKILL_NAMES))
+
+    def test_config_is_found_from_a_nested_directory(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        nested_test_file = os.path.join(repo, "tools", "test", "tests", "deep", "inner", "test_x.c")
+        self.assert_denied_for(self.run_hook(nested_test_file, ["coding-rules", "tdd"]), "coding-rules-test")
+
+    def test_config_without_test_dirs_asks_the_user_instead_of_guessing(self):
+        repo = self.make_repo({"hal_dirs": []})
+        for relative_path in (PRODUCTION_RELATIVE_PATH, TEST_RELATIVE_PATH):
+            with self.subTest(path=relative_path):
+                decision = self.run_hook(os.path.join(repo, relative_path), PRODUCTION_SKILL_NAMES + TEST_SKILL_NAMES)
+                self.assertIsNotNone(decision)
+                self.assertIn("test_dirs", decision["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_empty_test_dirs_means_every_file_is_production(self):
+        repo = self.make_repo({"test_dirs": []})
+        self.assertIsNone(self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), PRODUCTION_SKILL_NAMES))
+
+    def test_file_without_any_config_is_production(self):
+        repo = self.make_repo(None)
+        self.assertIsNone(self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), PRODUCTION_SKILL_NAMES))
+        self.assert_denied_for(self.run_hook(os.path.join(repo, TEST_RELATIVE_PATH), []), "coding-rules-production")
+
+    def test_test_writer_on_test_file_needs_coding_rules_test_and_tdd(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        test_file = os.path.join(repo, TEST_RELATIVE_PATH)
+        self.assertIsNone(self.run_agent_hook(test_file, "fw-test-writer", TEST_SKILL_NAMES))
+        self.assert_denied_for(self.run_agent_hook(test_file, "fw-test-writer", ["coding-rules", "coding-rules-test"]), "tdd")
+
+    def test_code_writer_on_production_file_does_not_need_tdd(self):
+        repo = self.make_repo({"test_dirs": TEST_DIRS})
+        production_file = os.path.join(repo, PRODUCTION_RELATIVE_PATH)
+        self.assertIsNone(self.run_agent_hook(production_file, "fw-code-writer", ["coding-rules", "coding-rules-production"]))
+        self.assert_denied_for(self.run_agent_hook(production_file, "fw-code-writer", ["coding-rules"]), "coding-rules-production")
 
 
 if __name__ == "__main__":
