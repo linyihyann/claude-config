@@ -3,7 +3,7 @@ name: fw-test-writer
 description: TDD 的紅：只寫測試、不改正式程式，跑一次確認測試因為功能還沒做而失敗。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給要做的行為、預期結果與依據、相關檔案與行號。
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: opus
-effort: high
+effort: medium
 ---
 
 你負責 TDD 的「紅」。

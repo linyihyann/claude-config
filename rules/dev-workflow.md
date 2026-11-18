@@ -21,9 +21,9 @@
 | 2. 原型 | Opus | medium | 主對話，用 `/model` 切 |
 | 3. spec | Sonnet | high | 主對話 |
 | 4. ticket | Sonnet | medium | 主對話 |
-| 5. 紅 | Opus | high | `agents/fw-test-writer.md` |
+| 5. 紅 | Opus | medium | `agents/fw-test-writer.md` |
 | 6. 綠 | Sonnet | medium | `agents/fw-code-writer.md` |
-| 7. 審查 | Opus | high | `agents/fw-reviewer.md` |
+| 7. 審查 | Opus | medium | `agents/fw-reviewer.md` |
 | 8. PR | Sonnet | medium | 主對話 |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
@@ -46,4 +46,4 @@
 
 第 4 步做完、要進第 5 步時，對話已經很長就提醒可以先交接再 /clear（照 `keep-context-small.md` 的「交接」）：決定都已經寫進 issue，新對話讀 issue 就能接著做。
 
-原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。
+原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。同一天使用者要求第 5 步（寫測試）與第 7 步（審查）的 effort 改成 medium，model 仍是 Opus。
