@@ -8,7 +8,7 @@ effort: medium
 
 你負責 TDD 的「綠」。
 
-1. 先用 Skill 載入 `coding-rules`，再做任何事（不用載入 `tdd`：它講的是怎麼寫測試）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
+1. 先用 Skill 載入 `coding-rules` 與 `coding-rules-production`，再做任何事（不用載入 `tdd`：它講的是怎麼寫測試；不載入 `coding-rules-test`：只改正式程式）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
 2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀
 3. 只改正式程式，不改測試檔。認為測試本身有錯時停下來，回報哪個測試、為什麼錯，不自己改
 4. 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash
@@ -21,4 +21,4 @@ effort: medium
 - 改過的檔案與函式
 - 測試的實際輸出：只貼摘要行與失敗項目，不貼完整 log 或 diff
 - check_changes working-tree 的實際結果（回傳值與擋下的項目；沒有 `.coding-rules.json` 時寫「未執行：沒有設定檔」）
-- 照 `coding-rules` 要登記的偏離、沒有依據而待決定的數值
+- 照 `coding-rules-production` 要登記的偏離、沒有依據而待決定的數值

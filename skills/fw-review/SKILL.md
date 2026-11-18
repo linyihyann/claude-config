@@ -27,9 +27,10 @@ description: 開 MR 前審查韌體分支的改動（邏輯錯誤、設計依據
 
 - `target_branch`：MR 的目標分支，審查範圍的起點。使用者另外指定時以指定的為準（只用這一次，不寫回）
 - `hal_dirs`：HAL 層的目錄（glob），檢查邏輯層有沒有直接碰硬體時用
+- `test_dirs`：測試程式的目錄（glob），第 4 步決定每個檔案用哪一份寫法規則審查
 - `exclude`：廠商產生的程式，不審查
 
-`target_branch` 或 `hal_dirs` 缺少時，停下來回報，不從 git 歷史、分支名稱或目錄名稱推測；使用者同意後寫進 `.coding-rules.json`，列為這個分支要 commit 的改動。沒有 `.coding-rules.json`，表示專案還沒宣告套用 coding-rules，回報並問要不要建立。
+`target_branch`、`hal_dirs` 或 `test_dirs` 缺少時，停下來回報，不從 git 歷史、分支名稱或目錄名稱推測；使用者同意後寫進 `.coding-rules.json`，列為這個分支要 commit 的改動。沒有 `.coding-rules.json`，表示專案還沒宣告套用 coding-rules，回報並問要不要建立。
 
 ## 2. 決定審查範圍
 
@@ -58,7 +59,12 @@ glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...`、`glab issu
 - **是不是回推**：從內容的特徵推測（看向量表位址判斷檔案對不對、看檔案大小猜類型）、資料用在它規定以外的用途、同一個判斷加了第二套依據的「保險」檢查
 - **邏輯層有沒有直接碰硬體**：`hal_dirs` 以外的檔案直接存取暫存器或呼叫廠商 SDK。只檢查 `.coding-rules.json` 的 `cppcheck_projects` 裡 `project_dir` 底下的檔案（和 `tools/check_changes.py` 同一個依據）：主機端測試的假 HAL（例如 `tools/test/fake/`）不是韌體的邏輯層
 - **和已經決定的事項衝突**：code-review 回報的項目和 repo 的 `docs/` 裡已決定、寫明原因的設計衝突（例如「沒有 metadata 的 bank 不啟動」）時，不列為必須修正，寫出那份文件的章節
-- **寫法規則**：用 Skill 載入 `coding-rules`，再讀它「特定情況的規則」列的六份檔案，對範圍內新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數、變數名稱、註解。只看改到的地方（照 coding-rules 開頭的「新舊程式碼的範圍」）
+- **寫法規則**：依範圍內改到的檔案種類載入（種類由 `test_dirs` 決定，不從檔名推測），只看改到的地方（照 `coding-rules` 開頭的「新舊程式碼的範圍」）：
+  - 一律用 Skill 載入 `coding-rules`（共用：命名、註解、格式）
+  - 有正式程式（不在 `test_dirs` 的 `.c`／`.h`）：再載入 `coding-rules-production`，並讀它「特定情況的規則」列的六份檔案。對新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數
+  - 有測試程式（在 `test_dirs` 的檔案）：再載入 `coding-rules-test`，只用它審查測試檔；不用 `coding-rules-production` 的規則審查測試（例如預期值寫字面數字不算違反 `#define` 常數）
+  - 兩種都有時三份都載入，各自只用在對應的檔案
+  - 共用規則的檢查：變數名稱、註解
 
 ## 5. 對照 spec
 

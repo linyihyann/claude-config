@@ -20,4 +20,4 @@ HAL_FLASH_Program_fake.return_val = HAL_ERROR;
 TEST_ASSERT_EQUAL(BANK_ERR_WRITE, BANK_commit(&image));
 ```
 
-邏輯層要能接上假的 HAL 層，前提是它不直接碰硬體（`coding-rules`「碰硬體的程式只放 HAL 層」）。做不到時回報是哪段程式直接碰了硬體。
+邏輯層要能接上假的 HAL 層，前提是它不直接碰硬體（`coding-rules-production`「碰硬體的程式只放 HAL 層」）。做不到時回報是哪段程式直接碰了硬體。

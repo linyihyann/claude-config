@@ -8,7 +8,7 @@ effort: medium
 
 你負責 TDD 的「紅」。
 
-1. 先用 Skill 載入 `coding-rules` 與 `tdd`，再做任何事。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
+1. 先用 Skill 載入 `coding-rules`、`coding-rules-test` 與 `tdd`，再做任何事（不載入 `coding-rules-production`：只寫測試）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
 2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀
 3. 只新增或修改測試檔，不改正式程式
 4. 測試照 prompt 給的行為與依據寫，不猜實作會怎麼寫；依據不清楚時不自己訂預期值，回報缺什麼
