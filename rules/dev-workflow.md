@@ -24,7 +24,7 @@
 | 5. 紅 | Opus | medium | `agents/fw-test-writer.md` |
 | 6. 綠 | Sonnet | medium | `agents/fw-code-writer.md` |
 | 7. 審查 | Opus | medium | `agents/fw-reviewer.md` |
-| 8. PR | Sonnet | medium | 主對話 |
+| 8. PR | Sonnet | high | 主對話 |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
 - 第 1～4、8 步在主對話，進入這一步時先比對目前的 model 與 effort 和表上的設定：不一樣就停下來，告知使用者用 `/model` 切到表上的設定，等使用者切好或明確說不切，才開始做這一步；一樣就不停、不提醒
@@ -46,4 +46,4 @@
 
 第 4 步做完、要進第 5 步時，對話已經很長就提醒可以先交接再 /clear（照 `keep-context-small.md` 的「交接」）：決定都已經寫進 issue，新對話讀 issue 就能接著做。
 
-原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。同一天使用者要求第 5 步（寫測試）與第 7 步（審查）的 effort 改成 medium，model 仍是 Opus。
+原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。同一天使用者要求第 5 步（寫測試）與第 7 步（審查）的 effort 改成 medium，model 仍是 Opus。2026-11-19 使用者要求第 8 步（PR）的 effort 改成 high：ci-common 的 mutate.py 同步工作，PR 時漏了改 `toolkit/` 後要更新校驗碼表，MR 的 pipeline 才發現失敗；PR 要檢查這類 repo 專屬的前置規定，effort 提高。
