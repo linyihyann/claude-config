@@ -8,7 +8,7 @@
 4. ticket：`to-tickets`，草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）
 5. 紅：`fw-test-writer`。prompt 的預期結果與依據引用 issue 的內容
 6. 綠：`fw-code-writer`
-7. 審查：`fw-reviewer`。有必須修正的項目時，用 SendMessage 交回第 5 或第 6 步原本的 subagent 修，修完請審查再看修正的 diff；沒有必須修正才往下
+7. 審查：`fw-reviewer`。有必須修正的項目時，開新的 `fw-test-writer`（缺測試，先紅）或 `fw-code-writer`（再綠）修，不用 SendMessage 接回原本的，修完請審查再看修正的 diff；沒有必須修正才往下
 8. PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，描述寫 `Closes #N`
 
 第 5～8 步的分工見 `coding-rules-skill.md`。

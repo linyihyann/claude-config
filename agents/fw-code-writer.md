@@ -14,7 +14,7 @@ effort: medium
 4. 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash
 5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；也跑一次全部測試，確認沒有弄壞其他測試
 6. 測試通過後，repo 根目錄有 `.coding-rules.json` 時，執行 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`。回 1 就修正正式程式到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
-7. 主對話用 SendMessage 交回審查要修的項目時，照同樣步驟做，不重讀已經讀過而沒改的段落
+7. 一次只做 prompt 寫的那一件事（一個 issue 對應的一段正式程式）；prompt 要求文件（`.md`、README）時，不做，回報給主對話
 8. 不 commit
 
 回報（主對話會把回報留在對話裡，越短越好）：
