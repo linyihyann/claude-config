@@ -1,6 +1,6 @@
-# glab（GitLab CLI）注意事項
+# glab 與 git 在這台電腦的注意事項
 
-用 glab 開 MR、合併 MR、查 pipeline 前先讀這份。內部 GitLab 是 `10.10.2.6`，版本 14.6.1-ee。
+用 glab 開 MR、合併 MR、查 pipeline 前先讀這份；Git Bash 與 git 身分的設定也寫在這裡。內部 GitLab 是 `10.10.2.6`，版本 14.6.1-ee。
 
 ## 環境
 
@@ -9,19 +9,28 @@
 - 已用 `louis` 登入 `10.10.2.6`，token 存在 Windows 認證管理員。git 走 ssh，API 走 https
 - `10.10.2.6` 要保持 `skip_tls_verify: "true"`：憑證的 SAN 只有 `rdgitlab.com`、沒有 IP，這台電腦也沒有權限改 `hosts`。設定指令：`glab config set skip_tls_verify true --host 10.10.2.6`
 
-## 指令
+## 路徑
 
 - `glab api` 的路徑前面不加斜線：`glab api user` 可以，`glab api /user` 會回 404
-- ci-common 用 `glab mr ...` 會回 404，改用 `glab api projects/130/merge_requests/...`；`glab issue ...`、`glab label ...` 也一樣（2026-11-09 實測），改用 `glab api projects/130/issues...`、`glab api projects/130/labels...`
-- 其他 repo 可以用 `projects/:id/...` 代表目前的 repo，例如取 job 的 log 與 artifact：`glab api "projects/:id/jobs/<id>/trace"`、`glab api "projects/:id/jobs/<id>/artifacts"`
-- 查 MR 能不能合併：用 `glab api projects/<id>/merge_requests/<iid>` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
+- 一般 repo 用 `projects/:id/...` 代表目前的 repo，下面的指令都這樣寫
+- ci-common（project id 130）不能用 `:id`：在它的 clone 裡執行 `glab api "projects/:id"` 會回 `Unable to expand placeholder in path: 404 Not Found`（2026-11-19 實測）。下面的指令在 ci-common 一律把 `:id` 換成 `130`
+- ci-common 用 `glab mr ...` 也會回 404（2026-11-09 實測），`glab issue ...`、`glab label ...` 一樣，改用 `glab api projects/130/merge_requests/...`、`glab api projects/130/issues...`、`glab api projects/130/labels...`
 - GitLab 14.6 的 protected_branches 不支援用 PATCH 改 `allowed_to_push`，要先 DELETE 再 POST
+
+## MR
+
+- 查能不能合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
+- 設定 pipeline 通過後自動合併，並在合併後刪來源分支：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f merge_when_pipeline_succeeds=true -f should_remove_source_branch=true`。pipeline 沒通過時 GitLab 不會合併
+- repo 沒有 CI 時直接合併：同一個路徑，不帶 `merge_when_pipeline_succeeds`
+
+## Job 與 pipeline
+
+- 查以前成功的 job（用來比對跑的時間）：`glab api "projects/:id/jobs?scope[]=success"`
+- job 的 log 與 artifact：`glab api "projects/:id/jobs/<id>/trace"`、`glab api "projects/:id/jobs/<id>/artifacts"`
+- 取消、重跑一個 job：`glab api -X POST "projects/:id/jobs/<id>/cancel"`、`glab api -X POST "projects/:id/jobs/<id>/retry"`
+- 取消、重跑整條 pipeline：`glab api -X POST "projects/:id/pipelines/<id>/cancel"`、`glab api -X POST "projects/:id/pipelines/<id>/retry"`
 
 ## Git Bash
 
 - MSYS 的路徑轉換會把 `git show rev:path` 的冒號弄壞，前面加 `export MSYS_NO_PATHCONV=1`
 - 新 clone 的 repo 沒有 git 身分，要在 repo 裡設 `user.name=Louis`、`user.email=louis.lin@cubelec.com`（GitLab 帳號的 email）
-
-## CI runner
-
-- `build-pc-d182-ci-common`（id 5，tag `d182`），共用範本在 `ci/ci-common`

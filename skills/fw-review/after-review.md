@@ -15,6 +15,8 @@
 
 glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...` 會回 404，改用 `glab api`）。
 
+MR 描述的「改動說明」「Evidence」「Merge Danger」照 `pr` skill 的「韌體專案的補充」寫；這個步驟只負責審查紀錄那一段。
+
 紀錄的格式以 repo 裡的 `.gitlab/merge_request_templates/fw-review.md` 為準。repo 沒有這個檔案時，問使用者要不要從這個 skill 目錄的 `mr-template.md` 複製過去（同意後列為這個分支要 commit 的改動），不另外寫一套格式。
 
 1. 先 push 分支，確認 `git rev-parse HEAD` 和遠端分支一致：紀錄的 SHA 要是 MR 上看得到的 commit
@@ -33,5 +35,7 @@ glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...` 會回 404�
 - 還有沒修的「必須修正」
 - 有「需人工對照手冊」的項目
 - 「沒有審到的部分」裡有要在硬體上確認的驗收條件
+
+這些項目同時寫進 MR 描述的 Merge Danger，並說明為什麼沒設定自動合併。
 
 都沒有時，照 `rules/auto-commit-push-mr.md` 設定通過後自動合併；「建議修正」寫進紀錄與回覆，不擋合併。

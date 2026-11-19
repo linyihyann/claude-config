@@ -1,6 +1,17 @@
 ## 改動說明
 
-<!-- 這個 MR 改了什麼、為什麼 -->
+<!-- 這個 MR 改了什麼、為什麼；每個要完成的 issue 一行 Closes #N。三個欄位的填法見 pr skill 的「韌體專案的補充」 -->
+
+## Evidence
+
+- **Before:** <失敗的測試名稱與輸出>
+  **After:** <通過的輸出；repo 前置檢查的實際輸出>
+
+## Merge Danger
+
+**Door:** <單向或雙向>
+
+**Blast Radius:** <一個詞>
 
 <!-- fw-review:start -->
 ## 審查紀錄（fw-review）
