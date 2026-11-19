@@ -12,6 +12,7 @@
 - PR 的時機：下面全部成立才 commit、push、開 MR，一件工作只做一次
   - 測試都通過（看寫正式程式的 subagent 回報的實際輸出）；沒改 `.c`／`.h` 的工作免這項與下一項
   - `fw-review` 跑完，必須修正都修好；修完後請審查的 subagent 再看修正的 diff，因為 MR 描述寫的審查 commit SHA 要和最後的程式一致
+  - repo 的前置檢查都跑過、沒有失敗：repo 有 `docs/agents/pr-checklist.md` 就逐項執行，每項的實際輸出寫進回覆，失敗的修好再開；沒有清單的 repo，讀 `.gitlab-ci.yml` 與它 include 的範本，列出 check／verify／lint 階段本機跑得了的 job 先跑過，並在回覆建議補清單。跑不了的項目寫「未跑」與原因，不寫成通過
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 不在下面情況開 PR：每做完一筆 commit 就開、審查還沒跑完或要修的還沒修完就開（自動合併可能在修正推上去前合併舊版）
   - 審查留下需人工對照手冊、要在硬體上確認的項目時，仍照時機開 MR，但不設定自動合併，把這些項目寫進 MR 描述與回覆
@@ -54,4 +55,4 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 
 刪除方式：本機用 `git branch -d`（不用 `-D`，沒合併時 git 會拒絕），remote 用 `git push origin --delete <分支>`。有任何一項不符合就不刪，在回覆裡寫出那個分支還有哪些 commit 沒進目標分支。刪了哪些分支寫在回覆裡。
 
-原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 時設定通過後自動合併。
+原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 時設定通過後自動合併。2026-11-19 ci-common 改 `toolkit/` 後漏更新校驗碼表，MR 的 pipeline 才失敗；CI 的檢查多半本機跑得了，所以開 MR 前先照 repo 的前置檢查清單跑過。
