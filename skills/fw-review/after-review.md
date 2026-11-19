@@ -4,7 +4,7 @@
 
 ## 7. 修正
 
-要修的項目：使用者執行 `/fw-review` 時由使用者選；自動執行時是全部的「必須修正」。主對話交給寫程式的 subagent（分工見 `rules/coding-rules-skill.md`；審查要修的項目用 SendMessage 交回原本的 subagent）：
+要修的項目：使用者執行 `/fw-review` 時由使用者選；自動執行時是全部的「必須修正」。主對話交給寫程式的 subagent（分工見 `rules/coding-rules-skill.md`；審查要修的項目開新的 subagent，不用 SendMessage 接回原本的）：
 
 - 邏輯錯誤與缺測試的項目，先交給寫測試的 subagent 寫能重現問題、目前會失敗的測試（coding-rules「修 bug 先寫能重現的測試」），再交給寫正式程式的 subagent 修
 - 修完並 commit 後，用新的審查 subagent 回到第 2 步，只審新的 commit
