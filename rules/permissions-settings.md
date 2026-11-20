@@ -17,7 +17,7 @@
   - `Read(//c/GitLab-Runner/config.toml*)`：runner 的 token，備份檔 `config.toml.bak*` 裡也有，所以用 `*` 一起擋
   - Windows 的絕對路徑要寫成 `//c/...`；`//C:/...`、`C:\\...` 都比對不到（2026-11-16 在 D182 實測）。同一條規則也會擋住 shell 的 `cat`
 - `autoMode.environment`：寫明 10.10.2.6 的 GitLab、`D:\claude-config`、`D:\handoff`、`D:\references`、`D:\01. Project` 是信任的位置，以及 D182 同時是 CI runner 主機
-- `autoMode.allow`：用 `glab api` 取消、retry 卡住的 job 和 pipeline（依 `auto-commit-push-mr.md` 的「卡住的 CI job」與 `references/stuck-ci-jobs.md`）；開 MR、合併 MR、設定通過後自動合併（依同一份的授權）
+- `autoMode.allow`：用 `glab api` 取消、retry 卡住的 job 和 pipeline（依 `auto-commit-push-mr.md` 的「卡住的 CI job」與 `references/stuck-ci-jobs.md`）；開 MR、合併 MR、設定通過後自動合併（依同一份的授權）；MR 合併進非預設分支（`AB_Bank`、`LoRa_Collision`）後，用 glab 在已修正的 issue 留言並關閉（GitLab 不會自動關，使用者 2026-11-20 要求加入）
 - `autoMode.soft_deny`：使用者沒有在這次對話要求時，不改 `C:\GitLab-Runner` 底下的設定和服務
 - `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
 
