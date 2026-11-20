@@ -19,6 +19,7 @@
   - 審查還沒跑完、或要修的還沒修完時不開 MR：自動合併可能在修正推上去前合併舊版
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
+- 同時查這個 repo 最近一次排程的 `test:mutation`（指令見 `glab.md` 的「排程的 mutation」）：MR pipeline 不跑 mutation，結論只來自排程。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：使用者 2026-11-20 把 `test:mutation-changed` 從 MR pipeline 拿掉，改由排程檢查；同一天發現三個專案的排程都停著，mutation 已經好幾天沒跑，沒有人察覺
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉，沒有用的分支也直接刪，不用問（條件與做法見 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、已合併或已設定通過後自動合併
 - 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除還有用的分支。這些會改到別人在用的分支，或做了很難復原
