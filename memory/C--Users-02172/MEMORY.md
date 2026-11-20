@@ -1,7 +1,7 @@
 - [Commit 訊息風格](commit-message-style.md) — Conventional Commits 格式，內容簡短扼要、條列重點
 - [回覆用台灣繁體中文](reply-in-taiwan-traditional-chinese.md) — 所有回覆與說明都用台灣繁體中文及台灣用語
 - [台灣用語對照](taiwan-chinese-wording.md) — 中文一律台灣用語，附常見對照（軟體／程式／函式／資料…）；repo 內容與回覆都適用
-- [白話寫法](plain-language-writing.md) — 寫到團隊每個人都看得懂，不用炫的或冷僻的說法
+- [白話寫法](plain-language-writing.md) — 寫到團隊每個人都看得懂；說明要交代做了什麼、為什麼做、成效（2026-11-20）
 - [禁用詞清單](no-ratchet-jargon.md) — 棘輪、坑、閘門、抓到、缺陷、砍、放寬、打包、訊框等不用，寫「它做了什麼」；文件與對話回覆都適用
 - [repo 裡不留 AI 字樣](no-ai-references-in-repos.md) — commit、程式碼、文件都不寫 AI／助理相關字樣
 - [C 程式要符合 MISRA C:2012](misra-c-compliance-required.md) — 交出去前先在本機跑 checks.py lint --misra，新發現要是空的

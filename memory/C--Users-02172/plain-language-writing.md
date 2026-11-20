@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 36fae902-6991-49f7-981d-f9d24ddf84bc
-  modified: 2026-09-07T05:05:48.788Z
+  modified: 2026-11-20T05:33:44.036Z
 ---
 
 Everything I produce should be readable by anyone on the team. Use plain,
@@ -23,3 +23,12 @@ plain wording is not vaguer wording, so do not drop the concrete part number,
 signal name, or version to make a sentence read smoother. Applies to commit
 messages, docs, code comments, and weekly reports. Pairs with
 [[taiwan-chinese-wording]].
+
+**Explanations must cover three things (user, 2026-11-20):** 做了什麼事、為什麼做、
+帶來的成效是什麼 — in plain language the reader can follow without knowing the
+code. Stated after weekly-report lines like 「旋轉計數固定 1～15 → 標頭不再變成明文」
+and 「125K 長度限 6～23 bytes → 不再讀到緩衝區外」 were unclear: they named the
+change in jargon but not the problem it fixed or the benefit. Apply to replies
+that explain a change, weekly-report lines, MR/commit descriptions. Replace
+jargon (旋轉計數、緩衝區、帶碼回覆) with what it does; give a small concrete
+before/after example when the reason is not obvious.
