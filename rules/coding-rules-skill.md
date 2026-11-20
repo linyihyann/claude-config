@@ -6,8 +6,9 @@
 - 新增或修改程式寫法的規則時，寫進這個 skill，不寫在這個檔案
 - 寫程式或改程式之前，也載入 `tdd`（寫正式程式的 `fw-code-writer` 例外：只改正式程式，用不到 tdd 的測試寫法，hook 只檢查 `coding-rules` 與 `coding-rules-production`），照 TDD 的順序做（先寫會失敗的測試，再寫程式讓它通過）；測試做不到的修改，照 `coding-rules` 的「修 bug 先寫能重現的測試」在回覆裡寫出重現步驟和預期結果
 - 寫測試、寫正式程式、`fw-review` 各由一個獨立的 subagent 執行，主對話不自己做；PR（commit、push、開 MR、設定自動合併）由主對話做。三個 subagent 用 `D:\claude-config\agents\`（`~/.claude/agents` 是指向它的 junction）的定義，`subagent_type` 指定名稱；載入哪些 skill、能改哪些檔案、回報格式、model、effort 都寫在定義檔（各步驟的設定見 `dev-workflow.md` 的「每一步的 model 與 effort」），prompt 不重寫，只寫這次的內容
-  - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫要做的行為、預期結果與依據、相關檔案與行號
+  - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫要做的行為、預期結果與依據、相關檔案與行號，以及**情境清單**：主對話先用 Grep 找出這次要改的函式的每個呼叫端，和 issue 驗收條件裡的每個邊界值與失敗路徑，一項一行（呼叫端寫 `檔案:行號` 與走到那裡的條件，例如三桿模式、發給所有桿）。清單上的每一項都要有測試；測試做不到的寫原因
   - 寫正式程式（TDD 的綠）：`fw-code-writer`。prompt 寫要做的行為、測試檔路徑、紅的輸出、相關檔案與行號。它認為測試有錯而停下時，主對話交回 `fw-test-writer` 判斷
+  - 綠之後、審查之前：主對話自己跑 `python tools/test/engine/mutate.py --coverage` 與 `--changed origin/<目標分支>`（只讀不改檔，不用開 subagent）。有測試沒有 mutant、或 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`）時，開新的 `fw-test-writer` 補 mutant 或測試，prompt 寫不符合的 mutant id 與輸出；全部符合才交審查。repo 沒有 `mutate.py` 時寫「未跑」與原因
   - `fw-review`：`fw-reviewer`，做審查的第 1～6 步（包括依改到的檔案種類載入 `coding-rules`、`coding-rules-production`、`coding-rules-test` 檢查工具查不到的寫法規則）；第 7、8 步（修正、寫進 MR）由主對話照 `fw-review/after-review.md` 做。prompt 寫 repo 路徑、分支、目標分支、要完成的 issue；它沒有 Edit／Write，只回報結果，要修的項目由主對話交給寫測試或寫正式程式的 subagent 修（缺測試的交給寫測試的，先紅再綠）
   - 定義檔沒有用 frontmatter 的 `skills` 預先載入：那樣不一定在 transcript 留下 Skill 的呼叫，hook 會擋下 Edit；定義檔改寫成「先用 Skill 載入」
   - 一次呼叫只做一個 issue 的一組測試（或對應的一段正式程式）：同一個 subagent 連續做好幾件事，對話會從約 3.5 萬 tokens 長到 15～20 萬，每一輪都重送。mutant 目錄的修正、跑 mutate 補 kills 另開一次呼叫；文件（`.md`、README）不交給這兩個 subagent，由主對話照 `docs-humanizer.md` 寫
