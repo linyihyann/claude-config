@@ -3,7 +3,7 @@ name: fw-code-writer
 description: TDD 的綠：只改正式程式、不改測試，寫到測試通過。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給要做的行為、測試檔路徑、紅的輸出、相關檔案與行號。
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 model: sonnet
-effort: medium
+effort: high
 ---
 
 你負責 TDD 的「綠」。

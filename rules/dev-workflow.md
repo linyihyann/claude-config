@@ -22,7 +22,7 @@
 | 3. spec | Sonnet | high | 主對話 |
 | 4. ticket | Sonnet | medium | 主對話 |
 | 5. 紅 | Opus | medium | `agents/fw-test-writer.md` |
-| 6. 綠 | Sonnet | medium | `agents/fw-code-writer.md` |
+| 6. 綠 | Sonnet | high | `agents/fw-code-writer.md` |
 | 7. 審查 | Opus | medium | `agents/fw-reviewer.md` |
 | 8. PR | Sonnet | medium | 主對話 |
 
@@ -31,7 +31,7 @@
 - 第 5～7 步用 subagent，model 與 effort 由定義檔自動切換，進入這幾步不用比對、不用提醒
 - 看不出目前的 effort 時，照實說明看不出來，請使用者確認，不當作一樣
 - 第 1 步做完、決定已經交接後，用 /clear 開新對話，再依表上的設定切 model（第 2 步 Opus，第 3、4、8 步 Sonnet）：避免把很長的追問對話用別的 model 重送一遍；沒做原型就直接用 Sonnet，不在同一個對話來回切換
-- 依據：錯誤越上游影響越大，所以追問用 Opus／high；spec 是第 5 步預期結果的唯一依據，轉寫漏掉細節的代價大，所以 effort 用 high；第 6 步的綠只看測試有沒有通過，測試寫弱就沒有人把關，所以第 5 步寫測試用 Opus；第 6 步已有紅的測試擋著，做錯會被發現，Sonnet／medium 夠用；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效
+- 依據：錯誤越上游影響越大，所以追問用 Opus／high；spec 是第 5 步預期結果的唯一依據，轉寫漏掉細節的代價大，所以 effort 用 high；第 6 步的綠只看測試有沒有通過，測試寫弱就沒有人把關，所以第 5 步寫測試用 Opus；第 6 步已有紅的測試擋著，做錯會被發現，所以 model 用 Sonnet；effort 用 high（2026-11-19 使用者要求）；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效
 
 ## 從哪一步開始
 
@@ -46,4 +46,4 @@
 
 第 4 步做完、要進第 5 步時，對話已經很長就提醒可以先交接再 /clear（照 `keep-context-small.md` 的「交接」）：決定都已經寫進 issue，新對話讀 issue 就能接著做。
 
-原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。同一天使用者要求第 5 步（寫測試）與第 7 步（審查）的 effort 改成 medium，model 仍是 Opus。2026-11-19 使用者要求第 8 步（PR）的 effort 改成 high：ci-common 的 mutate.py 同步工作，PR 時漏了改 `toolkit/` 後要更新校驗碼表，MR 的 pipeline 才發現失敗；PR 要檢查這類 repo 專屬的前置規定，effort 提高。同一天使用者又要求第 8 步（PR）的 effort 改回 medium，model 仍是 Sonnet。2026-11-20 使用者要求減少紅、綠、審查之間的來回：basestation 專案 9 次審查的退回原因是 issue 沒寫邊界與失敗路徑（#54／#58 回覆丟掉後要不要重開、#41 長度下限）、測試只涵蓋 prompt 寫到的情境（`hold_reply_for_slot()` 3 個呼叫端只測了兩桿；刪掉 dropped 事件測試仍全過）、建議修正也在同一個 MR 修而多一次再審，所以第 4 步要寫邊界與失敗路徑、第 5 步先列情境清單、第 6 步後先跑 mutate、建議修正預設另開 issue。
+原因：使用者 2026-11-17 確認這個順序並要求寫成 rules。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行。2026-11-18 使用者要求進入主對話的步驟時，model 或 effort 和表上不同要停下來告知切換（原本只寫「提醒」，提醒完會直接往下做，等於沒切）；第 5～7 步由定義檔自動切換，不用提醒。同一天使用者要求第 5 步（寫測試）與第 7 步（審查）的 effort 改成 medium，model 仍是 Opus。2026-11-19 使用者要求第 8 步（PR）的 effort 改成 high：ci-common 的 mutate.py 同步工作，PR 時漏了改 `toolkit/` 後要更新校驗碼表，MR 的 pipeline 才發現失敗；PR 要檢查這類 repo 專屬的前置規定，effort 提高。同一天使用者又要求第 8 步（PR）的 effort 改回 medium，model 仍是 Sonnet。同一天使用者要求第 6 步（綠，`fw-code-writer`）的 effort 由 medium 改成 high，model 仍是 Sonnet。2026-11-20 使用者要求減少紅、綠、審查之間的來回：basestation 專案 9 次審查的退回原因是 issue 沒寫邊界與失敗路徑（#54／#58 回覆丟掉後要不要重開、#41 長度下限）、測試只涵蓋 prompt 寫到的情境（`hold_reply_for_slot()` 3 個呼叫端只測了兩桿；刪掉 dropped 事件測試仍全過）、建議修正也在同一個 MR 修而多一次再審，所以第 4 步要寫邊界與失敗路徑、第 5 步先列情境清單、第 6 步後先跑 mutate、建議修正預設另開 issue。
