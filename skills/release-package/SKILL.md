@@ -52,10 +52,21 @@ Work through these in order. Steps 1-2 are the ones that actually go wrong.
    If a build fails or writes nothing, see *When a project was copied from
    another machine* below.
 
-3. **Dry run:** `release_package.py <project> --check`. Show the user the
+3. **Check the scheduled mutation run.** Merge requests do not run mutation
+   testing (decided 2026-11-20); only the project's scheduled `test:mutation`
+   does, so a release is the last place a missed mutant shows up. Using the
+   commands in `references/glab.md` ("排程的 mutation"), find the latest
+   scheduled pipeline's `test:mutation` job and check that (a) it ran and
+   succeeded, not canceled, and (b) the commit being released is in it:
+   `git merge-base --is-ancestor <release commit> <that pipeline's sha>`.
+   If it never ran, was canceled, failed, or predates the release commit, say
+   so in the reply and ask whether to release anyway. It is a warning, not a
+   gate: do not block the release on it.
+
+4. **Dry run:** `release_package.py <project> --check`. Show the user the
    planned folder and filenames.
 
-4. **Package:** the same command without `--check`, then report the
+5. **Package:** the same command without `--check`, then report the
    verification table it prints.
 
 ## What a release produces
