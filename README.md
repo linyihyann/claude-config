@@ -121,6 +121,8 @@ git commit -m "..."
 git push
 ```
 
+推送後，GitLab 與 GitHub 都要更新，做法見 `rules/claude-config-github-mirror.md`。
+
 另一台：
 
 ```powershell
