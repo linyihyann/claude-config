@@ -17,6 +17,8 @@
 - ci-common 用 `glab mr ...` 也會回 404（2026-11-09 實測），`glab issue ...`、`glab label ...` 一樣，改用 `glab api projects/130/merge_requests/...`、`glab api projects/130/issues...`、`glab api projects/130/labels...`
 - GitLab 14.6 的 protected_branches 不支援用 PATCH 改 `allowed_to_push`，要先 DELETE 再 POST
 
+- 用 Python 處理 glab 輸出的 JSON 時，前面加 `PYTHONIOENCODING=utf-8`（例如 `PYTHONIOENCODING=utf-8 python -c ...`）：Windows 預設 cp950，中文會變亂碼（2026-11-24 實測）
+
 ## MR
 
 - 查能不能合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
