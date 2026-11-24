@@ -34,14 +34,20 @@
 
 ## 排程的 mutation
 
-MR pipeline 不跑 mutation（2026-11-20 決定），只有排程的 `test:mutation` 跑。排程設在各專案的 pipeline schedule，2026-11-20 起是台灣時間每天 18:00（`cron` 為 `0 18 * * *`、`cron_timezone` 為 `Taipei`；GitLab 約在整點後 3 分鐘觸發）。
+MR pipeline 不跑 mutation（2026-11-20 決定），只有排程的 `test:mutation` 跑。排程設在各專案的 pipeline schedule，`cron_timezone` 為 `Taipei`，GitLab 不在 cron 時間當下觸發，而是在 cron 時間之後、排程 worker 下一次醒來時觸發。觀察到整點的 cron 都在 :03 觸發，`cron` 設 :15 時 `next_run_at` 是 :23（推測 worker 每 20 分鐘醒來一次，沒有看到伺服器設定）。2026-11-24 使用者指定的時間（整點，從 17:00 開始，各隔 1、4 小時）：
+
+| 專案 | schedule id | 分支 | `cron`（台灣時間） |
+|---|---|---|---|
+| basestation | 5 | `AB_Bank` | `0 17 * * *`（17:00，約 17:03 觸發） |
+| bootloader | 6 | `AB_Bank` | `0 18 * * *`（18:00） |
+| controller | 7 | `LoRa_Collision` | `0 22 * * *`（22:00） |
 
 - 查排程有沒有啟用、下次執行時間：`glab api "projects/:id/pipeline_schedules"` 的 `active`、`next_run_at`。`active` 是 `false` 時排程不會跑；2026-11-20 發現三個專案的排程都停著，最後一次排程 pipeline 是 11-09
 - 查最近幾次排程 pipeline：`glab api "projects/:id/pipelines?source=schedule&per_page=5"`，看 `status`、`sha`、`created_at`
 - 查那次的 `test:mutation`：`glab api "projects/:id/pipelines/<id>/jobs"`，挑 `name` 是 `test:mutation` 的，看 `status`、`duration`
 - 哪幾個 mutant 不符合：`glab api "projects/:id/jobs/<job id>/trace"`，找 `SURVIVED`、`COLLATERAL`、`TIMEOUT` 開頭的行
 - 某個 commit 有沒有被排程跑過：`git merge-base --is-ancestor <commit> <pipeline 的 sha>`，exit 0 表示那次排程跑的程式碼包含這個 commit
-- 改排程時間：`glab api -X PUT "projects/:id/pipeline_schedules/<id>" -f cron="0 18 * * *" -f cron_timezone="Taipei"`
+- 改排程時間：`glab api -X PUT "projects/:id/pipeline_schedules/<id>" -f cron="15 17 * * *" -f cron_timezone="Taipei"`（`cron` 換成要的時間）
 - 被取消的 `test:mutation` 不算跑過：bootloader 2026-11-04、11-09 的排程在排隊時被取消，沒有任何結論
 
 ## Git Bash
