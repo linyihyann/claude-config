@@ -121,7 +121,7 @@ git commit -m "..."
 git push
 ```
 
-`origin` 有 GitLab 與 GitHub 兩個 push 網址，`git push` 會一次推兩邊。換電腦重新 clone 時要補設第二個網址，合併後的收尾與設定指令見 `rules/claude-config-github-mirror.md`。
+`origin` 有 GitLab 與 GitHub 兩個 push 網址，`git push` 會一次推兩邊。MR 在 GitLab 合併後，執行 `pwsh tools\sync-github.ps1` 讓 GitHub 的 `main` 跟上，並刪掉 GitHub 上已合併的分支。換電腦或重新 clone 後，跑一次 `install.ps1` 補上 push 網址的設定。細節見 `rules/claude-config-github-mirror.md`。
 
 另一台：
 

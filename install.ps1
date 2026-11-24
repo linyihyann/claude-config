@@ -148,6 +148,28 @@ Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'agents') -Target (Join-Path $Re
 Write-Host "`n[5/5] hooks"
 Set-ClaudeJunction -Link (Join-Path $ClaudeHome 'hooks') -Target (Join-Path $RepoRoot 'hooks')
 
+# --- 6. git push 一次推 GitLab 與 GitHub -------------------------------------
+# push 網址存在 .git/config，不會跟著 repo 同步，所以每台機器各跑一次這支腳本來設定。
+# 規則見 rules\claude-config-github-mirror.md；已設好的不重設
+Write-Host "`n[額外] git remote"
+$pushUrls = @('git@10.10.2.6:louis/claude-config.git', 'https://github.com/linyihyann/claude-config.git')
+$currentUrls = @(& git -C $RepoRoot config --get-all remote.origin.pushurl 2>$null)
+if (($currentUrls -join "`n") -eq ($pushUrls -join "`n")) {
+    Write-Host '  origin 的 push 網址已設定，略過'
+}
+else {
+    Write-Host "  設定 origin 的 push 網址: $($pushUrls -join ' , ')"
+    if (-not $DryRun) {
+        & git -C $RepoRoot config --unset-all remote.origin.pushurl 2>$null
+        foreach ($u in $pushUrls) { & git -C $RepoRoot config --add remote.origin.pushurl $u }
+    }
+}
+# 推 GitHub 時 git 預設的憑證庫認不得這台的憑證，改用 Windows 憑證庫；不關閉 sslVerify
+if ((& git -C $RepoRoot config --get http.sslBackend 2>$null) -ne 'schannel') {
+    Write-Host '  設定 http.sslBackend=schannel'
+    if (-not $DryRun) { & git -C $RepoRoot config http.sslBackend schannel }
+}
+
 # --- 收尾提醒 --------------------------------------------------------------
 Write-Host "`n完成。" -ForegroundColor Green
 Write-Host @"
