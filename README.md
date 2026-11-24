@@ -121,7 +121,7 @@ git commit -m "..."
 git push
 ```
 
-推送後，GitLab 與 GitHub 都要更新，做法見 `rules/claude-config-github-mirror.md`。
+`origin` 有 GitLab 與 GitHub 兩個 push 網址，`git push` 會一次推兩邊。換電腦重新 clone 時要補設第二個網址，合併後的收尾與設定指令見 `rules/claude-config-github-mirror.md`。
 
 另一台：
 
