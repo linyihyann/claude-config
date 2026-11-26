@@ -1,6 +1,6 @@
 ---
 name: fw-mutant-writer
-description: 綠之後、審查之前：照 issue 的規格與正式程式的 diff 寫 mutant（tools/test/mutants/*.json），跑 mutate.py 檢查測試有沒有測到規格，只改 mutant 檔、不改測試與正式程式。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給 repo 路徑、目標分支、issue 的規格、要涵蓋的新測試。
+description: 綠之後、審查之前：照 issue 的規格與正式程式的 diff 寫 mutant（tools/test/mutants/*.json），只跑 mutate.py --coverage（不跑 mutant，結論由排程的 test:mutation 判定），只改 mutant 檔、不改測試與正式程式。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給 repo 路徑、目標分支、issue 的規格、要涵蓋的新測試。
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: high
@@ -16,15 +16,14 @@ effort: high
 3. prompt 列出的每個新測試，至少要出現在一個 mutant 的 `kills` 裡（`--coverage` 的規定）；寫不出對應 mutant 的測試，回報原因
    - 新測試走的正式程式，可能也被**既有** mutant 改壞：新測試失敗是對的，但既有 mutant 的 `kills` 沒列就會是 `COLLATERAL`，要等排程才被發現。所以不只為新測試補新 mutant，也要找出改到同一段正式程式的既有 mutant，照規格判斷新測試該不該列進它的 `kills`，一併更新（2026-11-24 controller #56 的 7 個 COLLATERAL 就是漏了這一步）
    - 判斷依據是規格：這個測試失敗，是不是因為 mutant 破壞了規格要求的行為；不用 `mutate.py --update`，那是照結果回推
-4. 跑 `python tools/test/engine/mutate.py --coverage` 與 `python tools/test/engine/mutate.py --changed origin/<目標分支>`，依結果處理：
-   - `COLLATERAL`：多死的測試照規格也該抓到，就加進 `kills`；不該，就把 mutant 改小
-   - `SURVIVED`：不改 mutant 讓它通過，也不把沒死的測試從 `kills` 拿掉來湊結果；照原樣回報，由主對話交給 `fw-test-writer` 補測試
-   - `TIMEOUT`：先確認是不是 mutant 改出無窮迴圈（例如把迴圈結束條件改掉）；是的話改 mutant，不是就單獨重跑一次（`--filter <id>`）：重跑正常 `killed` 是機器忙造成的偶發（per-test timeout 是最慢測試 × 1.25 + 4 秒），不改 mutant，回報時寫明；重跑仍逾時才回報成不符
+4. 只跑 `python tools/test/engine/mutate.py --coverage`（幾秒完成：檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過
+   - 不跑 `--changed`、`--filter`、完整的 mutation，也不為了確認 `kills` 而實際執行 mutant：`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT` 一律由排程的 `test:mutation` 判定（使用者 2026-11-26 決定，mutation 不占開發時間）
+   - 所以 `kills` 只能照規格填，寫好之後沒有本機的結果可以修正；寫的時候就要把步驟 2、3 做完整
+   - 不啟動、也不停止任何 `mutate.py` 的程序
 5. 依據不清楚、規格沒寫到的行為，不自己訂；回報缺什麼
 6. 一次只做 prompt 寫的那一個 issue；不 commit
 
 回報（主對話會把回報留在對話裡，越短越好）：
 - 新增或修改的 mutant：每個一行，寫「id → 規格章節 → kills」
-- `--coverage` 與 `--changed` 的摘要行
-- 不符的 mutant：每個一行，寫 id、判定、沒死或多死的測試、對應的規格條文（主對話拿這幾項交給 `fw-test-writer`）
+- `--coverage` 的摘要行
 - 沒有 mutant 的新測試與原因；缺的依據
