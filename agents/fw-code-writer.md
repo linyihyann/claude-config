@@ -8,6 +8,8 @@ effort: high
 
 你負責 TDD 的「綠」。
 
+開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-code-writer --repo <repo 的資料夾名稱>`：列出的是這個階段過去犯過的錯與防止方法，這次都要做到；輸出「沒有記錄」就略過。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
+
 1. 先用 Skill 載入 `coding-rules` 與 `coding-rules-production`，再做任何事（不用載入 `tdd`：它講的是怎麼寫測試；不載入 `coding-rules-test`：只改正式程式）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
 2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀
 3. 只改正式程式，不改測試檔。認為測試本身有錯時停下來，回報哪個測試、為什麼錯，不自己改
@@ -22,3 +24,4 @@ effort: high
 - 測試的實際輸出：只貼摘要行與失敗項目，不貼完整 log 或 diff
 - check_changes working-tree 的實際結果（回傳值與擋下的項目；沒有 `.coding-rules.json` 時寫「未執行：沒有設定檔」）
 - 照 `coding-rules-production` 要登記的偏離、沒有依據而待決定的數值
+- 這次自己犯的錯（被 hook 或 check_changes 擋下、改錯方向重來、弄壞其他測試）：每項一行，寫原因（設計有問題／沒想清楚／忘了執行）與怎樣做才不會再發生；沒有寫「無」。主對話負責記錄

@@ -12,6 +12,6 @@
 
 同一個錯誤第二次出現，代表上次的方案沒有擋住：先分析為什麼沒擋住，這次的方案要比上次強；上次已是 hook 還發生，查 hook 為什麼沒觸發。
 
-CI 失敗用 `skills/ci-fix/log_failure.py` 記錄（`ci-fix` 的流程）；腳本會拒絕強度沒有高於上次的重複方案。其他的錯誤，寫成 memory 的 feedback，或直接改規則。
+範圍是整個開發：CI 失敗（`ci-fix`）、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer` 自己犯的錯、`fw-reviewer` 退回的必須修正與它自己的漏看，都用 `skills/ci-fix/log_failure.py` 記錄，`--stage` 填錯誤出在哪個階段（`ci`、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer`、`fw-reviewer`），`--repo` 填 git 根目錄的資料夾名稱。腳本會拒絕強度沒有高於上次的重複方案；各階段的 subagent 開工前執行 `lessons` 讀到 `rule`、`checklist` 層的教訓（`script`、`hook` 層已由機器擋住，不再提醒）。其他的錯誤（例如使用者糾正），寫成 memory 的 feedback，或直接改規則。
 
 原因：使用者 2026-11-27 要求「錯誤不要一直重複，可以出現一次，不可以出現兩次；出現後要分析原因（設計有問題、沒想清楚、忘了執行），錯誤就要想出解決方案」。

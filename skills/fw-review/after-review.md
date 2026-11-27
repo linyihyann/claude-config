@@ -28,6 +28,12 @@
 - 拿不準是「寫法規則」還是「一次性」時選一次性：每多一條規則，每次都要跟著 skill 重送給 subagent，規則越多越容易被忽略
 - 「建議修正」「需人工對照手冊」不用做這一步
 - 「專案知識」改在這個 MR 的 repo，和修正放在同一個分支（同一件工作），commit 分開。「工具」「寫法規則」「情境」改在 `D:\claude-config`，另開分支與 MR，不擋這個 MR；「防止再犯」欄寫那個 MR 的連結
+- 每一項都用 `log_failure.py` 記一筆（`rules/errors-once.md`）：`python D:/claude-config/skills/ci-fix/log_failure.py add --repo <repo 的資料夾名稱> --stage <寫出這個錯誤的階段> --mr <MR 或 issue 編號> --job "review:<一句話>" --category <類別> --evidence "<審查回報的檔案:行號與問題>" --solution "<放進哪裡、寫了什麼>" --level <強度> [--scenario "<該補進情境清單的情境>"]`
+  - 階段：缺測試、情境漏了 → `fw-test-writer`；正式程式的邏輯或寫法 → `fw-code-writer`；mutant 的問題 → `fw-mutant-writer`；審查本該抓到卻漏看（後來由 CI 或使用者發現）→ `fw-reviewer`
+  - 類別：已經有規則、工具或清單項目卻沒做到 → `skipped-step`；本來就沒有擋住它的檢查或情境 → `wrong-logic`（沒想清楚）或 `missing-in-checklist`（設計有問題）
+  - 強度對應上表：工具 → `script`；寫法規則、專案知識 → `rule`；情境 → `checklist`；一次性（重現測試）→ `script`
+  - 同一個錯誤第二次出現時，腳本會拒絕強度沒有高於上次的方案：先分析上次放的那一層為什麼沒擋住，再往上放
+  - 下一次呼叫同一階段的 subagent 時，它開工前會執行 `lessons` 看到 `rule`、`checklist` 層的教訓
 - 每一項的處理寫進審查紀錄「必須修正」表的「防止再犯」欄（第 8 步）。之後同一類錯誤又出現時，看這一欄就知道上次放在哪一層、這次要往上放
 
 原因：使用者 2026-11-27 問怎樣讓 fw-review 抓到的錯下次不再出現。之前只手動做過一次（`hold_reply_for_slot()` 3 個呼叫端只測兩個 → 加了情境清單），沒有固定步驟時要靠每次想起來。

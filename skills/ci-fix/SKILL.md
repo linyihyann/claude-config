@@ -63,6 +63,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 - 方案強度由弱到強：`rule`（規則文字）< `checklist`（清單、情境清單）< `script`（腳本、測試）< `hook`（hook、CI 檢查）。忘了執行這一類優先用 `script` 或 `hook`：規則文字正是被忘掉的那一種
 - 記錄（`--solution`、`--level` 必填）：`python D:/claude-config/skills/ci-fix/log_failure.py add --repo <repo> --mr <iid> --job <job> --category <類別> --evidence "<看到了什麼>" --solution "<怎麼做才不會再發生>" --level <強度> [--scenario "<該補進情境清單的情境>"] [--fix <sha>]`。`wrong-logic` 要填 `--scenario`
 - 同一個錯誤（預設以 `<job>:<類別>` 判斷，可用 `--signature` 指定）出現第二次，代表上次的方案沒擋住：腳本印出上次的方案，並拒絕記錄強度沒有高於上次的方案。這時先分析上次的方案為什麼沒擋住，再選更強的；上次已是 `hook` 還發生，查 hook 為什麼沒觸發
+- 失敗的是審查本該抓到的（改到 `.c`／`.h`，MR 描述有審查紀錄卻沒提到）：另記一筆 `--stage fw-reviewer`，下次審查開工前會讀到
 - 看分布與各類別的解決方向：`python D:/claude-config/skills/ci-fix/log_failure.py summary [--repo <repo>] [--category <類別>]`，「重複出現的錯誤」應為 0
 - 記錄檔在 `D:\claude-config\logs\ci-failures.jsonl`，每台電腦各自一份，不進 repo
 

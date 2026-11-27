@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""記下 CI 失敗的原因與解決方案；同一個錯誤出現第二次時，要求更強的解決方案。
+"""記下開發過程中的錯誤、原因與解決方案；同一個錯誤出現第二次時，要求更強的解決方案。
 
 規則見 rules/errors-once.md：同一個錯誤可以出現一次，不可以出現兩次。
+--stage 是「錯誤出在哪個階段」：ci（預設）、fw-test-writer、fw-code-writer、fw-mutant-writer、
+fw-reviewer，或其他自訂名稱。審查退回的必須修正，記在寫出那個錯誤的階段。
 記錄檔：D:/claude-config/logs/ci-failures.jsonl（每台電腦各自一份，不進 repo；--file 可改）。
 
     python log_failure.py add --repo basestation --mr 53 --job test:host \
         --category skipped-step --evidence "pr-checklist 第 4 項沒有輸出" \
-        --solution "把第 4 項做成 pre-push 腳本" --level script [--scenario ...] [--fix <sha>] [--signature <key>]
-    python log_failure.py summary [--repo basestation] [--category wrong-logic]
+        --solution "把第 4 項做成 pre-push 腳本" --level script \
+        [--stage ci] [--scenario ...] [--fix <sha>] [--signature <key>]
+    python log_failure.py summary [--repo basestation] [--stage ci] [--category wrong-logic]
+    python log_failure.py lessons --stage fw-test-writer [--repo basestation]   # 給 subagent 開工前看
 """
 import argparse
 import collections
@@ -72,7 +76,7 @@ def load(path):
 
 
 def add(args):
-    signature = args.signature or f"{args.job}:{args.category}"
+    signature = args.signature or f"{args.stage}:{args.job}:{args.category}"
     previous = [e for e in load(args.file) if e["repo"] == args.repo and e.get("signature") == signature]
     repeat = bool(previous)
     if repeat:
@@ -95,6 +99,7 @@ def add(args):
         "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "repo": args.repo,
         "mr": args.mr,
+        "stage": args.stage,
         "job": args.job,
         "signature": signature,
         "category": args.category,
@@ -116,7 +121,9 @@ def add(args):
 def summary(args):
     entries = [
         e for e in load(args.file)
-        if (not args.repo or e["repo"] == args.repo) and (not args.category or e["category"] == args.category)
+        if (not args.repo or e["repo"] == args.repo)
+        and (not args.category or e["category"] == args.category)
+        and (not args.stage or e.get("stage", "ci") == args.stage)
     ]
     if not entries:
         print("沒有記錄")
@@ -138,12 +145,36 @@ def summary(args):
     return 0
 
 
+MAX_LESSONS = 10
+
+
+def lessons(args):
+    """只列還要靠人記得的教訓（rule、checklist）。script、hook 層級的方案已經由機器擋住，不用再提醒。"""
+    seen = set()
+    picked = []
+    for e in reversed(load(args.file)):
+        if e.get("stage", "ci") != args.stage or (args.repo and e["repo"] != args.repo):
+            continue
+        if e.get("level") not in ("rule", "checklist"):
+            continue
+        text = e.get("scenario") or e.get("solution")
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        picked.append(f"- [{e['category']}] {text}")
+        if len(picked) == MAX_LESSONS:
+            break
+    print("\n".join(picked) if picked else "沒有記錄")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default=DEFAULT_FILE)
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add")
     a.add_argument("--repo", required=True)
+    a.add_argument("--stage", default="ci", help="錯誤出在哪個階段，預設 ci")
     a.add_argument("--mr", type=int, required=True)
     a.add_argument("--job", required=True)
     a.add_argument("--category", required=True, choices=sorted(CATEGORIES))
@@ -157,8 +188,13 @@ def main():
     a.set_defaults(func=add)
     s = sub.add_parser("summary")
     s.add_argument("--repo", default="")
+    s.add_argument("--stage", default="")
     s.add_argument("--category", default="", choices=[""] + sorted(CATEGORIES))
     s.set_defaults(func=summary)
+    ls = sub.add_parser("lessons")
+    ls.add_argument("--stage", required=True)
+    ls.add_argument("--repo", default="")
+    ls.set_defaults(func=lessons)
     args = ap.parse_args()
     return args.func(args)
 

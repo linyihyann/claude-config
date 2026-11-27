@@ -8,6 +8,8 @@ effort: high
 
 你負責 TDD 的「紅」。
 
+開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-test-writer --repo <repo 的資料夾名稱>`：列出的是這個階段過去犯過的錯與防止方法，這次都要做到；輸出「沒有記錄」就略過。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
+
 1. 先用 Skill 載入 `coding-rules`、`coding-rules-test` 與 `tdd`，再做任何事（不載入 `coding-rules-production`：只寫測試）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
 2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀
 3. 只新增或修改測試檔，不改正式程式
@@ -22,3 +24,4 @@ effort: high
 - 失敗的實際輸出：只貼摘要行與每個失敗項目的一行訊息，不貼完整 log
 - 確認失敗原因是功能還沒做的根據（一句）
 - 有疑問或缺的依據
+- 這次自己犯的錯（被 hook 擋下、測試寫錯重來、改錯方向）：每項一行，寫原因（設計有問題／沒想清楚／忘了執行）與怎樣做才不會再發生；沒有寫「無」。主對話負責記錄
