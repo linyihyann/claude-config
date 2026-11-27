@@ -10,5 +10,6 @@
 - 更新既有的文件時，原本沒有圖的段落也補上
 - 不用在回覆裡請使用者用預覽確認圖能不能顯示
 - 例外：寫給 Claude 讀的檔案不加流程圖：`D:\handoff\` 的交接文件（見 `keep-context-small.md` 的「交接」）、memory、skills、rules、references、`CLAUDE.md`、`AGENTS.md`、`SKILL.md`（範圍和 `docs-humanizer.md` 相同）
+- 例外：`GLOSSARY.md`、`docs/adr/` 的 ADR 不用每份都有圖（術語定義與 1～3 句的決定用不到圖）；ADR 的內容在說明流程、判斷或設備之間的往來時，照上面配圖。兩者仍要照 `docs-humanizer.md` 潤飾（使用者 2026-11-27 決定）
 
 原因：使用者 2026-10-20 在 `LoRa碰撞分析.md` 加完流程圖後要求「以後內容都要加入流程圖說明」。2026-11-04 使用者要求「交接文件內容不用加上流程圖」，同一天要求「以後不用再提醒確認能不能正常顯示」。

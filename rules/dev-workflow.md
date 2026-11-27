@@ -2,7 +2,7 @@
 
 一件韌體工作（新功能、改行為、修 bug）照下面的順序做。每一步的做法寫在它自己的 skill 或 rules，這份只規定順序、哪一步可以跳過、做完的條件：
 
-1. 追問：`grilling`。做完的條件：前緣空了，使用者確認理解一致
+1. 追問：`grilling`。討論中有符合 ADR 三項條件的決定（見 `domain-modeling`）、或要統一術語時，改用 `/grill-with-docs`。做完的條件：前緣空了，使用者確認理解一致
 2. 原型：照 `prototype.md`。只在討論講不清楚、要先看到結果才能決定時做；做法已經清楚就跳過
 3. spec：`to-spec`，草稿給使用者確認後開 issue
 4. ticket：`to-tickets`，草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）。做完的條件包括每張 ticket 的驗收條件都寫了邊界與失敗路徑（見 `to-tickets` 的「Firmware repos」）
