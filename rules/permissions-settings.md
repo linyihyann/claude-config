@@ -19,6 +19,7 @@
 - `autoMode.environment`：寫明 10.10.2.6 的 GitLab、`D:\claude-config`、`D:\handoff`、`D:\references`、`D:\01. Project` 是信任的位置，以及 D182 同時是 CI runner 主機
 - `autoMode.allow`：用 `glab api` 取消、retry 卡住的 job 和 pipeline（依 `auto-commit-push-mr.md` 的「卡住的 CI job」與 `references/stuck-ci-jobs.md`）；開 MR、合併 MR、設定通過後自動合併（依同一份的授權）；MR 合併進非預設分支（`AB_Bank`、`LoRa_Collision`）後，用 glab 在已修正的 issue 留言並關閉（GitLab 不會自動關，使用者 2026-11-20 要求加入）
 - `autoMode.soft_deny`：使用者沒有在這次對話要求時，不改 `C:\GitLab-Runner` 底下的設定和服務
+- `PostToolUse` hook `hooks/remind_ci_fix.py`（matcher `Bash|PowerShell`）：`glab mr create`、用 API 建立 MR、設定 `merge_when_pipeline_succeeds=true` 成功之後，把「載入 `ci-fix`、啟動監看」放進對話。hook 只能提醒，不能代替 Claude 啟動輪詢；原因：`auto-commit-push-mr.md` 開 MR 後要啟動 `ci-fix` 這條只是規則文字，會被漏掉（使用者 2026-11-27 同意加入）
 - `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
 
 ## 不適用的做法
