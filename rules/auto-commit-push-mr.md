@@ -5,7 +5,7 @@
 - glab 的指令、API 路徑、會回 404 的情況、JSON 欄位名稱都在 `D:\claude-config\references\glab.md`，開 MR、合併 MR、查 pipeline 前先讀；這份規則只寫決定，不重寫指令
 - 照 repo 的流程走：在預設分支或受保護的分支上時，先開 feature 分支，再 commit、push、開 MR
 - commit 訊息、MR 的標題與描述不寫 Claude、AI 這類字眼，只寫改了什麼、為什麼改（使用者 2026-11-10 要求）
-- commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
+- commit 訊息照 `C:\Users\02172\.claude\projects\C--Users-02172\memory\commit-message-style.md` 的格式（這份記憶只在家目錄的對話載入，其他專案要自己讀）；一筆 commit 只放同一件事，不相關的變更分開 commit
 - MR 描述照 `pr` skill 寫（最後一段「韌體專案的補充」說明欄位與填法）；改到 `.c`／`.h` 的分支，描述最後接 `fw-review` 的審查紀錄
 - 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開。用 `/implement-spec` 做的一份 spec 算一件工作：所有 ticket 合進同一條整合分支，開一個 MR（使用者 2026-11-27 決定：每個 MR 合併到發行約 70 分鐘，一張 ticket 一個 MR 時，後面的 ticket 要等前一張合併）
 - 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI（指令見 `glab.md` 的「MR」）。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
@@ -32,7 +32,7 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 - 開 issue：`to-spec`、`to-tickets` 產出的草稿，先給使用者看過、確認一次，再直接開；搬待辦時一份文件確認一次，整份一起開
 - 更新 issue 內文、留言、加或拿掉 label：直接做，不用問
 - issue 的標題、內文、留言、label 不寫 Claude、AI、agent 這類字眼：issue 是整個團隊看的，只寫要做什麼、怎麼驗證，不寫由誰或什麼工具做（使用者 2026-11-10 要求）
-- 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR
+- 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR。例外：MR 的目標不是預設分支（`AB_Bank`、`LoRa_Collision`）時 GitLab 不會關，合併後由 Claude 關掉 MR 描述裡 `Closes` 列的 issue（見上面「對話開始」一條）
 
 ## 卡住的 CI job
 
