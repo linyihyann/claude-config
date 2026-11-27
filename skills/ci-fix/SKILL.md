@@ -45,9 +45,9 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 | `script_failure`，同一個 job 在目標分支最近的 pipeline 也失敗（`glab api "projects/:id/pipelines?ref=<目標分支>&per_page=5"` 再查它的 jobs） | 目標分支本來就壞 | 不修，回報 job 名稱與目標分支的 pipeline 連結 |
 | `script_failure`，其餘 | 這個 MR 造成 | 記下原因（下一節），再進第 4 步 |
 
-### 記下原因：想的不對，還是忘了執行
+### 分析原因、想出解決方案：設計有問題、沒想清楚，還是忘了執行
 
-目的是累積之後看出流程要補哪裡。對每個「這個 MR 造成」的失敗，問「PR 前，抓得到這個錯的檢查有沒有跑？」，依序判斷，第一個成立的就是類別：
+照 `rules/errors-once.md`：同一個錯誤可以出現一次，不可以出現兩次。每個「這個 MR 造成」的失敗，在進第 4 步修正之前，先分析原因並想出「怎麼做才不會再發生」。問「PR 前，抓得到這個錯的檢查有沒有跑？」，依序判斷，第一個成立的就是類別（類別歸入三類根因：設計有問題、沒想清楚、忘了執行）：
 
 | 順序 | 條件 | 類別 |
 |---|---|---|
@@ -59,8 +59,11 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 - 判斷依據是 PR 前的回覆，或 MR 描述 Evidence 裡的前置檢查摘要行（規則要求每項都貼）。兩處都沒有紀錄時記 `unknown`，不猜
 - 第 4 步修正後同一個 job 的第一個錯誤行沒變，另記一筆 `wrong-fix`：修正方向錯
 - 環境失敗記 `env`，目標分支本來就壞記 `base-broken`
-- 記錄：`python D:/claude-config/skills/ci-fix/log_failure.py add --repo <repo> --mr <iid> --job <job> --category <類別> --evidence "<看到了什麼>" [--fix <sha>]`
-- 看分布與各類別的改善方向：`python D:/claude-config/skills/ci-fix/log_failure.py summary`。同一類別出現第二次時，在回覆建議對應的流程改善並問使用者要不要做（第一次可能是偶發，第二次起當成模式；這是推測，沒有統計依據）
+- 解決方案要實作，不只是記下來：把它放進 repo 或設定庫的檔案（`pr-checklist.md`、情境清單的規則、腳本、hook），用一般的 MR 流程提交。方案有多種做法、而且會改規則或設定時，先列方案請使用者決定
+- 方案強度由弱到強：`rule`（規則文字）< `checklist`（清單、情境清單）< `script`（腳本、測試）< `hook`（hook、CI 檢查）。忘了執行這一類優先用 `script` 或 `hook`：規則文字正是被忘掉的那一種
+- 記錄（`--solution`、`--level` 必填）：`python D:/claude-config/skills/ci-fix/log_failure.py add --repo <repo> --mr <iid> --job <job> --category <類別> --evidence "<看到了什麼>" --solution "<怎麼做才不會再發生>" --level <強度> [--scenario "<該補進情境清單的情境>"] [--fix <sha>]`。`wrong-logic` 要填 `--scenario`
+- 同一個錯誤（預設以 `<job>:<類別>` 判斷，可用 `--signature` 指定）出現第二次，代表上次的方案沒擋住：腳本印出上次的方案，並拒絕記錄強度沒有高於上次的方案。這時先分析上次的方案為什麼沒擋住，再選更強的；上次已是 `hook` 還發生，查 hook 為什麼沒觸發
+- 看分布與各類別的解決方向：`python D:/claude-config/skills/ci-fix/log_failure.py summary [--repo <repo>] [--category <類別>]`，「重複出現的錯誤」應為 0
 - 記錄檔在 `D:\claude-config\logs\ci-failures.jsonl`，每台電腦各自一份，不進 repo
 
 ## 4. 修正
