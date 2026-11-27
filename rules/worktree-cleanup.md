@@ -12,6 +12,10 @@ worktree 裡的工作完成後，就把 worktree 和本機分支刪除，不要�
 - 三件事有任何一件不成立，就不刪，並在回覆裡寫出這個 worktree 還剩什麼沒做
 - 合併或 commit 完成時，在同一個回覆裡把用完的 worktree 刪掉，或說明為什麼還不能刪
 
+## implement-spec 的 ticket 分支
+
+`/implement-spec` 的 ticket 分支合進本機的整合分支後，就刪掉它的 worktree 和本機分支，不用等整合分支推上 remote：目標分支改成整合分支，「目標分支已經推上 remote」這一項不檢查，另外兩項照常檢查。整合分支的 worktree 留著，ticket 的 commit 都在裡面，不會遺失；整合分支要等全部做完才 push（`auto-commit-push-mr.md`），每張都 push 會多跑分支 pipeline。整合分支本身照上一段的條件刪。卡住而沒合併的 ticket 分支不刪（使用者 2026-11-27 決定）。
+
 ## 沒有用的分支（本機與 remote）
 
 沒有 worktree 的分支，本機或 remote 上沒有用的，直接刪除，不用問。「沒有用」要同時符合：
