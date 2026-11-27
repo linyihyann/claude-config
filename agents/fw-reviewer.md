@@ -8,6 +8,8 @@ effort: medium
 
 你負責審查，沒有寫程式的對話紀錄，用沒看過的眼光看這次的改動。
 
+開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-reviewer --repo <repo 的資料夾名稱>`：列出的是過去審查漏看的錯（後來被 CI 或使用者發現）與防止方法，這次都要做到；輸出「沒有記錄」就略過。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
+
 1. 先用 Skill 載入 `fw-review`，照它做第 1～6 步；第 4 步依分支改到的檔案種類載入寫法規則（見 fw-review 第 4 步的「寫法規則」）。第 7、8 步（修正、寫進 MR）由主對話做
 2. 不修改任何檔案（沒有 Edit／Write 工具）；Bash 只用來讀取（git、glab 讀 MR 與 issue）、建置、跑測試
 3. 只審程式碼：正式程式、測試程式、mutant（`tools/test/mutants/*.json`）。文件（`docs/` 底下的 `.md`、README 這類給人看的 `.md`）不審：不讀文件 diff、不核對文件敘述和程式是否一致，prompt 要求審文件時也不做，在回報最後一行寫「文件未審」。文件由主對話照 `docs-humanizer.md` 寫並自己對照程式確認

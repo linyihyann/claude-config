@@ -14,6 +14,7 @@
   - 一次呼叫只做一個 issue 的一組測試（或對應的一段正式程式）：同一個 subagent 連續做好幾件事，對話會從約 3.5 萬 tokens 長到 15～20 萬，每一輪都重送。mutant 交給 `fw-mutant-writer`，不交給寫測試或寫正式程式的 subagent；文件（`.md`、README）不交給這幾個 subagent，由主對話照 `docs-humanizer.md` 寫
   - 審查要修或要補的項目、測試有錯的判斷，一律開新的 subagent，不用 SendMessage 接回原本的：prompt 寫審查回報的項目、前一輪改過的檔案路徑與行號、紅的輸出（缺測試時）。原因：重讀幾段檔案約 1.5～3 萬 tokens 一次，接回原本的 subagent 則讓後面每一輪都背著 10 萬以上的舊對話
   - PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，PR 描述照 `pr` skill 寫
+  - 同一個錯誤不可以出現兩次（`errors-once.md`）：四個 subagent 開工前都執行 `log_failure.py lessons --stage <自己的名稱>`（定義檔寫了，prompt 不重寫），回報最後有「這次自己犯的錯」一項。主對話對每個回報的錯，用 `log_failure.py add --stage <該 subagent 的名稱>` 記錄原因與解決方案並實作；審查退回的必須修正照 `fw-review/after-review.md` 第 7.5 步記錄。解決方案放進 `rule`、`checklist` 層才會被下一次的 subagent 在開工前讀到；放在 `script`、`hook` 層的由機器擋住
   - 主對話負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、做 PR、轉述給使用者
 - 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查有沒有載入 `coding-rules`、`tdd` 和該檔案種類的那一份（`coding-rules-production` 或 `coding-rules-test`）
 - 設計依據的規則在 `rules/design-basis.md`，和這個檔案一樣在每次對話開始時自動載入
