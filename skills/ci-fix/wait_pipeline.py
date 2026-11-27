@@ -53,7 +53,6 @@ def summarize(project, iid, pipeline):
         "web_url": pipeline["web_url"],
         "mr_state": mr["state"],
         "merge_status": mr.get("merge_status"),
-        "merge_when_pipeline_succeeds": mr.get("merge_when_pipeline_succeeds"),
         "failed_jobs": [
             {
                 "id": j["id"],

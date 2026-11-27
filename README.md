@@ -66,7 +66,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 ]
 ```
 
-開出 MR 或設定自動合併之後，提醒載入 `ci-fix` 的 hook（PostToolUse，`hooks/remind_ci_fix.py`，比對 Bash 與 PowerShell 的指令）也要加進 `"hooks"`，放在 `"PostToolUse"` 清單裡：
+開出 MR 之後，提醒載入 `ci-fix` 的 hook（PostToolUse，`hooks/remind_ci_fix.py`，比對 Bash 與 PowerShell 的指令）也要加進 `"hooks"`，放在 `"PostToolUse"` 清單裡：
 
 ```json
 {
