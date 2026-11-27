@@ -7,7 +7,7 @@
 - commit 訊息、MR 的標題與描述不寫 Claude、AI 這類字眼，只寫改了什麼、為什麼改（使用者 2026-11-10 要求）
 - commit 訊息照 `commit-message-style` 記憶的格式；一筆 commit 只放同一件事，不相關的變更分開 commit
 - MR 描述照 `pr` skill 寫（最後一段「韌體專案的補充」說明欄位與填法）；改到 `.c`／`.h` 的分支，描述最後接 `fw-review` 的審查紀錄
-- 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開
+- 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開。用 `/implement-spec` 做的一份 spec 算一件工作：所有 ticket 合進同一條整合分支，開一個 MR（使用者 2026-11-27 決定：每個 MR 合併到發行約 70 分鐘，一張 ticket 一個 MR 時，後面的 ticket 要等前一張合併）
 - 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI（指令見 `glab.md` 的「MR」）。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
 - 不設定自動合併的情況：審查留下沒修的必須修正、需人工對照手冊、要在硬體上確認的項目（條件以 `fw-review/after-review.md` 的「自動執行時要不要自動合併」為準）。這時仍照下面的時機開 MR，把這些項目寫進 MR 描述與回覆。原因：硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
 - 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式也各由獨立的 subagent 做，commit／push／開 MR 由主對話做，分工見 `coding-rules-skill.md`）。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題
@@ -18,7 +18,7 @@
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 審查還沒跑完、或要修的還沒修完時不開 MR：自動合併可能在修正推上去前合併舊版
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
-- 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
+- 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；目標不是預設分支時，關掉 MR 描述裡每一個 `Closes` 的 issue，並拿掉 `integrated` label（`/implement-spec` 開的 MR 會一次列好幾張 ticket，MR 合併時對話早已結束）；pipeline 失敗而沒合併的，在回覆裡說明失敗的 job，修好再 push 同一條分支
 - 同時查這個 repo 最近一次排程的 `test:mutation`（指令見 `glab.md` 的「排程的 mutation」）：MR pipeline 不跑 mutation，結論只來自排程。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：使用者 2026-11-20 把 `test:mutation-changed` 從 MR pipeline 拿掉，改由排程檢查；同一天發現三個專案的排程都停著，mutation 已經好幾天沒跑，沒有人察覺
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉，沒有用的分支也直接刪，不用問（條件與做法見 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、已合併或已設定通過後自動合併
