@@ -33,6 +33,13 @@
 - 取消、重跑一個 job：`glab api -X POST "projects/:id/jobs/<id>/cancel"`、`glab api -X POST "projects/:id/jobs/<id>/retry"`
 - 取消、重跑整條 pipeline：`glab api -X POST "projects/:id/pipelines/<id>/cancel"`、`glab api -X POST "projects/:id/pipelines/<id>/retry"`
 
+## 合併後的 pipeline
+
+- 目標分支最近的 pipeline：`glab api "projects/:id/pipelines?ref=<目標分支>&per_page=3"`，看 `status`、`sha`、`created_at`
+- 最近的 tag pipeline（發行）：`glab api "projects/:id/pipelines?scope=tags&per_page=3"`，`ref` 是 tag 名稱（例如 `v6.1.0-beta.10`）
+- 失敗的 job：`glab api "projects/:id/pipelines/<id>/jobs?scope[]=failed&per_page=100"`
+- 這個 repo 的 MR pipeline 是來源分支自己的 pipeline（`workflow:` 擋掉 `merge_request_event`），`release:version` 只在 `main`、`AB_Bank` 上跑（2026-11-27 讀 basestation 的 `.gitlab-ci.yml`）
+
 ## 排程的 mutation
 
 MR pipeline 不跑 mutation（2026-11-20 決定），只有排程的 `test:mutation` 跑。排程設在各專案的 pipeline schedule，`cron_timezone` 為 `Taipei`，GitLab 不在 cron 時間當下觸發，而是在 cron 時間之後、排程 worker 下一次醒來時觸發。觀察到整點的 cron 都在 :03 觸發，`cron` 設 :15 時 `next_run_at` 是 :23（推測 worker 每 20 分鐘醒來一次，沒有看到伺服器設定）。2026-11-24 使用者指定的時間（整點，從 17:00 開始，各隔 1、4 小時）：
