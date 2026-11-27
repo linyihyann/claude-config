@@ -48,6 +48,16 @@
             "timeout": 90
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/remind_ci_fix.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

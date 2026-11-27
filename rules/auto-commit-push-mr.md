@@ -9,7 +9,7 @@
 - MR 描述照 `pr` skill 寫（最後一段「韌體專案的補充」說明欄位與填法）；改到 `.c`／`.h` 的分支，描述最後接 `fw-review` 的審查紀錄
 - 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開。用 `/implement-spec` 做的一份 spec 算一件工作：所有 ticket 合進同一條整合分支，開一個 MR（使用者 2026-11-27 決定：每個 MR 合併到發行約 70 分鐘，一張 ticket 一個 MR 時，後面的 ticket 要等前一張合併）
 - 開 MR 時就設定「pipeline 通過後自動合併」，不在對話裡等 CI（指令見 `glab.md` 的「MR」）。設定前確認沒有衝突（`merge_status` 是 `can_be_merged`）；pipeline 沒通過時 GitLab 不會合併。repo 沒有 CI 時直接合併
-- 開 MR（含設定自動合併）後，載入 `ci-fix` skill，用背景指令監看這個 MR 的 pipeline（等待不占對話 token）：失敗時讀 log、修正、push 同一條分支，最多 3 輪；確認 MR 已合併後，才清理 worktree 與分支。流程、停止條件、回報內容都寫在 `skills/ci-fix/SKILL.md`。原因：pipeline 失敗時自動合併不會發生，沒人處理 MR 就停在那裡（使用者 2026-11-27 要求自動修到 pipeline 通過）
+- 開 MR（含設定自動合併）後，載入 `ci-fix` skill，用背景指令監看這個 MR 的 pipeline（等待不占對話 token）：失敗時讀 log、修正、push 同一條分支，最多 3 輪；確認 MR 已合併後，才清理 worktree 與分支。流程、停止條件、回報內容都寫在 `skills/ci-fix/SKILL.md`。`hooks/remind_ci_fix.py` 在 MR 開出或設定自動合併後提醒這件事，看到提醒就照做。原因：pipeline 失敗時自動合併不會發生，沒人處理 MR 就停在那裡（使用者 2026-11-27 要求自動修到 pipeline 通過）
 - 不設定自動合併的情況：審查留下沒修的必須修正、需人工對照手冊、要在硬體上確認的項目（條件以 `fw-review/after-review.md` 的「自動執行時要不要自動合併」為準）。這時仍照下面的時機開 MR，把這些項目寫進 MR 描述與回覆。原因：硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
 - 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式也各由獨立的 subagent 做，commit／push／開 MR 由主對話做，分工見 `coding-rules-skill.md`）。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題
 - PR 的時機：下面全部成立才 commit、push、開 MR，一件工作只做一次

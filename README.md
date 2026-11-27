@@ -66,6 +66,23 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
 ]
 ```
 
+開出 MR 或設定自動合併之後，提醒載入 `ci-fix` 的 hook（PostToolUse，`hooks/remind_ci_fix.py`，比對 Bash 與 PowerShell 的指令）也要加進 `"hooks"`，放在 `"PostToolUse"` 清單裡：
+
+```json
+{
+  "matcher": "Bash|PowerShell",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "f=\"$HOME/.claude/hooks/remind_ci_fix.py\"; [ -f \"$f\" ] && python \"$f\"",
+      "timeout": 10
+    }
+  ]
+}
+```
+
+測試在 `hooks/test_remind_ci_fix.py`，用 `python -m unittest test_remind_ci_fix` 執行。
+
 各韌體 repo 的 commit／push 前檢查要另外啟用一次：
 
 ```
