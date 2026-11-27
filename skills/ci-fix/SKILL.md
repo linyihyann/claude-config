@@ -1,6 +1,6 @@
 ---
 name: ci-fix
-description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log、修正、push 同一條分支，直到 pipeline 通過且 MR 合併。開 MR 後由 Claude 自動啟動；使用者輸入 /ci-fix [MR iid] 也可接手。
+description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log、修正、push 同一條分支，直到 pipeline 全部通過，確認後由 Claude 合併 MR 並清理分支。開 MR 後由 Claude 自動啟動；使用者輸入 /ci-fix [MR iid] 也可接手。
 ---
 
 # CI Fix
@@ -10,7 +10,7 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 ## 0. 記下起點
 
 - MR iid、目標分支、head sha
-- 開 MR 時有沒有設定自動合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_when_pipeline_succeeds`。`false` 是因為審查留下人工項目時（`fw-review/after-review.md`），整個流程不設定它，pipeline 通過就回報，不合併
+- 這個 MR 通過後可不可以合併：審查留下人工項目時不合併（`fw-review/after-review.md` 的「自動執行時要不要合併」），這些項目寫在 MR 描述的 Merge Danger。接手別人開的 MR 時讀那一段；有人工項目就只監看、回報，不合併
 - 已修輪數：`glab api "projects/:id/merge_requests/<iid>/pipelines"` 中 `status` 為 `failed` 的條數減 1
 
 ## 1. 背景監看
@@ -21,7 +21,7 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project 130]
 ```
 
-它在 pipeline 到終態時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_when_pipeline_succeeds`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+它在 pipeline 到終態時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
 
 90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
 
@@ -29,9 +29,9 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 | `status` | 做什麼 |
 |---|---|
-| `success`，`mr_state` 是 `merged` | 第 6 步 |
-| `success`，`mr_state` 是 `opened`，`merge_when_pipeline_succeeds` 是 `true` | GitLab 稍後合併；每隔 1 分鐘查一次 `mr_state`，變成 `merged` 就進第 6 步；`merge_status` 不是 `can_be_merged` 時，回報衝突，不清理 |
-| `success`，`merge_when_pipeline_succeeds` 是 `false` | 起點記錄是不自動合併：回報人工項目，結束 |
+| `success`，`mr_state` 是 `opened`，可以合併 | 第 6 步 |
+| `success`，起點記錄是有人工項目 | 回報人工項目與 pipeline 結果，結束；不合併、不清理 |
+| `success`，`mr_state` 已是 `merged`（別人先合併） | 第 7 步 |
 | `canceled` | 照 `stuck-ci-jobs.md` retry，回到第 1 步 |
 | `failed` | 第 3 步 |
 
@@ -60,12 +60,22 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 1. 先在本機跑 `pr-checklist.md` 與改到的路徑有關的項目，全部通過才 push：每一輪 push 都重跑一次 MR pipeline，本機先擋掉才不會白跑
 2. 新 commit（不 amend、不 force push），格式照 `commit-message-style.md`，一輪一筆；push 同一條分支
-3. 查 `merge_when_pipeline_succeeds`：起點是 `true` 而現在是 `false`，用 `glab.md`「MR」的指令再設定一次（GitLab 14.6 push 後會不會自動取消這個設定，沒有查證，所以每次都查）
-4. 取得新的 head sha，回到第 1 步（`--sha` 帶新的）
+3. 取得新的 head sha，回到第 1 步（`--sha` 帶新的）
 
-## 6. 確認 MR 已合併，再清理 worktree 與分支
+## 6. 確認都通過，再合併
 
-`mr_state` 不是 `merged` 就不清理（pipeline 通過只代表可以合併，還沒合併；停下回報的情況，worktree 和分支都要留給後續修正）。先確認，再照 `worktree-cleanup.md` 刪：
+四項都成立才合併，任何一項不成立就不合併，回報原因：
+
+1. 這個 head sha 的 pipeline `status` 是 `success`，且 `failed_jobs` 沒有 `allow_failure` 為 `false` 的 job（`allow_failure` 為 `true` 而失敗的 job，寫進回覆）
+2. `glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status` 是 `can_be_merged`
+3. 來源分支現在的 head 就是第 1 項測過的 sha（別人在監看期間 push 過就不合併，回到第 1 步監看新的）
+4. 起點記錄沒有人工項目
+
+合併：照 `glab.md`「MR」的指令，帶 `sha=<測過的 head sha>` 與 `should_remove_source_branch=true`；GitLab 在 sha 不符時拒絕，合併的一定是測過的那一版。合併後再查一次 `state` 是 `merged`，進第 7 步。repo 沒有 CI 時沒有 pipeline 可看，直接合併。
+
+## 7. 確認 MR 已合併，再清理 worktree 與分支
+
+`state` 不是 `merged` 就不清理（pipeline 通過只代表可以合併；停下回報或通過後不合併的情況，worktree 和分支都要留給後續處理）。先確認，再照 `worktree-cleanup.md` 刪：
 
 1. 確認合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `state` 是 `merged`，`merge_commit_sha`（或 `squash_commit_sha`）有值
 2. `git fetch`，把本機的目標分支快轉到 remote（做法見 `worktree-cleanup.md`），再確認三件事：`git status` 沒有未 commit 的變更、`git cherry <目標分支> HEAD` 沒有 `+`、目標分支已在 remote

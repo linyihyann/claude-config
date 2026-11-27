@@ -176,4 +176,4 @@ The blast radius is the potential impact or scope of the changes introduced by t
 - 結構：`## 改動說明`（對應上面的 Summary）、`## Evidence`、`## Merge Danger`；改到 `.c`／`.h` 的分支，後面接 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 的審查紀錄。完整範本是 `skills/fw-review/mr-template.md`，repo 有自己的 `.gitlab/merge_request_templates/fw-review.md` 時以 repo 的為準
 - 改動說明：寫改了什麼、為什麼；每個要完成的 issue 一行 `Closes #N`（MR 合併時由 GitLab 關掉 issue，不直接關）；不寫 Claude、AI 這類字眼
 - Evidence：貼實際輸出，不寫「已通過」。修 bug 寫會失敗的測試名稱，和修正後通過的輸出；repo 的前置檢查（`docs/agents/pr-checklist.md`）每項的輸出摘要行也放這裡，跑不了的項目寫「未跑」與原因
-- Merge Danger：Door 寫單向或雙向，Blast Radius 用一個詞。韌體要看的範圍是 flash 配置、A/B bank metadata、bootloader 與 app 的介面、和 PC 工具或 basestation 共用的封包格式、已出貨的舊版（可用 `blast-radius` skill 查）。審查留下需人工對照手冊、要在硬體上確認的項目寫在這裡，並說明這個 MR 為什麼沒設定自動合併
+- Merge Danger：Door 寫單向或雙向，Blast Radius 用一個詞。韌體要看的範圍是 flash 配置、A/B bank metadata、bootloader 與 app 的介面、和 PC 工具或 basestation 共用的封包格式、已出貨的舊版（可用 `blast-radius` skill 查）。審查留下需人工對照手冊、要在硬體上確認的項目寫在這裡，並說明這個 MR 為什麼通過後沒合併

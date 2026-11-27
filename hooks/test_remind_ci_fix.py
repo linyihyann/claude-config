@@ -28,11 +28,10 @@ class RemindCiFixTest(unittest.TestCase):
         code, out = run_hook("Bash", "glab mr create --yes", {"stdout": "", "stderr": "404 Not Found"})
         self.assertEqual((code, out), (0, ""))
 
-    def test_auto_merge_set_reminds(self):
-        cmd = 'glab api -X PUT "projects/:id/merge_requests/84/merge" -f merge_when_pipeline_succeeds=true'
-        code, out = run_hook("Bash", cmd, {"stdout": '{"iid":84,"merge_when_pipeline_succeeds":true}'})
-        self.assertEqual(code, 0)
-        self.assertIn("ci-fix", out)
+    def test_merge_command_is_silent(self):
+        cmd = 'glab api -X PUT "projects/:id/merge_requests/84/merge" -f sha=abc -f should_remove_source_branch=true'
+        code, out = run_hook("Bash", cmd, {"stdout": '{"iid":84,"state":"merged"}'})
+        self.assertEqual((code, out), (0, ""))
 
     def test_api_create_for_ci_common_reminds(self):
         cmd = 'glab api -X POST projects/130/merge_requests -f title=x'

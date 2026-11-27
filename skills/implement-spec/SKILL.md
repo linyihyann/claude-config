@@ -60,7 +60,7 @@ disable-model-invocation: true
 1. 交 `fw-reviewer` 審查整合分支，和目標分支比較
 2. 要修正的項目依它所屬的 ticket 分組。每組從整合分支開一個新的 ticket 分支：缺測試的交新的 `fw-test-writer`（先紅），再交新的 `fw-code-writer`；合併條件與做法同第 2 步
 3. 全部修完後，交一個新的 `fw-reviewer`，一次看完所有修正的 diff；還有要修的就重複第 2 步
-4. 修不好的必須修正：歸到所屬的 ticket，那張 ticket 算卡住，MR 不設定自動合併
+4. 修不好的必須修正：歸到所屬的 ticket，那張 ticket 算卡住，MR 通過後不合併
 
 做完的條件：沒有必須修正，或剩下的都已經記成卡住；最後一次審查的 SHA 就是整合分支的 HEAD。
 
@@ -74,13 +74,13 @@ disable-model-invocation: true
   - 卡住的 ticket 另外寫一段，列出原因和保留的分支
   - spec 在這次沒有全部做完時，spec 不寫 `Closes`
   - 最後接上第 4 步的審查紀錄
-- 設定通過後自動合併。下列情況不設定，並寫進 MR 描述：有卡住的 ticket、有 `needs-hardware` 的 ticket、`fw-review/after-review.md` 規定不能自動合併的項目
-- 不在對話裡等 CI。合併後關 issue、拿掉 `integrated` label，在下一次對話開始時做（`auto-commit-push-mr.md`）
+- 開 MR 後照 `ci-fix` 監看 pipeline，通過再合併。下列情況通過後不合併，並寫進 MR 描述：有卡住的 ticket、有 `needs-hardware` 的 ticket、`fw-review/after-review.md` 規定不能合併的項目
+- 合併後關 issue、拿掉 `integrated` label：`ci-fix` 確認合併時做；對話在合併前結束時，在下一次對話開始時做（`auto-commit-push-mr.md`）
 
 ## 6. 回報
 
 - 每張 ticket 的結果：合併的 SHA，或卡住的原因與分支
-- 每筆 commit、MR 連結、有沒有設定自動合併
+- 每筆 commit、MR 連結、pipeline 的結果、已合併或沒合併的原因
 - 保留下來的 worktree
 
 ## 中斷後重跑

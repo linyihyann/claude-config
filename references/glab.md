@@ -22,8 +22,9 @@
 ## MR
 
 - 查能不能合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
-- 設定 pipeline 通過後自動合併，並在合併後刪來源分支：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f merge_when_pipeline_succeeds=true -f should_remove_source_branch=true`。pipeline 沒通過時 GitLab 不會合併
-- repo 沒有 CI 時直接合併：同一個路徑，不帶 `merge_when_pipeline_succeeds`
+- 確認 pipeline 通過後合併，並刪來源分支：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f sha=<測過的 head sha> -f should_remove_source_branch=true`。`sha` 要和來源分支現在的 head 相同，不同時 GitLab 拒絕合併，所以合併的一定是測過的那一版
+- repo 沒有 CI 時直接合併：同一個路徑，不帶 `sha` 也可以
+- 通過後自動合併（`-f merge_when_pipeline_succeeds=true`）目前流程不用：push 新 commit 後會不會保留這個設定沒有查證（GitLab 14.6）
 
 ## Job 與 pipeline
 
