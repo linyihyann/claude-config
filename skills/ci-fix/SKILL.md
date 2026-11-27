@@ -43,7 +43,25 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 |---|---|---|
 | `failure_reason` 是 `runner_system_failure`、`stuck_or_timeout_failure`、`api_failure`、`scheduler_failure`、`job_execution_timeout`；或 log 只有網路、拉不到映像、runner 斷線 | 環境 | retry 那個 job（`glab.md`「Job 與 pipeline」），不改程式、不算一輪，回到第 1 步。同一個 job 再失敗而且停在同一步，停下回報 |
 | `script_failure`，同一個 job 在目標分支最近的 pipeline 也失敗（`glab api "projects/:id/pipelines?ref=<目標分支>&per_page=5"` 再查它的 jobs） | 目標分支本來就壞 | 不修，回報 job 名稱與目標分支的 pipeline 連結 |
-| `script_failure`，其餘 | 這個 MR 造成 | 第 4 步 |
+| `script_failure`，其餘 | 這個 MR 造成 | 記下原因（下一節），再進第 4 步 |
+
+### 記下原因：想的不對，還是忘了執行
+
+目的是累積之後看出流程要補哪裡。對每個「這個 MR 造成」的失敗，問「PR 前，抓得到這個錯的檢查有沒有跑？」，依序判斷，第一個成立的就是類別：
+
+| 順序 | 條件 | 類別 |
+|---|---|---|
+| 1 | 失敗的 job 在 `pr-checklist.md` 沒有對應項目 | `missing-in-checklist`：清單沒有 |
+| 2 | 有對應項目，但 PR 前的回覆沒有這一項的實際輸出（沒跑、寫「未跑」而本機跑得了），或輸出之後又改了程式沒重跑 | `skipped-step`：忘了執行 |
+| 3 | 有跑、輸出已經看得出失敗，或預期值與 issue 的 spec 不符，仍開了 MR | `wrong-logic`：想的不對 |
+| 4 | 有跑、本機通過，CI 的同一個 job 失敗 | `local-ci-mismatch`：本機與 CI 不一致 |
+
+- 判斷依據是 PR 前的回覆，或 MR 描述 Evidence 裡的前置檢查摘要行（規則要求每項都貼）。兩處都沒有紀錄時記 `unknown`，不猜
+- 第 4 步修正後同一個 job 的第一個錯誤行沒變，另記一筆 `wrong-fix`：修正方向錯
+- 環境失敗記 `env`，目標分支本來就壞記 `base-broken`
+- 記錄：`python D:/claude-config/skills/ci-fix/log_failure.py add --repo <repo> --mr <iid> --job <job> --category <類別> --evidence "<看到了什麼>" [--fix <sha>]`
+- 看分布與各類別的改善方向：`python D:/claude-config/skills/ci-fix/log_failure.py summary`。同一類別出現第二次時，在回覆建議對應的流程改善並問使用者要不要做（第一次可能是偶發，第二次起當成模式；這是推測，沒有統計依據）
+- 記錄檔在 `D:\claude-config\logs\ci-failures.jsonl`，每台電腦各自一份，不進 repo
 
 ## 4. 修正
 
@@ -85,7 +103,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 3. 都成立：`git worktree remove <路徑>`，再 `git branch -d <分支>`（不用 `-D`）。remote 的來源分支由 MR 合併時移除（`should_remove_source_branch`），用 `git ls-remote --heads origin <分支>` 確認已不在；還在而且 `git cherry` 沒有 `+` 時才用 `git push origin --delete <分支>`（`claude-config` 例外：照 `claude-config-github-mirror.md`，不用這個指令）
 4. 任何一項不成立：不刪，回覆寫出還剩什麼沒做
 5. MR 的目標不是預設分支（`AB_Bank`、`LoRa_Collision`）時：關掉 MR 描述裡每個 `Closes` 的 issue，並拿掉 `integrated` label
-6. 回覆寫出：MR 已合併、刪了哪些 worktree 與分支（本機、remote），以及「合併後目標分支與 tag 的 pipeline 沒有在這個對話監看（`release:version`、發行映像只在合併後才跑），下次對話開始時查」
+6. 回覆寫出：這個 MR 失敗過幾次、每次的原因類別與判斷依據；MR 已合併、刪了哪些 worktree 與分支（本機、remote），以及「合併後目標分支與 tag 的 pipeline 沒有在這個對話監看（`release:version`、發行映像只在合併後才跑），下次對話開始時查」
 
 ## 停下回報
 
