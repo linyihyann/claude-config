@@ -109,6 +109,22 @@ git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 ]
 ```
 
+`hooks/check_mutation_schedules.py` 是 SessionStart hook：開工時查 basestation（排程 5）、bootloader（6）、controller（7）三個專案的 mutation 排程，列出狀態，並在排程停用沒標記、標記過期、超過 2 天沒跑、最近一次被取消或失敗、GitLab 查不到時標出「需要處理」（firmware-workflow #17、ADR-0001；排程停了沒人發現已出現兩次）。刻意暫停的排程，在排程描述開頭寫 `[暫停 至 YYYY-MM-DD] 原因`，日期當天有效。測試在 `hooks/test_check_mutation_schedules.py`，用 `python -m unittest hooks/test_check_mutation_schedules.py` 執行。手動加的話，下面這段放進 `"hooks"`：
+
+```json
+"SessionStart": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "f=\"$HOME/.claude/hooks/check_mutation_schedules.py\"; [ -f \"$f\" ] && python \"$f\"",
+        "timeout": 30
+      }
+    ]
+  }
+]
+```
+
 ## 第一次安裝（新機器）
 
 前提：這台機器已經登入過 Claude Code 一次（`~/.claude` 要存在）。
