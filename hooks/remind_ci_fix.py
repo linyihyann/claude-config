@@ -19,6 +19,9 @@ REMINDER = (
     "用 run_in_background 啟動 wait_pipeline.py 監看這個 MR 的 pipeline，"
     "全部通過再合併（repo 沒有 CI 就直接合併）。"
     "審查留下人工項目時，ci-fix 通過後只回報、不合併。"
+    "這個分支有審查回報時，再核對：MR 描述「建議修正」表的處理欄每一項都寫了「另開 #N」，"
+    "對應的 issue 都已開出（照 skills/fw-review/after-review.md 第 13 行，一項一張、"
+    "同一個檔案可併成一張）；缺的現在開，再更新 MR 描述，不用新 commit。"
 )
 
 

@@ -24,6 +24,19 @@ class RemindCiFixTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ci-fix", json.loads(out)["hookSpecificOutput"]["additionalContext"])
 
+    def test_mr_create_reminds_to_open_issues_for_suggested_fixes(self):
+        code, out = run_hook("Bash", 'glab mr create --title "x" --yes',
+                             {"stdout": "https://rdgitlab.com/louis/r/-/merge_requests/84"})
+        context = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("建議修正", context)
+        self.assertIn("另開 #N", context)
+        self.assertIn("after-review.md", context)
+
+    def test_api_create_also_reminds_to_open_issues(self):
+        cmd = 'glab api -X POST projects/130/merge_requests -f title=x'
+        code, out = run_hook("PowerShell", cmd, {"stdout": '{"iid":5,"web_url":".../merge_requests/5"}'})
+        self.assertIn("另開 #N", out)
+
     def test_mr_create_failure_is_silent(self):
         code, out = run_hook("Bash", "glab mr create --yes", {"stdout": "", "stderr": "404 Not Found"})
         self.assertEqual((code, out), (0, ""))
