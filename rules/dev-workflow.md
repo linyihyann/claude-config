@@ -41,6 +41,7 @@
 - 要做的 issue 已經寫明預期行為與依據（小 bug、已開好的 ticket）：從第 5 步開始
 - issue 沒有寫預期行為或依據：先補進 issue，再從第 5 步開始；不拿對話裡的說法當 `fw-test-writer` 的依據
 - 沒改 `.c`／`.h` 的工作（文件、設定、rules）：不走第 5～7 步，改完直接到第 8 步
+- 做 ticket 之前先看它的 Parent：有 Parent spec 的 ticket，和同一個 repo 裡同一份 spec 的其他 ticket 算同一件工作，第 7 步審查與第 8 步 MR 等這些 ticket 都做完才做一次，不論是不是用 `/implement-spec`；交接文件寫的時機與這條不同時，以這條為準。spec 的 ticket 分散在幾個 repo 時，每個 repo 各自一個 MR，跨 repo 的 ticket 不互相等；要在某張 ticket 紅綠完成後先審，要使用者明說
 - spec 底下的 ticket 都開好了，要一次做完：使用者輸入 `/implement-spec #<spec>`，由 skill 依依賴圖一張一張做第 5、6 步，合進同一條整合分支，第 7 步只在全部做完後對整條分支做一次，第 8 步開一個 MR。主對話的 model／effort 照表上「`/implement-spec` 的主對話」；依據：主對話要列每張 ticket 的情境清單，漏列的代價和第 4 步漏寫邊界一樣，所以 effort 用 high（推測，跑過幾份 spec 再依審查退回的次數調整）
 
 開始一件工作時，在回覆裡用一行寫出從哪一步開始、跳過哪幾步與原因；使用者指定從哪一步開始時照使用者的。
@@ -57,3 +58,4 @@
 - 第 5 步用 Sonnet：`fw-test-writer` 是最花 token 的一步（大任務一次 10～23M cache read），換 Sonnet 省最多；測試寫弱時還有情境清單、Opus 審查、排程的 mutation 把關。改回 Opus 的條件：審查常退回缺測試、情境沒涵蓋，或排程常出現 `SURVIVED`
 - 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口（controller job #8615 的 7 個 `COLLATERAL` 隔 3 天才被排程發現）。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。只跑 `--coverage`（使用者 2026-11-26 要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model／effort 用 Sonnet／high：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
 - 第 1 步要留紀錄時改用 `/grill-with-docs`：2026-11-27 使用者決定採用 ADR（`docs/adr/`）與術語表（`GLOSSARY.md`）。專案層級的決定原本只在 issue 與個人記憶裡，團隊看不到；第 1 步照舊只用 `grilling` 的話，不會產生 ADR。
+- 有 Parent spec 的 ticket 做完再審（使用者 2026-11-30 糾正）：firmware-workflow #19 紅綠完成後，主對話照交接文件「之後的步驟」把 #19 當單張 ticket 交 `fw-reviewer`，沒有確認 #16 是同一件工作；#20 還要改同一支 `mutate.py`，那次審查約 15 萬 tokens，之後會過時。交接文件由舊對話寫，時機寫死時接手的對話不會回頭對照規則，所以這裡規定以本檔為準，`keep-context-small.md` 的交接也要求寫出 spec 與其他 ticket 的狀態
