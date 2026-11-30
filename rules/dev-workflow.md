@@ -8,7 +8,7 @@
 4. ticket：`to-tickets`，草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）。做完的條件包括每張 ticket 的驗收條件都寫了邊界與失敗路徑（見 `to-tickets` 的「Firmware repos」）
 5. 紅：`fw-test-writer`。prompt 的預期結果與依據引用 issue 的內容；寫 prompt 前先列情境清單（見 `coding-rules-skill.md`），並執行 `python D:/claude-config/skills/ci-fix/log_failure.py summary --repo <repo> --category wrong-logic`，過去「沒想清楚」記下的「該補的情境」適用這次工作的，加進清單（同一個錯誤不可以出現兩次，見 `errors-once.md`）。做完的條件：回報的「情境 → 測試」對照表涵蓋清單上每一項
 6. 綠：`fw-code-writer`。綠之後、審查之前，新增行為或改了判斷邏輯時，交 `fw-mutant-writer` 寫這次的 mutant（只跑 `--coverage`，不跑 mutant，見 `coding-rules-skill.md`），有沒有 mutant 的測試先處理，再進審查；mutant 的結論由排程發現，不在這一步等；只改常數、註解、重構（不改行為），或 repo 沒有 `mutate.py` 時跳過，直接進審查
-7. 審查：`fw-reviewer`。有必須修正的項目時，開新的 `fw-test-writer`（缺測試，先紅）或 `fw-code-writer`（再綠）修，不用 SendMessage 接回原本的，修完請審查再看修正的 diff；沒有必須修正才往下。建議修正預設不在這個 MR 修（見 `fw-review/after-review.md`）
+7. 審查：`fw-reviewer`。有必須修正的項目時，開新的 `fw-test-writer`（缺測試，先紅）或 `fw-code-writer`（再綠）修，不用 SendMessage 接回原本的，修完請審查再看修正的 diff；沒有必須修正才往下。收到審查回報後，先讀 `fw-review/after-review.md` 再處理。建議修正預設不在這個 MR 修：每一項另開 issue（一項一張，同一個檔案可併成一張），MR 描述「建議修正」表的處理欄寫「另開 #N」；issue 在開 MR 之前開好，使用者在對話裡指定要修的才在這個 MR 修
 8. PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，描述寫 `Closes #N`
 
 第 5～8 步的分工見 `coding-rules-skill.md`。
