@@ -21,7 +21,7 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project 130]
 ```
 
-它在 pipeline 到終態時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+它在 pipeline 到終態、或 MR 被關閉（`mr_state` 是 `closed`）時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
 
 90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
 
@@ -29,6 +29,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 | `status` | 做什麼 |
 |---|---|
+| 任何 `status`，`mr_state` 是 `closed`（有人關掉 MR，沒合併） | 停下回報，不修、不 push、不清理；worktree 和分支留著，問使用者要重開還是放棄。原因：MR 關閉後再修只是白跑一輪 CI |
 | `success`，`mr_state` 是 `opened`，可以合併 | 第 6 步 |
 | `success`，起點記錄是有人工項目 | 回報人工項目與 pipeline 結果，結束；不合併、不清理 |
 | `success`，`mr_state` 已是 `merged`（別人先合併） | 第 7 步 |

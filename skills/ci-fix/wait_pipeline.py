@@ -6,7 +6,7 @@
                             [--interval 60] [--max-wait 90]
 
 --sha：只看這個 commit 的 pipeline。push 之後一定要帶，否則會讀到上一條已失敗的 pipeline。
-結束碼：0 pipeline 到終態（success、failed、canceled、skipped）；
+結束碼：0 pipeline 到終態（success、failed、canceled、skipped），或 MR 被關閉（mr_state 是 closed）；
         2 超過 --max-wait 還在跑；3 glab 連續失敗。
 """
 import argparse
@@ -66,6 +66,20 @@ def summarize(project, iid, pipeline):
     }
 
 
+def closed_summary(project, iid, pipeline):
+    """MR 被關閉（沒合併）時回傳摘要；還開著或已合併回傳 None。"""
+    mr = api(f"projects/{project}/merge_requests/{iid}")
+    if mr["state"] != "closed":
+        return None
+    return {
+        "status": pipeline["status"] if pipeline else "none",
+        "sha": pipeline["sha"] if pipeline else None,
+        "mr_state": "closed",
+        "merge_status": mr.get("merge_status"),
+        "failed_jobs": [],
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iid", type=int)
@@ -85,6 +99,10 @@ def main():
             p = pick_pipeline(pipelines, args.sha)
             if p and p["status"] in TERMINAL:
                 print(json.dumps(summarize(args.project, args.iid, p), ensure_ascii=False))
+                return 0
+            closed = closed_summary(args.project, args.iid, p)
+            if closed:
+                print(json.dumps(closed, ensure_ascii=False))
                 return 0
         except RuntimeError as e:
             errors += 1
