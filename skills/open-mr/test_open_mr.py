@@ -1,0 +1,309 @@
+"""open_mr.py 的測試：python -m unittest skills/open-mr/test_open_mr.py
+
+用真的 git repo（暫存資料夾）測，不連 GitLab。
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import open_mr  # noqa: E402
+
+CHECKLIST = """# 開 MR 前的前置檢查
+
+| 檢查 | 指令 | 什麼時候跑 |
+|---|---|---|
+| 工具版本 | `python tools/ci/checks.py toolchain` | 每個 MR |
+| 主機端測試 | `python tools/ci/checks.py test` | 改 `.c`／`.h` |
+| 每個測試都有 mutant | `python tools/ci/checks.py mutate --coverage` | 新增或改測試、mutant |
+"""
+
+
+def run(repo, *args):
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8")
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def commit(repo, path, text, message):
+    full = os.path.join(repo, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(text)
+    run(repo, "add", path)
+    run(repo, "commit", "-q", "-m", message)
+    return run(repo, "rev-parse", "HEAD")
+
+
+def make_repo(tmp):
+    run(tmp, "init", "-q", "-b", "main")
+    run(tmp, "config", "user.name", "t")
+    run(tmp, "config", "user.email", "t@example.com")
+    commit(tmp, "README.md", "x\n", "chore: init")
+    run(tmp, "checkout", "-q", "-b", "feat/x")
+    return tmp
+
+
+def review_block(sha, must="無", advice="無", manual="無"):
+    return f"""<!-- fw-review:start -->
+## 審查紀錄（fw-review）
+
+- 審查到的 commit：`{sha}`
+
+### 必須修正
+
+{must}
+
+### 建議修正
+
+{advice}
+
+### 需人工對照手冊
+
+{manual}
+<!-- fw-review:end -->
+"""
+
+
+def body(evidence="- 測試 test_a 通過：1 passed", danger="**Door:** 雙向\n\n**Blast Radius:** 小", extra=""):
+    return f"""## 改動說明
+
+修正某個判斷。
+
+Closes #7
+
+## Evidence
+
+{evidence}
+
+## Merge Danger
+
+{danger}
+
+{extra}"""
+
+
+def levels(results, name):
+    return [lv for lv, n, _ in results if n == name]
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = make_repo(self._tmp.name)
+
+    def check(self, text):
+        return open_mr.run_checks(self.repo, "main", text)
+
+
+class BranchAndCommitTest(Base):
+    def test_docs_only_branch_with_good_body_has_no_fail(self):
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+        results, merge = self.check(body())
+        self.assertNotIn("FAIL", [lv for lv, _, _ in results])
+        self.assertEqual(merge, "pipeline 通過後由 Claude 合併")
+
+    def test_on_protected_branch_fails(self):
+        run(self.repo, "checkout", "-q", "main")
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "分支"), ["FAIL"])
+
+    def test_no_commits_fails(self):
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "commit"), ["FAIL"])
+
+    def test_commit_message_with_forbidden_word_fails(self):
+        commit(self.repo, "docs/a.md", "a\n", "docs: Claude 補說明")
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "commit 訊息用語"), ["FAIL"])
+
+    def test_dirty_tracked_file_warns_and_untracked_is_info(self):
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+        with open(os.path.join(self.repo, "docs", "a.md"), "w", encoding="utf-8") as f:
+            f.write("changed\n")
+        with open(os.path.join(self.repo, "scratch.txt"), "w", encoding="utf-8") as f:
+            f.write("s\n")
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "工作樹"), ["WARN", "INFO"])
+
+
+class BodyTest(Base):
+    def setUp(self):
+        super().setUp()
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+
+    def test_missing_evidence_section_fails(self):
+        results, _ = self.check("## 改動說明\n\nx\n\n## Merge Danger\n\ny\n")
+        self.assertEqual(levels(results, "描述結構"), ["FAIL"])
+
+    def test_leftover_template_placeholder_fails(self):
+        results, _ = self.check(body(danger="**Door:** <單向或雙向>"))
+        self.assertEqual(levels(results, "範本佔位"), ["FAIL"])
+
+    def test_placeholder_inside_html_comment_is_ignored(self):
+        results, _ = self.check(body(extra="<!-- 填 <單向或雙向> -->"))
+        self.assertEqual(levels(results, "範本佔位"), ["PASS"])
+
+    def test_claude_and_ai_words_fail_but_lookalikes_pass(self):
+        self.assertEqual(levels(self.check(body(extra="Claude Code 產生"))[0], "描述用語"), ["FAIL"])
+        self.assertEqual(levels(self.check(body(extra="由 AI 寫"))[0], "描述用語"), ["FAIL"])
+        self.assertEqual(levels(self.check(body(extra="用AI做"))[0], "描述用語"), ["FAIL"])
+        ok = self.check(body(extra="claude-config 的 CLAUDE.md 與 AIN 腳位"))[0]
+        self.assertEqual(levels(ok, "描述用語"), ["PASS"])
+
+    def test_no_closes_is_info_for_docs_work(self):
+        text = body().replace("Closes #7\n", "")
+        self.assertEqual(levels(self.check(text)[0], "Closes"), ["INFO"])
+
+
+class ReviewTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.head = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+
+    def check_review(self, block, **kw):
+        return self.check(body(extra=block, **kw))
+
+    def test_firmware_change_without_review_block_fails(self):
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "審查紀錄"), ["FAIL"])
+
+    def test_review_sha_equal_to_head_passes(self):
+        results, merge = self.check_review(review_block(self.head))
+        self.assertEqual(levels(results, "審查 SHA"), ["PASS"])
+        self.assertEqual(merge, "pipeline 通過後由 Claude 合併")
+
+    def test_review_sha_of_older_commit_fails(self):
+        results, _ = self.check_review(review_block("a" * 40))
+        self.assertEqual(levels(results, "審查 SHA"), ["FAIL"])
+
+    def test_short_review_sha_fails(self):
+        results, _ = self.check_review(review_block(self.head[:8]))
+        self.assertEqual(levels(results, "審查 SHA"), ["FAIL"])
+
+    def test_must_fix_row_without_handling_fails(self):
+        must = "| # | 位置 | 問題 | 處理 | 防止再犯 |\n|---|---|---|---|---|\n| 1 | a.c:3 | 錯 | 未處理 | 一次性 |"
+        results, _ = self.check_review(review_block(self.head, must=must))
+        self.assertEqual(levels(results, "必須修正"), ["FAIL"])
+
+    def test_must_fix_row_handled_with_prevention_passes(self):
+        must = "| # | 位置 | 問題 | 處理 | 防止再犯 |\n|---|---|---|---|---|\n| 1 | a.c:3 | 錯 | 已修正 `abc1234` | 一次性：只有重現測試 |"
+        results, _ = self.check_review(review_block(self.head, must=must))
+        self.assertEqual(levels(results, "必須修正"), ["PASS"])
+
+    def test_advice_row_unhandled_fails_and_other_issue_passes(self):
+        head = "| # | 位置 | 問題 | 處理 |\n|---|---|---|---|\n"
+        bad, _ = self.check_review(review_block(self.head, advice=head + "| 1 | a.c:3 | 小 | 未處理 |"))
+        good, _ = self.check_review(review_block(self.head, advice=head + "| 1 | a.c:3 | 小 | 另開 #12 |"))
+        self.assertEqual(levels(bad, "建議修正"), ["FAIL"])
+        self.assertEqual(levels(good, "建議修正"), ["PASS"])
+
+    def test_manual_review_items_block_merge_and_need_danger_text(self):
+        manual = "| # | 位置 | 要對照的內容 | 文件與章節 |\n|---|---|---|---|\n| 1 | a.c:3 | 逾時值 | 手冊 §4 |"
+        results, merge = self.check_review(review_block(self.head, manual=manual))
+        self.assertEqual(merge, "不合併：1 項需人工對照手冊")
+        self.assertEqual(levels(results, "Merge Danger"), ["FAIL"])
+
+    def test_manual_review_items_with_explained_danger_pass(self):
+        manual = "| # | 位置 | 要對照的內容 | 文件與章節 |\n|---|---|---|---|\n| 1 | a.c:3 | 逾時值 | 手冊 §4 |"
+        danger = "**Door:** 雙向\n\n逾時值要人對照手冊，所以通過後不合併。"
+        results, merge = self.check_review(review_block(self.head, manual=manual), danger=danger)
+        self.assertEqual(levels(results, "Merge Danger"), [])
+        self.assertTrue(merge.startswith("不合併"))
+
+    def test_skipped_must_fix_blocks_merge(self):
+        must = "| # | 位置 | 問題 | 處理 | 防止再犯 |\n|---|---|---|---|---|\n| 1 | a.c:3 | 錯 | 不修：已有設計 | — |"
+        _, merge = self.check_review(review_block(self.head, must=must))
+        self.assertEqual(merge, "不合併：必須修正 #1 決定不修")
+
+    def test_firmware_change_without_closes_warns(self):
+        text = body(extra=review_block(self.head)).replace("Closes #7\n", "")
+        self.assertEqual(levels(self.check(text)[0], "Closes"), ["WARN"])
+
+
+class ChecklistTest(Base):
+    def setUp(self):
+        super().setUp()
+        commit(self.repo, "docs/agents/pr-checklist.md", CHECKLIST, "docs: 清單")
+        self.head = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        self.tool = "python tools/ci/checks.py toolchain"
+        self.test = "python tools/ci/checks.py test"
+
+    def checks(self, evidence, stamp=True):
+        suffix = f"\n\n前置檢查執行於：`{self.head[:8]}`" if stamp else ""
+        text = body(evidence=evidence + suffix, extra=review_block(self.head))
+        return open_mr.run_checks(self.repo, "main", text)[0]
+
+    def test_applicable_check_without_output_fails(self):
+        results = self.checks(f"`{self.tool}`\n輸出：toolchain OK")
+        fails = [d for lv, n, d in results if n == "前置檢查" and lv == "FAIL"]
+        self.assertEqual(len(fails), 1)
+        self.assertIn("checks.py test", fails[0])
+
+    def test_all_applicable_checks_with_output_pass(self):
+        results = self.checks(f"`{self.tool}`\n輸出：toolchain OK\n`{self.test}`\n輸出：12 passed")
+        self.assertEqual(levels(results, "前置檢查"), ["PASS", "PASS", "INFO"])
+        self.assertEqual(levels(results, "前置檢查的版本"), ["PASS"])
+
+    def test_command_without_summary_line_fails(self):
+        results = self.checks(f"`{self.tool}`\n`{self.test}`\n輸出：12 passed")
+        self.assertEqual(levels(results, "前置檢查")[0], "FAIL")
+
+    def test_not_run_is_a_warning(self):
+        results = self.checks(f"`{self.tool}` 輸出：OK\n`{self.test}` 未跑：沒有主機端測試環境")
+        self.assertIn("WARN", levels(results, "前置檢查"))
+
+    def test_conditional_check_not_decidable_is_info(self):
+        results = self.checks(f"`{self.tool}` 輸出：OK\n`{self.test}` 輸出：12 passed")
+        self.assertEqual(levels(results, "前置檢查")[-1], "INFO")
+
+    def test_missing_stamp_fails(self):
+        results = self.checks(f"`{self.tool}` 輸出：OK\n`{self.test}` 輸出：12 passed", stamp=False)
+        self.assertEqual(levels(results, "前置檢查的版本"), ["FAIL"])
+
+    def test_code_changed_after_checks_fails(self):
+        evidence = f"`{self.tool}` 輸出：OK\n`{self.test}` 輸出：12 passed"
+        stamped = self.head[:8]
+        self.head = commit(self.repo, "src/b.c", "int b;\n", "fix: 再改")
+        text = body(evidence=evidence + f"\n\n前置檢查執行於：`{stamped}`", extra=review_block(self.head))
+        results, _ = open_mr.run_checks(self.repo, "main", text)
+        self.assertEqual(levels(results, "前置檢查的版本"), ["FAIL"])
+
+    def test_doc_change_after_checks_is_allowed(self):
+        evidence = f"`{self.tool}` 輸出：OK\n`{self.test}` 輸出：12 passed"
+        stamped = self.head[:8]
+        new_head = commit(self.repo, "docs/b.md", "b\n", "docs: 補")
+        text = body(evidence=evidence + f"\n\n前置檢查執行於：`{stamped}`", extra=review_block(new_head))
+        results, _ = open_mr.run_checks(self.repo, "main", text)
+        self.assertEqual(levels(results, "前置檢查的版本"), ["PASS"])
+
+    def test_repo_without_checklist_gets_info(self):
+        run(self.repo, "rm", "-q", "docs/agents/pr-checklist.md")
+        run(self.repo, "commit", "-q", "-m", "docs: 拿掉清單")
+        results = self.checks("輸出：OK")
+        self.assertEqual(levels(results, "前置檢查"), ["INFO"])
+        self.assertEqual(levels(results, "前置檢查的版本"), [])
+
+
+class ParsingTest(unittest.TestCase):
+    def test_applies(self):
+        self.assertTrue(open_mr.applies("每個 MR", False))
+        self.assertTrue(open_mr.applies("改 `.c`／`.h`", True))
+        self.assertFalse(open_mr.applies("改 `.c`／`.h`", False))
+        self.assertIsNone(open_mr.applies("新增或改測試、mutant", True))
+
+    def test_checklist_items(self):
+        self.assertEqual(open_mr.checklist_items(CHECKLIST)[0],
+                         ("python tools/ci/checks.py toolchain", "每個 MR"))
+
+    def test_template_placeholders_skip_comments(self):
+        found = open_mr.template_placeholders("<!-- <a> -->\n欄位 <b> 與 `<c d>`")
+        self.assertEqual(found, {"<b>", "<c d>"})
+
+
+if __name__ == "__main__":
+    unittest.main()

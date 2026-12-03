@@ -7,6 +7,8 @@
 - **Before:** <失敗的測試名稱與輸出>
   **After:** <通過的輸出；repo 前置檢查的實際輸出>
 
+前置檢查執行於：`<短 SHA>`（repo 有 `docs/agents/pr-checklist.md` 時填；沒有清單的 repo 刪掉這一行）
+
 ## Merge Danger
 
 **Door:** <單向或雙向>
