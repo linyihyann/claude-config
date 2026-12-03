@@ -5,6 +5,7 @@ rules/auto-commit-push-mr.md 規定開 MR 後要啟動 ci-fix，只靠規則文�
 符合下面任一條才提醒：
   - glab mr create 成功（輸出有 merge_requests/<數字>）
   - 用 API 建立 MR（POST .../merge_requests）成功
+  - skills/open-mr/open_mr.py create 成功（它印出的 web_url 有 merge_requests/<數字>）
 hook 本身出錯時一律放行。
 """
 import json
@@ -13,6 +14,7 @@ import sys
 
 MR_CREATE_COMMAND = re.compile(r"glab\s+mr\s+create\b")
 API_CREATE_COMMAND = re.compile(r"-X\s+POST\s+\S*merge_requests[\"']?(\s|$)")
+OPEN_MR_COMMAND = re.compile(r"open_mr\.py[\"']?\s+create\b")
 MR_URL_IN_OUTPUT = re.compile(r"merge_requests/\d+")
 REMINDER = (
     "剛開出 MR。照 rules/auto-commit-push-mr.md：現在用 Skill 載入 ci-fix，"
@@ -37,7 +39,8 @@ def output_text(payload):
 
 
 def should_remind(command, output):
-    if MR_CREATE_COMMAND.search(command) or API_CREATE_COMMAND.search(command):
+    if (MR_CREATE_COMMAND.search(command) or API_CREATE_COMMAND.search(command)
+            or OPEN_MR_COMMAND.search(command)):
         return bool(MR_URL_IN_OUTPUT.search(output))
     return False
 

@@ -52,6 +52,23 @@ class RemindCiFixTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ci-fix", out)
 
+    def test_open_mr_script_create_reminds(self):
+        cmd = 'python D:/claude-config/skills/open-mr/open_mr.py create --target main --body b.md --title x'
+        out_json = '{"iid": 9, "web_url": "https://rdgitlab.com/louis/r/-/merge_requests/9"}'
+        code, out = run_hook("Bash", cmd, {"stdout": out_json})
+        self.assertEqual(code, 0)
+        self.assertIn("ci-fix", out)
+
+    def test_open_mr_script_check_is_silent(self):
+        cmd = 'python D:/claude-config/skills/open-mr/open_mr.py check --target main --body b.md'
+        code, out = run_hook("Bash", cmd, {"stdout": "merge_requests/9"})
+        self.assertEqual((code, out), (0, ""))
+
+    def test_open_mr_script_create_failure_is_silent(self):
+        cmd = 'python D:/claude-config/skills/open-mr/open_mr.py create --target main --body b.md --title x'
+        code, out = run_hook("Bash", cmd, {"stdout": "[FAIL] 分支：目前在 main"})
+        self.assertEqual((code, out), (0, ""))
+
     def test_unrelated_command_is_silent(self):
         code, out = run_hook("Bash", "git status", {"stdout": "merge_requests/1"})
         self.assertEqual((code, out), (0, ""))

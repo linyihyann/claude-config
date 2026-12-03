@@ -18,6 +18,7 @@
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 審查還沒跑完、或要修的還沒修完時不開 MR：MR 開了就會跑 CI，修正推上去又要重跑
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
+- 能機械判斷的項目由腳本檢查，開 MR 也走腳本：載入 `open-mr` skill，先用 `open_mr.py check` 檢查 MR 描述檔，沒有 FAIL 才用 `open_mr.py create` push 並開 MR，不直接用 `glab mr create` 或 `glab api` 開。腳本確認審查紀錄的 SHA 等於 HEAD、前置檢查每項都有輸出而且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹的狀態；不確認輸出的內容對不對，那一項仍看 subagent 回報的實際輸出。原因：上面的時機只是規則文字，2026-11-19 漏更新校驗碼表、`ci-fix` 記過「輸出之後又改了程式沒重跑」，`errors-once.md` 規定忘了執行優先用腳本
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；目標不是預設分支時，關掉 MR 描述裡每一個 `Closes` 的 issue，並拿掉 `integrated` label（`/implement-spec` 開的 MR 會一次列好幾張 ticket，MR 合併時對話早已結束）；pipeline 失敗而沒合併的，照 `ci-fix` skill 處理（說明失敗的 job，修好再 push 同一條分支）；通過而沒合併的（對話在合併前結束），照 `ci-fix` 第 6 步確認後合併
 - 同時查已合併的 MR 之後，目標分支與最近 tag 的 pipeline（指令見 `glab.md` 的「合併後的 pipeline」）：`release:version` 與發行映像只在合併後才跑，MR 的 pipeline 測不到。失敗、被取消或卡住的，在回覆裡寫出失敗的 job；卡住的照 `stuck-ci-jobs.md`，失敗的另開 MR 修。原因：使用者 2026-11-27 決定不在對話裡等合併後的 pipeline（約 70 分鐘），改在下次對話開始時查
 - 同時查這個 repo 最近一次排程的 `test:mutation`（指令見 `glab.md` 的「排程的 mutation」）：MR pipeline 不跑 mutation，結論只來自排程。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：使用者 2026-11-20 把 `test:mutation-changed` 從 MR pipeline 拿掉，改由排程檢查；同一天發現三個專案的排程都停著，mutation 已經好幾天沒跑，沒有人察覺

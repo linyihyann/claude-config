@@ -21,6 +21,7 @@
 
 ## MR
 
+- 開 MR：用 `skills/open-mr/open_mr.py create`（先檢查，再 push、`glab api -X POST projects/:id/merge_requests` 開出），不直接下 `glab mr create`；它帶 `source_branch`、`target_branch`、`title`、`description`，不設定自動合併
 - 查能不能合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
 - 確認 pipeline 通過後合併，並刪來源分支：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f sha=<測過的 head sha> -f should_remove_source_branch=true`。`sha` 要和來源分支現在的 head 相同，不同時 GitLab 拒絕合併，所以合併的一定是測過的那一版
 - repo 沒有 CI 時直接合併：同一個路徑，不帶 `sha` 也可以
