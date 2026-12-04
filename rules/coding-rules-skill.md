@@ -6,7 +6,7 @@
 - 新增或修改程式寫法的規則時，寫進這個 skill，不寫在這個檔案
 - 寫程式或改程式之前，也載入 `tdd`（寫正式程式的 `fw-code-writer` 例外：只改正式程式，用不到 tdd 的測試寫法，hook 只檢查 `coding-rules` 與 `coding-rules-production`），照 TDD 的順序做（先寫會失敗的測試，再寫程式讓它通過）；測試做不到的修改，照 `coding-rules` 的「修 bug 先寫能重現的測試」在回覆裡寫出重現步驟和預期結果
 - 寫測試、寫正式程式、寫 mutant、`fw-review` 各由一個獨立的 subagent 執行，主對話不自己做；PR（commit、push、開 MR、確認 pipeline 通過後合併）由主對話做。四個 subagent 用 `D:\claude-config\agents\`（`~/.claude/agents` 是指向它的 junction）的定義，`subagent_type` 指定名稱；載入哪些 skill、能改哪些檔案、回報格式、model、effort 都寫在定義檔（各步驟的設定見 `dev-workflow.md` 的「每一步的 model 與 effort」），prompt 不重寫，只寫這次的內容
-  - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫要做的行為、預期結果與依據、相關檔案與行號，以及**情境清單**：主對話先用 Grep 找出這次要改的函式的每個呼叫端，和 issue 驗收條件裡的每個邊界值與失敗路徑，一項一行（呼叫端寫 `檔案:行號` 與走到那裡的條件，例如三桿模式、發給所有桿）。清單上的每一項都要有測試；測試做不到的寫原因
+  - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫要做的行為、預期結果與依據、相關檔案與行號，以及**情境清單**：主對話先用 Grep 找出這次要改的函式的每個呼叫端，和 issue 驗收條件裡的每個邊界值與失敗路徑，一項一行（呼叫端寫 `檔案:行號` 與走到那裡的條件，例如三桿模式、發給所有桿）。清單上的每一項都要有測試；測試做不到的寫原因。要改的旗標或全域狀態可被另一個來源（MQTT、125K、CAN）改動時，也列「另一個來源正在用這個值時，這次的清除或設定會不會誤傷它」的情境（controller #95：`Base_reply_poll()` 每圈清 `iot_CMD_act`，把 MQTT 回覆等 PUBACK 時要的重開清掉）
   - 寫正式程式（TDD 的綠）：`fw-code-writer`。prompt 寫要做的行為、測試檔路徑、紅的輸出、相關檔案與行號。它認為測試有錯而停下時，主對話交回 `fw-test-writer` 判斷
   - 寫 mutant（綠之後、審查之前，新增行為或改了判斷邏輯時）：`fw-mutant-writer`。只改常數、註解、重構（不改行為）時不開；repo 沒有 `mutate.py` 時不開，寫「未跑」與原因。prompt 寫 repo 路徑、目標分支、issue 的規格（章節與條文）、這次新增的測試名稱與改到的正式程式檔。新測試也可能打死改到同一段程式的**既有** mutant，所以它除了補新 mutant，也要照規格更新既有 mutant 的 `kills`（定義檔有寫，prompt 不重寫）。它照規格與正式程式的 diff 寫 mutant，只跑 `mutate.py --coverage`（不跑 mutant；`--changed`、`--filter` 都不跑），只改 `tools/test/mutants/*.json`。回報沒有 mutant 的測試時，開新的 `fw-test-writer` 或照原因處理；`--coverage` 通過就交審查。`SURVIVED`、`COLLATERAL`、`TIMEOUT` 由排程的 `test:mutation` 發現，發現後另開 MR 處理（開新的 `fw-test-writer` 補測試或 `fw-mutant-writer` 改 `kills`）。主對話對照回報的摘要行，不自己改 mutant。完整的 mutation 仍只由排程 pipeline 跑（見 `auto-commit-push-mr.md` 與 `skills/coding-rules/testing.md`）
   - `fw-review`：`fw-reviewer`，做審查的第 1～6 步（包括依改到的檔案種類載入 `coding-rules`、`coding-rules-production`、`coding-rules-test` 檢查工具查不到的寫法規則）；第 7、8 步（修正、寫進 MR）由主對話照 `fw-review/after-review.md` 做。prompt 寫 repo 路徑、分支、目標分支、要完成的 issue；它沒有 Edit／Write，只回報結果，要修的項目由主對話交給寫測試或寫正式程式的 subagent 修（缺測試的交給寫測試的，先紅再綠）
@@ -16,6 +16,7 @@
   - PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，PR 描述照 `pr` skill 寫
   - 同一個錯誤不可以出現兩次（`errors-once.md`）：四個 subagent 開工前都執行 `log_failure.py lessons --stage <自己的名稱>`（定義檔寫了，prompt 不重寫），回報最後有「這次自己犯的錯」一項。主對話對每個回報的錯，用 `log_failure.py add --stage <該 subagent 的名稱>` 記錄原因與解決方案並實作；審查退回的必須修正照 `fw-review/after-review.md` 第 7.5 步記錄。解決方案放進 `rule`、`checklist` 層才會被下一次的 subagent 在開工前讀到；放在 `script`、`hook` 層的由機器擋住
   - 主對話負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、做 PR、轉述給使用者
+  - 主對話在 prompt 說某段程式是「死程式」「不可達」「只為舊版存在」時，先用 Grep 查呼叫端、用測試或讀程式證明，證據寫進 prompt；沒有證據的理由不寫（controller #95 的 `Handle_IOT_RW` else 分支，前一個對話的理由沒有證據，審查才證明它確實不可達）。`git add` 一律列明路徑，commit 後用 `git show --stat` 確認只含這次的檔案
 - 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查有沒有載入 `coding-rules`、`tdd` 和該檔案種類的那一份（`coding-rules-production` 或 `coding-rules-test`）
 - 設計依據的規則在 `rules/design-basis.md`，和這個檔案一樣在每次對話開始時自動載入
 
