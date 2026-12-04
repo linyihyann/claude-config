@@ -50,6 +50,7 @@ MR pipeline 不跑 mutation（2026-11-20 決定），只有排程的 `test:mutat
 | basestation | 5 | `AB_Bank` | `0 17 * * *`（17:00，約 17:03 觸發） |
 | bootloader | 6 | `AB_Bank` | `0 18 * * *`（18:00） |
 | controller | 7 | `LoRa_Collision` | `0 22 * * *`（22:00） |
+| controller（通訊安全） | 10 | `LoRa_Security` | `0 2 * * *`（02:00，2026-12-04 新增，和其他排程一樣暫停至 2026-12-14；時間沒有依據，接在 22:00 的排程之後） |
 
 - 查排程有沒有啟用、下次執行時間：`glab api "projects/:id/pipeline_schedules"` 的 `active`、`next_run_at`。`active` 是 `false` 時排程不會跑；2026-11-20 發現三個專案的排程都停著，最後一次排程 pipeline 是 11-09
 - 查最近幾次排程 pipeline：`glab api "projects/:id/pipelines?source=schedule&per_page=5"`，看 `status`、`sha`、`created_at`

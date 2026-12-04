@@ -160,7 +160,7 @@ class ApiFailureTest(unittest.TestCase):
         })
         results = chk.check_all(fetch, NOW)
         by_name = {r["name"]: r for r in results}
-        self.assertEqual(set(by_name), {"basestation", "bootloader", "controller"})
+        self.assertEqual(set(by_name), {"basestation", "bootloader", "controller", "controller-security"})
         self.assertIn("這次沒檢查成功", by_name["bootloader"]["alerts"][0])
         self.assertEqual(by_name["basestation"]["alerts"], [])
         self.assertEqual(by_name["controller"]["alerts"], [])
