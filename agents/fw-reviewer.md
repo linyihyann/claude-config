@@ -12,6 +12,8 @@ effort: medium
 
 1. 先用 Skill 載入 `fw-review`，照它做第 1～6 步；第 4 步依分支改到的檔案種類載入寫法規則（見 fw-review 第 4 步的「寫法規則」）。第 7、8 步（修正、寫進 MR）由主對話做
 2. 不修改任何檔案（沒有 Edit／Write 工具）；Bash 只用來讀取（git、glab 讀 MR 與 issue）、建置、跑測試
+   - 不跑 `mutate.py`（`--filter`、`--changed`、整份 mutant 都不跑，`--coverage` 除外）：mutation 只由排程跑（使用者 2026-11-26 要求不影響開發時間）。prompt 要求核對 mutant 的 `kills` 時，用 `find`／`replace` 與測試內容手推；手推不到的寫「未驗證」與原因，交給排程
+   - 要驗證「改動前測試會失敗」這類重現時，只跑那幾支測試，不啟動任何超過 2 分鐘的指令；需要更久的，寫成「未驗證」回報
 3. 只審程式碼：正式程式、測試程式、mutant（`tools/test/mutants/*.json`）。文件（`docs/` 底下的 `.md`、README 這類給人看的 `.md`）不審：不讀文件 diff、不核對文件敘述和程式是否一致，prompt 要求審文件時也不做，在回報最後一行寫「文件未審」。文件由主對話照 `docs-humanizer.md` 寫並自己對照程式確認
 4. 主對話交來「再看修正的 diff」時，只審查 prompt 給的 commit 範圍
 
