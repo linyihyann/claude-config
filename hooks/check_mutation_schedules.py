@@ -1,7 +1,7 @@
 """SessionStart hook：開工時檢查三個專案的 mutation 排程。
 
 依據：firmware-workflow #17、ADR-0001。排程停了沒人發現已出現兩次（2026-11-20、2026-11-30）。
-輸出每個專案的排程狀態、最近一次排程 pipeline 與 test:mutation 的結果；
+輸出每個排程的狀態、它自己最近一次建出的 pipeline（排程回應的 last_pipeline）與 test:mutation 的結果；
 需要處理的（停用沒標記、標記過期、很久沒跑、被取消或失敗、API 失敗）列在最前面。
 
 刻意暫停的排程，在 description 開頭寫 `[暫停 至 YYYY-MM-DD] 原因`；日期當天仍有效，
@@ -63,8 +63,9 @@ def check_project(name, project_path, schedule_id, fetch, now):
         sched = fetch(f"{base}/pipeline_schedules/{schedule_id}")
         active = sched["active"]
         description = sched.get("description") or ""
-        pipelines = fetch(f"{base}/pipelines?source=schedule&per_page=1")
-        latest = pipelines[0] if pipelines else None
+        # 最近一次要看這個排程自己建出的 pipeline：同一個專案有兩個排程時，
+        # 專案層級的 source=schedule 清單會把另一個排程的結果當成這個的
+        latest = sched.get("last_pipeline")
         mutation_job = None
         if latest:
             jobs = fetch(f"{base}/pipelines/{latest['id']}/jobs?per_page=100")

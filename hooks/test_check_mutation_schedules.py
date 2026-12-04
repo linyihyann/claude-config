@@ -15,9 +15,11 @@ TAIPEI = timezone(timedelta(hours=8))
 NOW = datetime(2026, 11, 30, 9, 0, tzinfo=TAIPEI)
 
 
-def schedule(active=True, description="每日 test:mutation"):
+def schedule(active=True, description="每日 test:mutation", last_pipeline=None):
+    """last_pipeline：GitLab 在排程回應裡附的、這個排程自己最近一次建出的 pipeline；沒跑過時是 None。"""
     return {"id": 5, "active": active, "description": description,
-            "cron": "0 17 * * *", "next_run_at": "2026-11-30T17:03:00.000Z"}
+            "cron": "0 17 * * *", "next_run_at": "2026-11-30T17:03:00.000Z",
+            "last_pipeline": last_pipeline}
 
 
 def pipeline(status="success", created_at="2026-11-29T09:00:00.000Z", pid=100):
@@ -41,9 +43,9 @@ def make_fetch(responses):
 
 
 def run_one(sched, pipelines, jobs):
-    fetch = make_fetch({"pipeline_schedules/5": sched,
-                        "pipelines?source=schedule": pipelines,
-                        "/jobs": jobs})
+    """pipelines：[] 表示排程沒跑過；否則第一筆是排程的 last_pipeline。"""
+    sched = dict(sched, last_pipeline=pipelines[0] if pipelines else None)
+    fetch = make_fetch({"pipeline_schedules/5": sched, "/jobs": jobs})
     return chk.check_project("basestation", "Enni/proj", 5, fetch, NOW)
 
 
@@ -137,6 +139,28 @@ class ActiveScheduleTest(unittest.TestCase):
         self.assertTrue(any("沒有 test:mutation" in n for n in result["notes"]))
 
 
+class ScheduleIdTest(unittest.TestCase):
+    """同一個專案有兩個排程（controller 的 7 與 10）時，各自只看自己的 pipeline。"""
+
+    def test_schedule_never_run_is_not_judged_by_another_schedules_pipeline(self):
+        fetch = make_fetch({
+            "pipeline_schedules/10": schedule(last_pipeline=None),
+            "/jobs": [job()],
+        })
+        result = chk.check_project("controller-security", "Enni/proj", 10, fetch, NOW)
+        self.assertEqual(len(result["alerts"]), 1)
+        self.assertIn("沒有", result["alerts"][0])
+
+    def test_jobs_come_from_the_schedules_own_pipeline(self):
+        fetch = make_fetch({
+            "pipeline_schedules/7": schedule(last_pipeline=pipeline(pid=1644)),
+            "pipelines/1644/jobs": [job(status="success")],
+        })
+        result = chk.check_project("controller", "Enni/proj", 7, fetch, NOW)
+        self.assertEqual(result["alerts"], [])
+        self.assertTrue(any("test:mutation success" in n for n in result["notes"]))
+
+
 class ApiFailureTest(unittest.TestCase):
     def test_api_error_reports_check_failed_not_ok(self):
         fetch = make_fetch({"pipeline_schedules/5": RuntimeError("Connection refused")})
@@ -154,8 +178,7 @@ class ApiFailureTest(unittest.TestCase):
     def test_one_project_failure_does_not_stop_the_others(self):
         fetch = make_fetch({
             "bootloader/pipeline_schedules/6": RuntimeError("timeout"),
-            "pipeline_schedules": schedule(),
-            "pipelines?source=schedule": [pipeline()],
+            "pipeline_schedules": schedule(last_pipeline=pipeline()),
             "/jobs": [job()],
         })
         results = chk.check_all(fetch, NOW)
