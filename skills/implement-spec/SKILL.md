@@ -37,7 +37,7 @@ disable-model-invocation: true
 2. 有改 `.c`／`.h` 的 ticket：
    - 主對話列出情境清單，交給 `fw-test-writer`（紅）
    - 交 `fw-code-writer`（綠）
-   - 新增行為或改了判斷邏輯時，交 `fw-mutant-writer`（只跑 `--coverage`）
+   - 新增行為或改了判斷邏輯時，交 `fw-mutant-writer`（填 `kills` 前跑 `--reach`、再跑 `--coverage`；一個正式程式檔一次呼叫）
    - 這張 ticket 不做審查，審查在第 4 步一次做
 3. 只改文件、設定的 ticket：主對話照 `docs-humanizer.md`、`docs-flowcharts.md` 直接寫，commit 到 ticket 分支
 4. 合併條件：

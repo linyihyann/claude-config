@@ -7,7 +7,7 @@
 3. spec：`to-spec`，草稿給使用者確認後開 issue
 4. ticket：`to-tickets`，草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）。做完的條件包括每張 ticket 的驗收條件都寫了邊界與失敗路徑（見 `to-tickets` 的「Firmware repos」）
 5. 紅：`fw-test-writer`。prompt 的預期結果與依據引用 issue 的內容；寫 prompt 前先列情境清單（見 `coding-rules-skill.md`），並執行 `python D:/claude-config/skills/ci-fix/log_failure.py summary --repo <repo> --category wrong-logic`，過去「沒想清楚」記下的「該補的情境」適用這次工作的，加進清單（同一個錯誤不可以出現兩次，見 `errors-once.md`）。做完的條件：回報的「情境 → 測試」對照表涵蓋清單上每一項
-6. 綠：`fw-code-writer`。綠之後、審查之前，新增行為或改了判斷邏輯時，交 `fw-mutant-writer` 寫這次的 mutant（只跑 `--coverage`，不跑 mutant，見 `coding-rules-skill.md`），有沒有 mutant 的測試先處理，再進審查；mutant 的結論由排程發現，不在這一步等；只改常數、註解、重構（不改行為），或 repo 沒有 `mutate.py` 時跳過，直接進審查
+6. 綠：`fw-code-writer`。綠之後、審查之前，新增行為或改了判斷邏輯時，交 `fw-mutant-writer` 寫這次的 mutant（填 `kills` 前跑 `--reach` 查候選、再跑 `--coverage`，不跑 mutant；一個正式程式檔一次呼叫，見 `coding-rules-skill.md`），有沒有 mutant 的測試先處理，再進審查；mutant 的結論由排程發現，不在這一步等；只改常數、註解、重構（不改行為），或 repo 沒有 `mutate.py` 時跳過，直接進審查
 7. 審查：`fw-reviewer`。有必須修正的項目時，開新的 `fw-test-writer`（缺測試，先紅）或 `fw-code-writer`（再綠）修，不用 SendMessage 接回原本的，修完請審查再看修正的 diff；沒有必須修正才往下。收到審查回報後，先讀 `fw-review/after-review.md` 再處理。建議修正預設不在這個 MR 修：每一項另開 issue（一項一張，同一個檔案可併成一張），MR 描述「建議修正」表的處理欄寫「另開 #N」；issue 在開 MR 之前開好，使用者在對話裡指定要修的才在這個 MR 修
 8. PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，描述寫 `Closes #N`；開 MR 前用 `open-mr` skill 的 `open_mr.py check` 檢查，沒有 FAIL 才用 `open_mr.py create` 開
 
@@ -56,6 +56,6 @@
 - model 或 effort 和表上不同時停下來，不只提醒（使用者 2026-11-18）：只提醒的話會直接往下做，等於沒切；第 5～7 步由定義檔自動切換，不用提醒
 - 第 4 步寫邊界與失敗路徑、第 5 步先列情境清單、建議修正預設另開 issue（使用者 2026-11-20 要求減少紅、綠、審查之間的來回）：basestation 專案 9 次審查的退回原因是 issue 沒寫邊界與失敗路徑（#54／#58 回覆丟掉後要不要重開、#41 長度下限）、測試只涵蓋 prompt 寫到的情境（`hold_reply_for_slot()` 3 個呼叫端只測了兩桿；刪掉 dropped 事件測試仍全過）、建議修正也在同一個 MR 修而多一次再審。第 4 步的 effort 用 high 也是因為這幾次退回都漏了邊界與失敗路徑
 - 第 5 步用 Sonnet：`fw-test-writer` 是最花 token 的一步（大任務一次 10～23M cache read），換 Sonnet 省最多；測試寫弱時還有情境清單、Opus 審查、排程的 mutation 把關。改回 Opus 的條件：審查常退回缺測試、情境沒涵蓋，或排程常出現 `SURVIVED`
-- 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口（controller job #8615 的 7 個 `COLLATERAL` 隔 3 天才被排程發現）。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。只跑 `--coverage`（使用者 2026-11-26 要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model／effort 用 Sonnet／high：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
+- 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口（controller job #8615 的 7 個 `COLLATERAL` 隔 3 天才被排程發現）。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。除了 `--reach`（2026-12-04 加，見 `coding-rules-skill.md`）只跑 `--coverage`（使用者 2026-11-26 要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model／effort 用 Sonnet／high：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
 - 第 1 步要留紀錄時改用 `/grill-with-docs`：2026-11-27 使用者決定採用 ADR（`docs/adr/`）與術語表（`GLOSSARY.md`）。專案層級的決定原本只在 issue 與個人記憶裡，團隊看不到；第 1 步照舊只用 `grilling` 的話，不會產生 ADR。
 - 有 Parent spec 的 ticket 做完再審（使用者 2026-11-30 糾正）：firmware-workflow #19 紅綠完成後，主對話照交接文件「之後的步驟」把 #19 當單張 ticket 交 `fw-reviewer`，沒有確認 #16 是同一件工作；#20 還要改同一支 `mutate.py`，那次審查約 15 萬 tokens，之後會過時。交接文件由舊對話寫，時機寫死時接手的對話不會回頭對照規則，所以這裡規定以本檔為準，`keep-context-small.md` 的交接也要求寫出 spec 與其他 ticket 的狀態
