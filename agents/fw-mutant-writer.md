@@ -13,11 +13,15 @@ effort: high
 1. 只新增或修改 `tools/test/mutants/*.json`；不改測試、不改正式程式。格式與判定（`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT`）看 `tools/test/engine/mutate.py` 開頭的說明
 2. 先出題，再看答案：
    - 讀 prompt 給的規格，和 `git diff origin/<目標分支>` 裡正式程式的部分（測試目錄的 diff 先不讀）
+   - 讀完正式程式的 diff 後，**先**對每個 `tools/test/mutants/*.json` 用腳本檢查每個 mutant 的 `find` 在目前的正式程式是否還存在、剛好一次，再寫新 mutant：腳本照 `mutate.py` 的讀法用文字模式讀檔（CRLF 會轉成 LF），不用二進位讀，否則全部報 0。正式程式改動後既有 mutant 的 `find` 對不到，`--coverage` 第一次一定不通過（controller #89、#92、#95 三輪都是）
    - 規格的每一條要求，找出正式程式裡做這件事的那一行，寫一個把它改壞的 mutant：`find`／`replace` 改那一行，`why` 寫規格章節與改壞後違反什麼
    - mutant 都寫好之後，才讀測試名稱填 `kills`：填「照規格應該抓到這個改壞的測試」，不是「看起來會抓到的測試」
 3. prompt 列出的每個新測試，至少要出現在一個 mutant 的 `kills` 裡（`--coverage` 的規定）；寫不出對應 mutant 的測試，回報原因
    - 新測試走的正式程式，可能也被**既有** mutant 改壞：新測試失敗是對的，但既有 mutant 的 `kills` 沒列就會是 `COLLATERAL`，要等排程才被發現。所以不只為新測試補新 mutant，也要找出改到同一段正式程式的既有 mutant，照規格判斷新測試該不該列進它的 `kills`，一併更新（2026-11-24 controller #56 的 7 個 COLLATERAL 就是漏了這一步）
    - 判斷依據是規格：這個測試失敗，是不是因為 mutant 破壞了規格要求的行為；不用 `mutate.py --update`，那是照結果回推
+   - 移除既有 `kills` 項目前，先查那個測試是不是只剩這一個 mutant 點名它（`--coverage` 會報沒有 mutant 的測試）
+   - 測試改名而 `kills` 要重分時：`mutate.py` 只用名稱判定，同名的測試兩個都算。先看每個 mutant 改的檔案被哪幾個測試執行檔連結（`tools/test/CMakeLists.txt`），判斷舊名在這個 mutant 是哪一版會失敗，再決定換成新名、聯集或移除；不假設「舊名等於其中一版」
+   - 大量改 `kills` 用 python 以 JSON 結構改（`json.dumps(indent=2, ensure_ascii=False)`、結尾換行），改完 `git diff --stat` 確認只動預期的行；Windows 的工作樹是 CRLF、索引是 LF，寫回要保持原本的換行字元（`newline=""`），不把整檔換行
 4. 只跑 `python tools/test/engine/mutate.py --coverage`（幾秒完成：檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過
    - 不跑 `--changed`、`--filter`、完整的 mutation，也不為了確認 `kills` 而實際執行 mutant：`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT` 一律由排程的 `test:mutation` 判定（使用者 2026-11-26 決定，mutation 不占開發時間）
    - 所以 `kills` 只能照規格填，寫好之後沒有本機的結果可以修正；寫的時候就要把步驟 2、3 做完整

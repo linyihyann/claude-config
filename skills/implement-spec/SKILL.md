@@ -44,6 +44,7 @@ disable-model-invocation: true
    - `fw-test-writer` 的「情境 → 測試」對照表涵蓋清單上每一項
    - `fw-code-writer` 貼出的測試實際輸出全部通過
    - `fw-mutant-writer` 的 `--coverage` 通過，或照定義檔的條件跳過
+   - repo 有 CRAP 與 requirement 檢查時（`crap.py`、`check_requirements.py`，見 repo 的 `docs/agents/pr-checklist.md`），合併前在 ticket 分支各跑一次，exit 0。覆蓋率的 `ctest` 要用 `-j1`（`-j4`／`-j8` 會寫壞 gcda，CRAP 讀到錯的覆蓋率）。原因：通訊安全第 2 階段（controller #101）的這兩項檢查留到收尾才跑，才發現 5 個函式超過 CRAP 門檻、181 個測試沒有 `§` 標記，要在整合分支上一起補
    - 只改文件的 ticket，條件只有 commit 完成
 5. 符合條件：在整合分支的 worktree 執行 `git merge --no-ff <ticket 分支>`，幫 ticket 加 `integrated` label，再用 `git worktree remove` 和 `git branch -d` 刪掉 ticket 的 worktree 與分支（`worktree-cleanup.md` 的「implement-spec 的 ticket 分支」）
 6. 不符合條件、subagent 停下來、需要人判斷：這張 ticket 卡住。保留分支與 worktree，記下原因，不合併、不加 label
