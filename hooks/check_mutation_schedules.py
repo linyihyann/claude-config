@@ -29,6 +29,7 @@ PROJECTS = [
     ("basestation", "Enni/smart-road-active-warning-system_basestation", 5),
     ("bootloader", "Enni/smart-road-active-warning-system_bootloader", 6),
     ("controller", "Enni/smart-road-active-warning-system_controller", 7),
+    ("controller-security", "Enni/smart-road-active-warning-system_controller", 10),
 ]
 MARKER = re.compile(r"^\[暫停 至 (\d{4}-\d{2}-\d{2})\]\s*(.*)$", re.DOTALL)
 
