@@ -21,6 +21,7 @@
 - `autoMode.soft_deny`：使用者沒有在這次對話要求時，不改 `C:\GitLab-Runner` 底下的設定和服務
 - `PostToolUse` hook `hooks/remind_ci_fix.py`（matcher `Bash|PowerShell`）：`glab mr create`、用 API 建立 MR、`open_mr.py create` 成功之後，把「載入 `ci-fix`、啟動監看」，以及「有審查回報時，核對建議修正表的處理欄都寫了另開 #N、issue 都已開出」放進對話（2026-11-30 加後半：Claude 處理審查結果時沒讀 `after-review.md`，漏了另開 issue；`fw-reviewer` 是背景 subagent，完成時沒有 hook 可掛，所以放在開 MR 之後，那時補開 issue、更新 MR 描述不用新 commit）。hook 只能提醒，不能代替 Claude 啟動輪詢或開 issue；原因：`auto-commit-push-mr.md` 開 MR 後要啟動 `ci-fix` 這條只是規則文字，會被漏掉（使用者 2026-11-27 同意加入）
 - `SessionStart` hook `hooks/check_mutation_schedules.py`：開工時查三個專案、四個 mutation 排程（basestation 5、bootloader 6、controller 7 與 10〔`LoRa_Security`〕），停用沒標記、標記過期、超過 2 天沒跑、被取消或失敗、GitLab 查不到時標出「需要處理」。只讀 GitLab，不改任何東西，`timeout` 設 30 秒（三個專案平行查，每次 glab 呼叫上限 8 秒）。原因：排程停了沒人發現已出現兩次（2026-11-20、2026-11-30），規則文字擋不住（使用者 2026-11-30 決定，firmware-workflow #17）
+- `PreToolUse` hook `hooks/check_review_cwd.py`（matcher `Skill`）：`fw-reviewer` 呼叫 `code-review` 時，核對參數的 `repo=<路徑>` 等於 subagent 目前資料夾的 git 根目錄，不同或沒寫就擋下（結束碼 2），訊息說明改成逐行審 diff 並在回報寫「code-review 未跑」。只管 `agent_type` 是 `fw-reviewer` 的呼叫，主對話與其他 subagent 不受影響；hook 本身出錯時放行。原因：`fw-reviewer` 在 2026-12-04（ci-common !31）、2026-12-05 兩次都在 basestation 的資料夾執行 `code-review`，審不到 ci-common 的分支；第一次的方案是清單（checklist 層），沒擋住，第二次改成 hook（使用者 2026-12-05 要求要有效的做法）
 - `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
 
 ## 不適用的做法

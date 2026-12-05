@@ -46,7 +46,7 @@ glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...`、`glab issu
 
 ## 3. 找邏輯錯誤
 
-用 Skill 呼叫內建的 `code-review`，等級 `high`，參數一定帶第 2 步的範圍（例如 `high origin/AB_Bank...HEAD`、`high 191f20c..HEAD`）：不帶範圍時它會自己決定審什麼，曾經審了別的改動，回報看起來正常卻沒審到要審的。`max`、`ultra` 只有使用者明確要求時才用。`high` 的依據：用 bootloader 歷史上的 5 個 bug 驗證找到 4 個（漏掉的是要看 HAL 實作才知道的對齊問題）。
+用 Skill 呼叫內建的 `code-review`，等級 `high`，參數一定帶第 2 步的範圍（例如 `high origin/AB_Bank...HEAD`、`high 191f20c..HEAD`）：不帶範圍時它會自己決定審什麼，曾經審了別的改動，回報看起來正常卻沒審到要審的。參數也要帶 `repo=<要審的 repo 的絕對路徑>`（例如 `high 191f20c..HEAD repo=D:/01. Project/xxx`）：code-review 審的是目前資料夾的 git，subagent 的資料夾不能切換，和要審的 repo 不同時審不到要審的內容（2026-12-04、12-05 `fw-reviewer` 連續兩次在 basestation 的資料夾審 ci-common 的分支）。`fw-reviewer` 呼叫時，`hooks/check_review_cwd.py` 核對 `repo=` 等於目前資料夾的 git 根目錄，不同或沒寫就擋下；擋下時不呼叫 code-review，改用 `git -C <repo> diff <範圍>` 逐行審，並在回報「沒有審到的部分」寫「code-review 未跑：目前資料夾不是要審的 repo」。`max`、`ultra` 只有使用者明確要求時才用。`high` 的依據：用 bootloader 歷史上的 5 個 bug 驗證找到 4 個（漏掉的是要看 HAL 實作才知道的對齊問題）。
 
 回報後確認它審的檔案和第 2 步的範圍一致；不一致時（例如只審了未 commit 的改動）自己補審漏掉的檔案，並在回報寫出補審了哪些。
 
