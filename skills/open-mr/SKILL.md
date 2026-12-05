@@ -24,6 +24,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 | FAIL | commit 訊息或 MR 描述含 `Claude`、`Anthropic`、`AI`（使用者 2026-11-10 要求） |
 | FAIL | 描述缺 `## 改動說明`、`## Evidence`、`## Merge Danger`；或留著 `mr-template.md`、repo 範本的佔位文字（例如 `<完整 SHA>`） |
 | FAIL | 改到 `.c`／`.h`：沒有審查紀錄；「審查到的 commit」不是 40 碼、或不等於 HEAD；「必須修正」的處理或防止再犯沒填、寫「未處理」；「建議修正」的處理不是「另開 #N」「已修正」「不修：原因」 |
+| FAIL | `--project 130`（ci-common，沒有 issue）：描述寫 `Closes #N`，沒帶專案前綴；要寫 `Closes ci/firmware-workflow#N`，否則合併後 GitLab 不會關 issue（ci-common !91，2026-12-05） |
 | FAIL | 有決定不修的必須修正、或需人工對照手冊的項目，Merge Danger 卻沒寫「不合併」的原因 |
 | FAIL | repo 有 `pr-checklist.md`：適用的項目（「每個 MR」；「改 `.c`／`.h`」且這個分支有改）在 Evidence 沒有指令與輸出；Evidence 缺 `前置檢查執行於`，或那個 SHA 之後又改了非 `.md` 的檔 |
 | WARN | 前置檢查寫「未跑」（確認原因寫了、本機真的跑不了）；追蹤中的檔案有未 commit 的改動；改到 `.c`／`.h` 沒有 `Closes #N`；`git fetch` 失敗 |

@@ -30,7 +30,11 @@ FIRMWARE_FILE = re.compile(r"\.(c|h)$")
 # 使用者 2026-11-10 要求：commit 訊息、MR 描述不寫 Claude、AI 這類字眼。大小寫要一致，
 # 前後不是英數字才算（「用AI做」「claude-config」「CLAUDE.md」都不誤判）
 FORBIDDEN_WORDS = re.compile(r"(?<![A-Za-z0-9_])(Claude|Anthropic|AI)(?![A-Za-z0-9_])")
-CLOSES = re.compile(r"\bCloses\s+#\d+")
+CLOSES = re.compile(r"\bCloses\s+(?:[\w.-]+/)*[\w.-]*#\d+")
+BARE_CLOSES = re.compile(r"\bCloses\s+#\d+")
+# ci-common（project 130）沒有 issue，issue 開在 ci/firmware-workflow：寫 `Closes #N` 連不到那邊，
+# GitLab 不會關（ci-common !91，2026-12-05，#31～#33 合併後仍是 opened）
+NO_ISSUE_PROJECTS = ("130",)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 PLACEHOLDER = re.compile(r"<[^<>\n]+>")
 STAMP = re.compile(r"前置檢查執行於[：:]\s*`?([0-9a-fA-F]{7,40})`?")
@@ -190,8 +194,10 @@ def check_forbidden(body, results):
         results.append((PASS, "描述用語", "沒有 Claude／AI 字眼"))
 
 
-def check_closes(body, firmware_changed, results):
-    if CLOSES.search(body):
+def check_closes(body, firmware_changed, results, project=":id"):
+    if project in NO_ISSUE_PROJECTS and BARE_CLOSES.search(body):
+        results.append((FAIL, "Closes", "這個專案沒有 issue：`Closes #N` 連不到 issue 所在的專案，合併後不會關閉；改寫 `Closes ci/firmware-workflow#N`"))
+    elif CLOSES.search(body):
         results.append((PASS, "Closes", "有 `Closes #N`"))
     elif firmware_changed:
         results.append((WARN, "Closes", "改到 .c／.h 但描述沒有 `Closes #N`：確認要完成的 issue，並查記憶有沒有要寫進這個 repo 下一個 MR 的事項"))
@@ -329,7 +335,7 @@ def check_review(repo, body, head, results):
     return reasons
 
 
-def run_checks(repo, target, body):
+def run_checks(repo, target, body, project=":id"):
     """回傳（結果清單, 通過後可不可以合併的說明）。"""
     results = []
     check_branch(repo, target, results)
@@ -349,7 +355,7 @@ def run_checks(repo, target, body):
                 templates.append(f.read())
     check_placeholders(body, templates, results)
     check_forbidden(body, results)
-    check_closes(body, firmware, results)
+    check_closes(body, firmware, results, project)
     ran = check_checklist(repo, body, firmware, results)
     if ran:
         check_stamp(repo, body, results)
@@ -411,7 +417,7 @@ def main(argv=None):
     with open(args.body, encoding="utf-8") as f:
         body = f.read()
     try:
-        results, merge = run_checks(args.repo, args.target, body)
+        results, merge = run_checks(args.repo, args.target, body, args.project)
     except GitError as e:
         print(f"git 失敗：{e}", file=sys.stderr)
         return 1
