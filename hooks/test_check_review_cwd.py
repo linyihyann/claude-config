@@ -37,6 +37,25 @@ class DecideTest(unittest.TestCase):
                                           toplevel("D:/01. Project/a"))
         self.assertIsNone(message)
 
+    def test_unquoted_repo_path_with_a_space_at_the_end_is_allowed(self):
+        message = check_review_cwd.decide(hook_input("high x..HEAD repo=D:/01. Project/a"),
+                                          toplevel("D:/01. Project/a"))
+        self.assertIsNone(message)
+
+    def test_unquoted_repo_path_with_a_space_for_another_repo_is_blocked_with_the_whole_path(self):
+        message = check_review_cwd.decide(hook_input("high x..HEAD repo=D:/01. Project/b"),
+                                          toplevel("D:/01. Project/a"))
+        self.assertIn("D:/01. Project/b", message)
+
+    def test_unquoted_repo_path_without_a_space_before_other_arguments_is_allowed(self):
+        message = check_review_cwd.decide(hook_input("repo=D:/repo/a high x..HEAD"),
+                                          toplevel("D:/repo/a"))
+        self.assertIsNone(message)
+
+    def test_missing_repo_message_shows_the_quoted_form(self):
+        message = check_review_cwd.decide(hook_input("high x..HEAD"), toplevel("D:/repo/a"))
+        self.assertIn('repo="D:/01. Project/', message)
+
     def test_repo_different_from_cwd_toplevel_is_blocked(self):
         message = check_review_cwd.decide(hook_input("high 6f1e71c..HEAD repo=D:/repo/b"),
                                           toplevel("D:/repo/a"))
