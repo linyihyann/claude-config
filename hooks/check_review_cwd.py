@@ -8,7 +8,8 @@ code-review 審到別的 repo，或根本找不到 commit，回報看起來正�
 
 規則：
   - 只管 agent_type 是 fw-reviewer、呼叫 skill code-review 的情況，其他一律放行
-  - args 必須有 repo=<要審的 repo 的絕對路徑>
+  - args 必須有 repo=<要審的 repo 的絕對路徑>；路徑含空白時加引號。沒加引號時，取到字串結尾
+    （repo= 放在最後），repo= 後面還有別的參數且路徑不含空白時，取第一個空白前的那一段（#36）
   - 該路徑要等於 cwd 的 git 根目錄；不同或沒寫就擋下（結束碼 2），訊息說明改成逐行審 diff，
     並在回報的「沒有審到的部分」寫 code-review 未跑與原因
 hook 本身出錯時放行：這個檢查只是擋下已知的錯，不能因為 hook 壞了讓審查做不了。
@@ -21,7 +22,9 @@ import sys
 
 REVIEWER = "fw-reviewer"
 SKILL_NAME = "code-review"
-REPO_ARG = re.compile(r"""\brepo=("[^"]+"|'[^']+'|\S+)""")
+# 加引號：取引號內的整段。沒加引號：取到字串結尾（路徑含空白時 repo= 要放在最後），
+# 另外也試到第一個空白的那一段（repo= 後面還有別的參數、路徑不含空白時）。
+REPO_ARG = re.compile(r"""\brepo=("[^"]+"|'[^']+'|.+)""", re.DOTALL)
 
 
 def normalize(path):
@@ -55,13 +58,18 @@ def decide(hook_input, toplevel_of=git_toplevel):
         return (
             "code-review 的參數沒有 repo=<要審的 repo 的絕對路徑>。"
             "它審的是目前資料夾的 git，不是 prompt 寫的 repo；"
-            "請在參數加上 repo=<路徑>（例如 `high 6f1e71c..HEAD repo=D:/01. Project/xxx`），"
+            "請在參數加上 repo=<路徑>，路徑含空白時加引號"
+            "（例如 `high 6f1e71c..HEAD repo=\"D:/01. Project/xxx\"`），"
             "hook 會核對它等於目前資料夾的 git 根目錄。"
         )
-    wanted = match.group(1)
+    wanted = match.group(1).strip()
     cwd = hook_input.get("cwd")
     toplevel = toplevel_of(cwd) if isinstance(cwd, str) else None
-    if toplevel is not None and normalize(toplevel) == normalize(wanted):
+    # 沒加引號時 wanted 是到字串結尾的整段；repo= 後面還有別的參數時，第一個空白前的那一段才是路徑
+    candidates = [wanted]
+    if wanted and wanted[0] not in "\"'":
+        candidates.append(wanted.split()[0])
+    if toplevel is not None and any(normalize(toplevel) == normalize(c) for c in candidates):
         return None
     return (
         f"code-review 會在 {toplevel or cwd}（目前資料夾）執行，不是要審的 repo {wanted.strip(chr(34) + chr(39))}。"
