@@ -155,6 +155,21 @@ class BodyTest(Base):
         ok = self.check(body(extra="claude-config 的 CLAUDE.md 與 AIN 腳位"))[0]
         self.assertEqual(levels(ok, "描述用語"), ["PASS"])
 
+    def test_bare_closes_in_ci_common_fails(self):
+        # ci-common（project 130）沒有 issue：Closes #N 連不到 ci/firmware-workflow 的 issue，
+        # GitLab 不會關（ci-common !91，2026-12-05）
+        results, _ = open_mr.run_checks(self.repo, "main", body(), project="130")
+        self.assertEqual(levels(results, "Closes"), ["FAIL"])
+
+    def test_qualified_closes_in_ci_common_passes(self):
+        text = body().replace("Closes #7", "Closes ci/firmware-workflow#7")
+        results, _ = open_mr.run_checks(self.repo, "main", text, project="130")
+        self.assertEqual(levels(results, "Closes"), ["PASS"])
+
+    def test_bare_closes_in_other_project_passes(self):
+        results, _ = open_mr.run_checks(self.repo, "main", body(), project=":id")
+        self.assertEqual(levels(results, "Closes"), ["PASS"])
+
     def test_no_closes_is_info_for_docs_work(self):
         text = body().replace("Closes #7\n", "")
         self.assertEqual(levels(self.check(text)[0], "Closes"), ["INFO"])
