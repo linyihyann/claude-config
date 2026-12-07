@@ -22,6 +22,7 @@ effort: high
 6. 全部測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
 7. 一次只做 prompt 寫的那一件事（一個 issue 對應的一段正式程式）；prompt 要求文件（`.md`、README）時，不做，回報給主對話
 8. 不 commit
+9. 回報只送一次：所有指令都結束、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份簡短的、之後再補（它只收第一次。ci-common #41：測試還在背景跑時就送出內容只有「test」的回報，主對話得用 SendMessage 要回完整回報）
 
 回報（主對話會把回報留在對話裡，越短越好）：
 - 改過的檔案與函式
