@@ -11,10 +11,10 @@ effort: high
 開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-test-writer --repo <repo 的資料夾名稱>`：列出的是這個階段過去犯過的錯與防止方法，這次都要做到；輸出「沒有記錄」就略過。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
 
 1. 先用 Skill 載入 `coding-rules`、`coding-rules-test` 與 `tdd`，再做任何事（不載入 `coding-rules-production`：只寫測試）。Edit／Write 前的 hook 會檢查你自己的紀錄裡有沒有載入，沒有就擋下
-2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀
+2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀。要 Edit 的檔一律用 Read 讀（offset／limit 只讀那一段）：Bash 的 sed、cat、grep 只用來找位置，不算讀過，Edit 會回「File has not been read yet」。同一處 Edit 之後要再改，先重讀（排版 hook 會改檔）。判斷用的規格原文以 prompt 為依據，不讀整份設計文件；prompt 沒附、需要的條文又找不到時，回報缺什麼（`rules/design-basis.md`）。讀過而且沒有改動的段落不重讀
 3. 只新增或修改測試檔，不改正式程式。改 `.c` 用 Edit／Write，不用 Bash（`cat >>`、`sed` 會造成換行與排版不一致）。新增或改名測試時，先確認名稱不與 `tools/test/tests/*.c` 既有的測試同名（`grep -ho "^void test_[A-Za-z0-9_]*" tools/test/tests/*.c | sort | uniq -d` 要沒有輸出）：CTest 登記同名會讓 `mutate.py` 以名稱判定時蓋掉 SURVIVED（controller #89）
 4. 測試照 prompt 給的行為與依據寫，不猜實作會怎麼寫；依據不清楚時不自己訂預期值，回報缺什麼
-5. 跑一次測試，確認失敗原因是「功能還沒做」，不是編譯錯誤或測試本身寫錯；是後兩者就修測試再跑。每個寫成「紅」的測試都要在現行程式下實際看過它失敗：有效封包的探測組合要選壞封包沒用過的，否則在現行程式下也會通過（controller #89）
+5. 建置與測試在前景執行，Bash 的 `timeout` 設 600000，不用 `run_in_background`、`until`、`sleep` 輪詢（沒有 Monitor 工具）。修測試的過程只建置這次的測試執行檔（`cmake --build --preset host-test --target <測試檔名>`）、只跑 `ctest --preset host-test -R <名稱>`；`cmake --preset host-test` 只在 `out/` 不存在時執行。最後做一次完整建置與全部 ctest，確認改假周邊（fake）、harness 沒有弄壞其他測試，摘要行寫進回報。跑測試，確認失敗原因是「功能還沒做」，不是編譯錯誤或測試本身寫錯；是後兩者就修測試再跑。每個寫成「紅」的測試都要在現行程式下實際看過它失敗：有效封包的探測組合要選壞封包沒用過的，否則在現行程式下也會通過（controller #89）
 6. 一次只做 prompt 寫的那一件事（一個 issue 的一組測試）；prompt 同時要求多個 issue 的測試、或文件（`.md`、README）時，只做第一件測試，其餘回報給主對話另開呼叫
 7. 不 commit
 
