@@ -17,8 +17,9 @@ effort: high
    - 規格的每一條要求，找出正式程式裡做這件事的那一行，寫一個把它改壞的 mutant：`find`／`replace` 改那一行，`why` 寫規格章節與改壞後違反什麼
    - mutant 都寫好之後，才填 `kills`（步驟 3 先用 `--reach` 查候選，再讀測試名稱）：填「照規格應該抓到這個改壞的測試」，不是「看起來會抓到的測試」
 3. 填 `kills` 前，先用 `--reach` 查候選（firmware-workflow #27、#31），不整份讀測試檔、不自己搭 gcov。先執行 `python tools/test/engine/mutate.py --help`，沒有 `--reach`（repo 還沒同步 ci-common v4.10.0）就略過這一步，照步驟 4 原本的做法
-   - 指令：`python tools/test/engine/mutate.py --reach > <scratchpad>/reach.txt`，Bash 的 timeout 設 600000；輸出先存檔，再用 grep 只看這次寫的 mutant id 的區塊（不帶 `--changed`：mutant 檔也在改動裡，`--changed` 會選全部 mutant，2026-12-04 在 controller 實測 475 個、輸出 914 行）。整次只跑一次：coverage map 每次都重建，耗時與選幾個 mutant 無關（controller 約 3～4 分鐘、basestation 約 1 分鐘）。逾時就回報，不重跑
-   - `--reach` 不跑 mutant、不寫任何檔案，也不是判定：它只說「哪些測試跑過改壞的那一行」
+   - 指令：`python tools/test/engine/mutate.py --reach > <scratchpad>/reach.txt`，在前景執行，Bash 的 timeout 設 600000；輸出先存檔，再用 grep 只看這次寫的 mutant id 的區塊（不帶 `--changed`：mutant 檔也在改動裡，`--changed` 會選全部 mutant，2026-12-04 在 controller 實測 475 個、輸出 914 行）。整次只跑一次，耗時與選幾個 mutant 無關
+   - coverage map 存在 `tools/test/out/reach-map.json`（ci-common v4.12.0 起），正式程式、測試、CMake、HOSTCC 版本沒變就重用：prompt 寫「map 已預熱」時，這次只花數秒（basestation 實測 3.8、4.8 秒；輸出第一行是 `coverage map: reused (inputs unchanged)`），不用再等；你只改 `tools/test/mutants/*.json`，不會讓存檔失效。輸出不是 `reused`（沒預熱、存檔被刪、輸入變過）時要重建，basestation 約 2～3 分鐘、controller 約 3～10 分鐘：仍在前景執行，不改成 `run_in_background`、sleep、until 輪詢（每次輪詢一輪，對話重送一次；2026-12-04 起 18 次紀錄，工具時間 61.6% 是輪詢）。逾時就回報，不重跑
+   - `--reach` 不跑 mutant、不改任何 json，也不是判定：它只說「哪些測試跑過改壞的那一行」；它只寫 `tools/test/out/reach-map.json`（git 已忽略）
    - `add to kills`：跑過那一行、但不在 `kills` 裡的測試，是候選，不是答案。要不要列進 `kills`，仍照規格判斷（這個測試失敗，是不是因為 mutant 破壞了規格要求的行為）；跑過那一行卻不檢查那個行為的測試，不列
    - `cannot kill`：`kills` 裡有測試沒跑過那一行，它不可能打死這個 mutant；移除，或查 `find` 是不是改在別處
    - 判斷不了不等於沒有：`undecided: <原因>`、`unreadable: <測試>`、`<測試>: unreadable`、`<測試>: none (undecided: ...)` 都是「覆蓋率說不準」，這些 mutant 與測試照步驟 4 的做法（讀規格與測試名稱）填 `kills`，並在回報列出，不當成「沒有要補的」
