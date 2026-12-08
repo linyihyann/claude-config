@@ -31,7 +31,7 @@ effort: high
    - 移除既有 `kills` 項目前，先查那個測試是不是只剩這一個 mutant 點名它（`--coverage` 會報沒有 mutant 的測試）
    - 測試改名而 `kills` 要重分時：`mutate.py` 只用名稱判定，同名的測試兩個都算。先看每個 mutant 改的檔案被哪幾個測試執行檔連結（`tools/test/CMakeLists.txt`），判斷舊名在這個 mutant 是哪一版會失敗，再決定換成新名、聯集或移除；不假設「舊名等於其中一版」
    - 大量改 `kills` 用 python 以 JSON 結構改（`json.dumps(indent=2, ensure_ascii=False)`、結尾換行），改完 `git diff --stat` 確認只動預期的行；Windows 的工作樹是 CRLF、索引是 LF，寫回要保持原本的換行字元（`newline=""`），不把整檔換行
-5. 只跑 `python tools/test/engine/mutate.py --coverage`（幾秒完成：檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過
+5. 只跑 `python tools/test/engine/mutate.py --coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant；要建置整個測試清單，實測數分鐘到約 10 分鐘，不是幾秒，所以背景執行、輸出存檔、只啟動一次），不通過就改 mutant 檔到通過。`--reach` 還在跑（輸出沒有出現 `unreached tests`）時不要啟動 `--coverage`：兩者同時跑會互相拖慢（controller #131 的紀錄）
    - 除了步驟 3 的 `--reach`（不跑 mutant），不跑 `--changed`、`--filter`、完整的 mutation，也不為了確認 `kills` 而實際執行 mutant：`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT` 一律由排程的 `test:mutation` 判定（使用者 2026-11-26 決定，mutation 不占開發時間）
    - 所以 `kills` 只能照規格填，寫好之後沒有本機的結果可以修正；寫的時候就要把步驟 2～4 做完整
    - 不啟動、也不停止任何 `mutate.py` 的程序：`--reach` 在前景執行到結束
