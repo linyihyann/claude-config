@@ -44,7 +44,7 @@ description: "寫、改正式程式（不在 .coding-rules.json 的 test_dirs �
 
 `.h` 只宣告要被其他 `.c` 呼叫的函式。變數、結構、列舉、內部用的 `#define` 一律放在 `.c`。
 
-- 對外函式不用自訂結構當參數：改成基本型別參數或設定函式（例如 `MQTT_config_broker(host, port)`、`MQTT_publish(topic, data, len, qos, retain)`），`.h` 不需要定義型別；長度上限寫在函式說明裡
+- 對外函式不用自訂結構當參數：改成基本型別參數或設定函式（例如 `MQTT_config_broker(host, port)`），`.h` 不需要定義型別；長度上限寫在函式說明裡。例外：參數超過 4 個時，依「函式的參數與行為」改傳 `const` 結構指標，結構型別定義在該模組的 `.h`
 - 別的標頭已經定義的型別（HAL 的 `UART_HandleTypeDef`、其他模組的型別）用 `#include` 取得，不重新定義
 - 模組內部的狀態結構、狀態機列舉、指令字串、逾時常數都放 `.c`
 - CubeMX 產生的標頭（如 `main.h` 的腳位定義）不在此限
@@ -67,6 +67,13 @@ description: "寫、改正式程式（不在 .coding-rules.json 的 test_dirs �
 - 哪些目錄是 HAL 層，由專案在 `.coding-rules.json` 的 `hal_dirs` 寫明（glob，格式同 `exclude`）；廠商產生、不檢查的程式由 `exclude` 寫明。不依目錄名稱或檔名推測（依「設計要有依據」）
 - `.coding-rules.json` 沒有 `hal_dirs` 時，先問使用者哪些目錄是 HAL 層，同意後寫進去
 - CubeMX 產生的 `main.c` 這類檔案的 `USER CODE` 區段要加邏輯時，抽成邏輯層的函式再從區段呼叫
+- 依賴只從邏輯層指向 HAL 層，HAL 層不反向依賴：
+  - HAL 層（`hal_dirs`）不 `#include` 邏輯層的標頭、不呼叫邏輯層的函式
+  - 硬體事件通知邏輯層，用廠商的 weak callback（例如 `HAL_UART_RxCpltCallback()`），callback 放邏輯層，照 [isr.md](isr.md) 只設旗標或放佇列
+  - 主機測試替換 HAL 層，用連結時替換（CMake 換成假的 `.c`），不為了測試把 HAL 函式改成函式指標
+  - 組裝點例外：`*_it.c` 與 `main.c` 可以呼叫邏輯層的對外函式（例如 `Sys_tick_1ms()`），不直接讀寫邏輯層的變數。依據：Clean Architecture 的 main 是最外層的組裝點，中斷向量檔是硬體規定的進入點
+  - 含 `extern` 邏輯狀態的標頭（例如 bootloader `global.h` 有 `extern SYSTEM_HANDLE_STRUCT sys`）算邏輯層，HAL 層不 `#include`；HAL 層要的硬體常數（例如 flash 頁號、位址）放在硬體常數標頭（例如 `flash_map.h`，列入 `hal_dirs`），邏輯層與 HAL 層共用同一份
+- 正式程式裡同時有兩個以上、執行時要切換的實作，才用函式指標表（例如 controller `radar_var.func[i]`）；只有一個實作時直接呼叫，不為了「以後可能換」先做（依 `coding-rules` 的不為將來新增介面）。反例：各分支共用同一份狀態的 `key.c`，用函式指標表只多一層間接。狀態機的分派不在此列，見 [state-machine.md](state-machine.md)
 
 原因：邏輯和硬體分開，邏輯層的 bug 才能用主機端測試重現；硬體換型號時，也只改 HAL 層。
 
@@ -86,6 +93,16 @@ description: "寫、改正式程式（不在 .coding-rules.json 的 test_dirs �
 - 在既有的大函式（例如上千行的 `switch`）裡加功能時，新加的邏輯抽成函式，不讓它變得更長
 
 原因：巢狀越深，每一行成立的前提越多；函式越長，要同時記住的變數和分支越多。
+
+## 函式的參數與行為
+
+新寫與改到的對外函式（`.h` 宣告的）照下面做；`static` 函式只適用第 3 條：
+
+- 參數不超過 4 個：AAPCS 前 4 個參數放 r0～r3，第 5 個起放堆疊。超過時改傳 `const` 結構指標，或重新切函式（例如先用設定函式設好 `qos`、`retain`）。測試程式不適用（FFF 假函式的參數要和被替換的函式一致）
+- 不用 `bool` 參數切換兩種行為：寫兩個函式（`LoRa_send_ack()`、`LoRa_send_no_ack()`）或用列舉，呼叫端才看得出 `LoRa_send(buf, true)` 的 `true` 是什麼意思
+- 名稱是 `is_`、`has_`、`can_`、`get_` 的函式不改任何狀態。讀取後要清除的，用 `take`、`pop` 命名並在 `.h` 寫明（既有例：controller `Iot_request_take()`）；硬體讀取就會清除的暫存器，由 HAL 函式的名稱寫明
+
+原因：參數多、旗標參數和看似只讀的函式有副作用，三種都讓呼叫端不讀函式本體就看不出會發生什麼；除錯時只看呼叫那一行的人會誤判。
 
 ## 同一件事只做一次
 
@@ -153,3 +170,14 @@ description: "寫、改正式程式（不在 .coding-rules.json 的 test_dirs �
 - MCU 只有單精度 FPU 時（例如 STM32U385，`-mfpu=fpv5-sp-d16`），浮點常數加 `f` 後綴（`0.5f`），數學函式用 `float` 版（`sqrtf`）：不加時會提升成 `double`，改用軟體運算；沒有 FPU 的 MCU 不用浮點。新專案的編譯選項加 `-Wdouble-promotion`；既有專案要加時，先列出會新增的警告再問使用者
 
 原因：`int` 的寬度依編譯器而定；動態配置、遞迴和可變長度陣列讓記憶體用量到執行時才決定，堆疊和 RAM 用量無法事先算出。
+
+## 刻意不採用的做法
+
+Clean Code、Clean Architecture 的下列做法評估過，不採用（2026-12-14 評估）；不要在審查或寫程式時要求：
+
+- 童子軍規則（改到檔案順手整理無關的地方）：diff 混進無關的改動，審查與 mutation 分不出是哪個改動造成的。`coding-rules` 已規定改到的地方照新規則，其他的列出來
+- 函式不超過 20 行：Clean Code 的經驗值，沒有量測依據；本檔的 60 行依 NASA/JPL Power of 10 Rule 4。切得更細會增加呼叫層數，堆疊與執行時間跟著增加
+- 例外處理：C 沒有。照「錯誤處理」用錯誤碼與 Rule 17.7
+- 用多型實作開閉原則：C 只能用函式指標表，占 flash、跳至定義與靜態堆疊分析追不到、MISRA 也有限制。有兩個以上實作時照「碰硬體的程式只放 HAL 層」的函式指標表那一條
+- 依功能分目錄（Screaming Architecture）：CubeMX、S32DS 固定 `Core/Src`、`Core/Inc`，搬目錄要同時改 IDE 設定、CMake 與 CI
+- 四層同心圓（Entities、Use Cases、Interface Adapters、Frameworks）：目前只有 `hal_dirs` 一層有定義，每個 repo 的每個檔案分層要各自設定，看不出比兩層多解決什麼（推測；兩層分不清楚時再評估）
