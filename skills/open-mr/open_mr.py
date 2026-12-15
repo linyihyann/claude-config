@@ -22,6 +22,10 @@ import sys
 GLAB_FALLBACK = r"C:\Users\02172\AppData\Local\Programs\glab\glab.exe"
 PROTECTED_BRANCHES = {"main", "master", "AB_Bank", "LoRa_Collision"}
 CHECKLIST_PATH = os.path.join("docs", "agents", "pr-checklist.md")
+# 四個韌體 repo 的清單不進版控（2026-11-10 使用者決定本機工具設定檔不放進 repo），放在 claude-config 的
+# repos/<repo>/<目標分支>/pr-checklist.md：新的 worktree 才讀得到。環境變數只給測試改位置用
+CHECKLIST_HOME_ENV = "OPEN_MR_CHECKLIST_HOME"
+CHECKLIST_HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "repos")
 REPO_TEMPLATE_PATH = os.path.join(".gitlab", "merge_request_templates", "fw-review.md")
 BUILTIN_TEMPLATE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "fw-review", "mr-template.md")
@@ -205,11 +209,29 @@ def check_closes(body, firmware_changed, results, project=":id"):
         results.append((INFO, "Closes", "描述沒有 `Closes #N`：這個 MR 沒有要關的 issue 時可以不寫，並查記憶有沒有要寫進來的事項"))
 
 
-def check_checklist(repo, body, firmware_changed, results):
-    path = os.path.join(repo, CHECKLIST_PATH)
+def checklist_in_claude_config(repo, target):
+    """claude-config 裡這個 repo、這個目標分支的清單路徑（不管檔案在不在）。
+
+    repo 名稱取主 repo 的資料夾名：worktree 的資料夾名每次不同，用 git 的共用目錄找回主 repo。"""
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+    name = os.path.basename(os.path.dirname(os.path.normpath(common)))
+    home = os.environ.get(CHECKLIST_HOME_ENV) or CHECKLIST_HOME
+    return os.path.join(home, name, target, "pr-checklist.md")
+
+
+def find_checklist(repo, target):
+    """repo 內的 docs/agents/pr-checklist.md 優先（ci-common 等進版控的 repo）；沒有再讀 claude-config 的。"""
+    in_repo = os.path.join(repo, CHECKLIST_PATH)
+    if os.path.isfile(in_repo):
+        return in_repo
+    return checklist_in_claude_config(repo, target)
+
+
+def check_checklist(repo, target, body, firmware_changed, results):
+    path = find_checklist(repo, target)
     if not os.path.isfile(path):
-        results.append((INFO, "前置檢查", f"repo 沒有 {CHECKLIST_PATH}：讀 .gitlab-ci.yml，列出 check／verify／lint 階段本機跑得了的 job 先跑，"
-                        "並在回覆建議補清單"))
+        results.append((INFO, "前置檢查", f"找不到清單（repo 的 {CHECKLIST_PATH}，也沒有 {os.path.normpath(path)}）："
+                        "讀 .gitlab-ci.yml，列出 check／verify／lint 階段本機跑得了的 job 先跑，並在回覆建議補清單"))
         return
     with open(path, encoding="utf-8") as f:
         items = checklist_items(f.read())
@@ -356,7 +378,7 @@ def run_checks(repo, target, body, project=":id"):
     check_placeholders(body, templates, results)
     check_forbidden(body, results)
     check_closes(body, firmware, results, project)
-    ran = check_checklist(repo, body, firmware, results)
+    ran = check_checklist(repo, target, body, firmware, results)
     if ran:
         check_stamp(repo, body, results)
     reasons = []
