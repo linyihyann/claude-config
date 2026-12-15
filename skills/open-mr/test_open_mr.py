@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import open_mr  # noqa: E402
@@ -302,6 +303,71 @@ class ChecklistTest(Base):
         results = self.checks("輸出：OK")
         self.assertEqual(levels(results, "前置檢查"), ["INFO"])
         self.assertEqual(levels(results, "前置檢查的版本"), [])
+
+
+class ChecklistLocationTest(Base):
+    """清單的位置：repo 內的 docs/agents 優先；沒有時讀 claude-config 的 repos/<repo>/<目標分支>/。
+
+    依據：2026-12-15 使用者決定這四個韌體 repo 的 docs/agents 不進版控，清單改放 claude-config，
+    新的 worktree 才讀得到（只有使用者一個人使用）。
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        patcher = unittest.mock.patch.dict(os.environ, {open_mr.CHECKLIST_HOME_ENV: self.home.name})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.head = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        self.tool = "python tools/ci/checks.py toolchain"
+
+    def put(self, repo_name, branch, text=CHECKLIST):
+        path = os.path.join(self.home.name, repo_name, branch, "pr-checklist.md")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def results_of(self, repo, evidence="輸出：OK"):
+        text = body(evidence=evidence, extra=review_block(run(repo, "rev-parse", "HEAD")))
+        return open_mr.run_checks(repo, "main", text)[0]
+
+    def test_checklist_in_claude_config_is_used_when_repo_has_none(self):
+        self.put(os.path.basename(self.repo), "main")
+        # 分支改了 .c：清單的「每個 MR」與「改 .c／.h」兩項都適用，Evidence 都沒有輸出
+        fails = [d for lv, n, d in self.results_of(self.repo) if n == "前置檢查" and lv == "FAIL"]
+        self.assertEqual(len(fails), 2)
+        self.assertIn(self.tool, fails[0])
+
+    def test_worktree_finds_the_checklist_of_its_main_repo(self):
+        self.put(os.path.basename(self.repo), "main")
+        wt = os.path.join(self.home.name, "wt-with-another-name")
+        run(self.repo, "worktree", "add", "-q", "-b", "feat/y", wt)
+        self.addCleanup(lambda: run(self.repo, "worktree", "remove", "--force", wt))
+        fails = [d for lv, n, d in self.results_of(wt) if n == "前置檢查" and lv == "FAIL"]
+        self.assertEqual(len(fails), 2)
+
+    def test_checklist_of_another_target_branch_is_not_used(self):
+        self.put(os.path.basename(self.repo), "AB_Bank")
+        self.assertEqual(levels(self.results_of(self.repo), "前置檢查"), ["INFO"])
+
+    def test_checklist_of_another_repo_is_not_used(self):
+        self.put("some-other-repo", "main")
+        self.assertEqual(levels(self.results_of(self.repo), "前置檢查"), ["INFO"])
+
+    def test_repo_checklist_wins_over_claude_config(self):
+        only_one = "| 只有一項 | `python only_in_repo.py` | 每個 MR |\n"
+        commit(self.repo, "docs/agents/pr-checklist.md", "| 檢查 | 指令 | 什麼時候跑 |\n|---|---|---|\n" + only_one, "docs: 清單")
+        self.put(os.path.basename(self.repo), "main")
+        fails = [d for lv, n, d in self.results_of(self.repo) if n == "前置檢查" and lv == "FAIL"]
+        self.assertEqual(len(fails), 1)
+        self.assertIn("only_in_repo.py", fails[0])
+
+    def test_missing_everywhere_tells_where_to_put_the_checklist(self):
+        results = self.results_of(self.repo)
+        info = [d for lv, n, d in results if n == "前置檢查" and lv == "INFO"]
+        self.assertEqual(len(info), 1)
+        self.assertIn(os.path.join(os.path.basename(self.repo), "main", "pr-checklist.md"), info[0])
 
 
 class ParsingTest(unittest.TestCase):

@@ -11,7 +11,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 
 1. 工作做完、commit 都已提交，`fw-reviewer` 的審查紀錄對到最後的程式（改到 `.c`／`.h` 時）
 2. 在 scratchpad 寫 MR 描述檔：`改動說明`、`Evidence`、`Merge Danger`，改到 `.c`／`.h` 再接審查紀錄。格式照 `pr` skill 的「韌體專案的補充」與 `fw-review/mr-template.md`
-3. repo 有 `docs/agents/pr-checklist.md` 時：每項實際執行，輸出的摘要行寫進 Evidence（指令原文放在輸出前面），並在 Evidence 寫一行 `前置檢查執行於：`<短 SHA>``，SHA 是跑檢查時的 HEAD；之後只能再改 `.md`，改了別的檔就要重跑、更新這個 SHA
+3. repo 有前置檢查清單時（位置與查找順序見 `auto-commit-push-mr.md` 的「PR 的時機」，`open_mr.py` 照同一個順序找）：每項實際執行，輸出的摘要行寫進 Evidence（指令原文放在輸出前面），並在 Evidence 寫一行 `前置檢查執行於：`<短 SHA>``，SHA 是跑檢查時的 HEAD；之後只能再改 `.md`，改了別的檔就要重跑、更新這個 SHA
 4. 只檢查：`python D:/claude-config/skills/open-mr/open_mr.py check --target <目標分支> --body <描述檔>`
 5. 沒有 FAIL 才開：`python D:/claude-config/skills/open-mr/open_mr.py create --target <目標分支> --body <描述檔> --title "<標題>"`（ci-common 加 `--project 130`）。它會再檢查一次、`git push -u origin <分支>`、用 `glab api` 開 MR，印出 `{"iid", "web_url"}`。不設定自動合併
 6. 開出後照 `ci-fix` 監看（`hooks/remind_ci_fix.py` 會提醒）；腳本最後一行「通過後：」是起點記錄的依據：寫「不合併」時 `ci-fix` 通過後只回報

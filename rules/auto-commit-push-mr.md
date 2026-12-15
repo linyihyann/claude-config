@@ -14,7 +14,7 @@
 - PR 的時機：下面全部成立才 commit、push、開 MR，一件工作只做一次
   - 測試都通過（看寫正式程式的 subagent 回報的實際輸出）；沒改 `.c`／`.h` 的工作免這項與下一項
   - `fw-review` 跑完，必須修正都修好；修完後請審查的 subagent 再看修正的 diff，因為 MR 描述寫的審查 commit SHA 要和最後的程式一致
-  - repo 的前置檢查都跑過、沒有失敗：repo 有 `docs/agents/pr-checklist.md` 就逐項執行，每項的實際輸出（摘要行）寫進回覆，也寫進 MR 描述的 Evidence，失敗的修好再開（MR 描述留著紀錄，`ci-fix` 在新對話接手時才分得出「忘了執行」與「想的不對」）；沒有清單的 repo，讀 `.gitlab-ci.yml` 與它 include 的範本，列出 check／verify／lint 階段本機跑得了的 job 先跑過，並在回覆建議補清單。跑不了的項目寫「未跑」與原因，不寫成通過
+  - repo 的前置檢查都跑過、沒有失敗：repo 有前置檢查清單就逐項執行（清單先找 repo 內的 `docs/agents/pr-checklist.md`，沒有時讀 `D:\claude-config\repos\<主 repo 的資料夾名>\<目標分支>\pr-checklist.md`；worktree 的資料夾名每次不同，主 repo 用 `git rev-parse --git-common-dir` 找，`open_mr.py` 照這個順序找），每項的實際輸出（摘要行）寫進回覆，也寫進 MR 描述的 Evidence，失敗的修好再開（MR 描述留著紀錄，`ci-fix` 在新對話接手時才分得出「忘了執行」與「想的不對」）；沒有清單的 repo，讀 `.gitlab-ci.yml` 與它 include 的範本，列出 check／verify／lint 階段本機跑得了的 job 先跑過，並在回覆建議補清單。跑不了的項目寫「未跑」與原因，不寫成通過
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 審查還沒跑完、或要修的還沒修完時不開 MR：MR 開了就會跑 CI，修正推上去又要重跑
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
@@ -29,7 +29,7 @@
 
 ## Issue
 
-GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、label 的意思見各 repo 的 `docs/agents/issue-tracker.md`）：
+GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、label 的意思見各 repo 的 `docs/agents/issue-tracker.md`，沒有時讀 `D:\claude-config\repos\<主 repo 的資料夾名>\issue-tracker.md`）：
 
 - 開 issue：`to-spec`、`to-tickets` 產出的草稿，先給使用者看過、確認一次，再直接開；搬待辦時一份文件確認一次，整份一起開
 - 更新 issue 內文、留言、加或拿掉 label：直接做，不用問
@@ -41,3 +41,5 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 卡住的 CI job 或 pipeline，Claude 直接取消再 retry，不用問。怎麼判斷卡住、取消與 retry 的步驟、回覆要寫什麼，讀 `D:\claude-config\references\stuck-ci-jobs.md`；指令在 `glab.md` 的「Job 與 pipeline」。
 
 原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 後由背景監看（`ci-fix`），通過再合併（原本是開 MR 時設定通過後自動合併，使用者 2026-11-27 改成確認通過再合併）。2026-11-19 ci-common 改 `toolkit/` 後漏更新校驗碼表，MR 的 pipeline 才失敗；CI 的檢查多半本機跑得了，所以開 MR 前先照 repo 的前置檢查清單跑過。同一天整理這幾份文件：指令只放 `glab.md`、刪分支的條件只放 `worktree-cleanup.md`、卡住 CI 的步驟拆到 `stuck-ci-jobs.md`，同一件事不在兩處各寫一次。卡住的 job 占著 D182 上的 runner，後面的 pipeline 都要等，所以使用者要求卡住的 pipeline 直接取消、retry，不用問。
+
+清單與 issue tracker 設定放 claude-config 的原因：使用者 2026-12-15 決定（只有使用者一個人使用）。basestation、bootloader、controller 的 `docs/agents/` 被 `.git/info/exclude` 排除（2026-11-10 `a204a6c` 把本機工具設定檔移出 repo），新 worktree 沒有這些檔案，`open_mr.py` 找不到清單就只給 INFO，前置檢查的機械檢查被跳過（2026-12-15 controller #71 的 MR）。`ci-common`、`firmware-workflow` 的清單進版控，維持在 repo 內。

@@ -70,7 +70,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 ## 4. 修正
 
-1. 失敗 job 對應 `docs/agents/pr-checklist.md` 的哪一項（清單的每一項都標了對應的 job 名稱）；沒有清單的 repo 讀 `.gitlab-ci.yml` 找那個 job 的 `script`。照那個指令在本機重現，確認本機也失敗；本機通過而 CI 失敗時，差別（工具版本、環境變數、路徑）就是要查的原因
+1. 失敗 job 對應 `pr-checklist.md`（位置見 `auto-commit-push-mr.md` 的「PR 的時機」）的哪一項（清單的每一項都標了對應的 job 名稱）；沒有清單的 repo 讀 `.gitlab-ci.yml` 找那個 job 的 `script`。照那個指令在本機重現，確認本機也失敗；本機通過而 CI 失敗時，差別（工具版本、環境變數、路徑）就是要查的原因
 2. 判斷錯在哪一邊，依據是 issue 的 spec 與手冊（`design-basis.md`）：測試的預期值與 spec 不符才改測試，不依這次輸出調整預期值
 3. 修正的做法：
    - 要改 `.c`／`.h`（正式程式或測試）：照 `coding-rules-skill.md` 開新的 `fw-test-writer`（缺測試或測試有錯，先紅）或 `fw-code-writer`（再綠），prompt 寫失敗 job 的 log 摘要、本機重現的輸出、相關檔案與行號。修完開新的 `fw-reviewer` 看這輪的修正 diff，MR 描述的審查 commit SHA 更新成最後的程式
