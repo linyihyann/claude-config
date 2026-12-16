@@ -27,6 +27,12 @@
 - repo 沒有 CI 時直接合併：同一個路徑，不帶 `sha` 也可以
 - 通過後自動合併（`-f merge_when_pipeline_succeeds=true`）目前流程不用：push 新 commit 後會不會保留這個設定沒有查證（GitLab 14.6）
 
+## 改 issue／MR 的內文
+
+- 整段替換內文一律用 `python D:/claude-config/tools/put_description.py <專案 id> <issues|merge_requests> <iid> <UTF-8 描述檔>`，不直接下 `glab api -X PUT ... -F description=@檔`、`glab issue update --description`：腳本拒絕空檔與比現有內文短一半以上的內容（確定要大幅刪減時加 `--allow-shrink`）、PUT 前把原內文備份到 `%TEMP%\claude-description-backups`、PUT 後讀回比對。`hooks/check_description_put.py` 會擋下直接下的指令
+- 描述檔用 Write 寫，或用 `open(檔, "rb").read().decode("utf-8")` 讀 glab 的 JSON：`python -I` 忽略 `PYTHONIOENCODING`，從 `sys.stdin` 讀中文會用 cp950 解碼而丟例外，檔案寫成 0 byte（2026-12-16 bootloader #35 內文因此被清空）
+- 留言（`.../notes`）、合併（`.../merge`）、關閉與改 label（沒有 description 欄位）、開新的 issue／MR 不受影響
+
 ## Job 與 pipeline
 
 - 查以前成功的 job（用來比對跑的時間）：`glab api "projects/:id/jobs?scope[]=success"`
