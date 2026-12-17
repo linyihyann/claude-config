@@ -19,7 +19,7 @@
   - 主對話負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、做 PR、轉述給使用者
   - subagent 回報「沒有依據的數值」時，主對話在 commit 之前處理：找出依據，或照 `design-basis.md` 和使用者決定，或要求改成不需要這個數值的做法。不帶著沒有依據的數值進審查（ci-common #34：`fw-code-writer` 回報 `SLOT_POLL_S = 0.1` 沒有依據，主對話照常 commit，審查才退回；輪詢本身也沒有作用，是結構上可以拿掉的）
   - 主對話在 prompt 說某段程式是「死程式」「不可達」「只為舊版存在」時，先用 Grep 查呼叫端、用測試或讀程式證明，證據寫進 prompt；沒有證據的理由不寫（controller #95 的 `Handle_IOT_RW` else 分支，前一個對話的理由沒有證據，審查才證明它確實不可達）。`git add` 一律列明路徑，commit 後用 `git show --stat` 確認只含這次的檔案
-- 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查有沒有載入 `coding-rules`、`tdd` 和該檔案種類的那一份（`coding-rules-production` 或 `coding-rules-test`）
+- 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash（sed、腳本）改：`settings.json` 的 PreToolUse hook（`skills/coding-rules/hooks/require_coding_rules.py`）只在 Edit／Write 之前檢查有沒有載入 `coding-rules`、`tdd` 和該檔案種類的那一份（`coding-rules-production` 或 `coding-rules-test`）；`hooks/check_bash_source_edit.py` 擋下四個 `fw-*` subagent 用 `sed -i`、重新導向、`Set-Content` 等寫 `.c`／`.h` 的指令（見 `permissions-settings.md`）
 - 設計依據的規則在 `rules/design-basis.md`，和這個檔案一樣在每次對話開始時自動載入
 
 原因（只寫現行規則的理由；歷次調整的經過見 git log，model 與 effort 的設定和理由只寫在 `dev-workflow.md`）：
