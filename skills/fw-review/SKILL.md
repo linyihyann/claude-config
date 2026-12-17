@@ -59,9 +59,10 @@ glab 指令照 `references/glab.md`（有的 repo 用 `glab mr ...`、`glab issu
 - **是不是回推**：從內容的特徵推測（看向量表位址判斷檔案對不對、看檔案大小猜類型）、資料用在它規定以外的用途、同一個判斷加了第二套依據的「保險」檢查
 - **邏輯層有沒有直接碰硬體**：`hal_dirs` 以外的檔案直接存取暫存器或呼叫廠商 SDK。只檢查 `.coding-rules.json` 的 `cppcheck_projects` 裡 `project_dir` 底下的檔案（和 `tools/check_changes.py` 同一個依據）：主機端測試的假 HAL（例如 `tools/test/fake/`）不是韌體的邏輯層
 - **和已經決定的事項衝突**：code-review 回報的項目和 repo 的 `docs/` 裡已決定、寫明原因的設計衝突（例如「沒有 metadata 的 bank 不啟動」）時，不列為必須修正，寫出那份文件的章節
-- **寫法規則**：依範圍內改到的檔案種類載入（種類由 `test_dirs` 決定，不從檔名推測），只看改到的地方（照 `coding-rules` 開頭的「新舊程式碼的範圍」）：
+- **寫法規則**：依範圍內改到的檔案種類載入（種類由 `test_dirs` 決定，不從檔名推測），只看改到的地方（照 `coding-rules` 開頭的「新舊程式碼的範圍」；標頭檔例外，見下面「標頭檔」）：
   - 一律用 Skill 載入 `coding-rules`（共用：命名、註解、格式）
-  - 有正式程式（不在 `test_dirs` 的 `.c`／`.h`）：再載入 `coding-rules-production`，並讀它「特定情況的規則」列的六份檔案。對新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數
+  - 有正式程式（不在 `test_dirs` 的 `.c`／`.h`）：再載入 `coding-rules-production`，並讀它「特定情況的規則」列的六份檔案。對新增或改到的函式，檢查工具查不到的規則：函式行數與巢狀層數、`switch` 與狀態機的寫法、`if` 條件、邊界檢查、中斷與共用資料、錯誤處理（回傳值、輪詢逾時）、斷電後收斂、HAL 層不自己 reset、`#define` 常數、函式的參數與行為（參數不超過 4 個、不用 `bool` 參數切換行為、`is_`／`get_` 不改狀態）
+  - 標頭檔：分支改到的正式程式 `.h` 整份檢查，不只看改到的行（`coding-rules-production` 的「標頭檔只放對外的函式」節內規定）。先在 repo 根目錄執行 `python ~/.claude/skills/coding-rules/tools/check_headers.py --repo . --base <目標分支的 remote ref>`，輸出的 `FAIL` 每一項列為必須修正；`CHECK` 逐項依該節的三種例外判斷（`const` 結構指標的函式是不是原本參數超過 4 個、前置處理指令是否必要），不符例外的列為必須修正；`INFO` 的常數標頭用 Grep 確認每個常數有兩個以上的 `.c` 使用，只有一個的列為必須修正。腳本看不出的再人工看：註解只寫對外函式的說明（模組的整體說明、封包格式、內部狀態放 `.c`）。腳本的摘要行（`check_headers: ...`）貼進回報；腳本跑不了時寫「check_headers 未跑」與原因，改成逐項人工檢查
   - 有測試程式（在 `test_dirs` 的檔案）：再載入 `coding-rules-test`，只用它審查測試檔；不用 `coding-rules-production` 的規則審查測試（例如預期值寫字面數字不算違反 `#define` 常數）
   - 兩種都有時三份都載入，各自只用在對應的檔案
   - 共用規則的檢查：變數名稱、註解
