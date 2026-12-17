@@ -9,11 +9,14 @@
 
 include 路徑與巨集讀專案的建置設定，和實際建置一致：CubeIDE／S32DS 專案讀 .cproject 裡、.coding-rules.json
 的 build_configuration 指定的建置設定；CMake 專案讀 .coding-rules.json 的 compile_commands 指定的
-compile_commands.json（CMake 依 CMakeLists.txt 產生，要先建置一次）。
+compile_commands.json（CMake 依 CMakeLists.txt 產生）；compile_commands.json 不存在時，專案寫了 cmake_preset 就
+自己執行 cmake --preset <名稱> 產生，沒寫就提示要先建置一次。
 cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
 改動的行是要送出的內容和基準版本的差異（commit 前：暫存區和 HEAD；push 前：要 push 的 commit 和遠端已有的版本）。
 禁用函式與 cppcheck 讀的是工作目錄的檔案，所以要檢查的檔案在工作目錄和要送出的內容不同時（還沒 git add／commit
 的修改、push 的不是目前的分支），擋下並列出這些檔案，不用和送出內容不同的檔案算出結果。
+另外只警告、不擋：改動的行新增了 #define，值（整數，0 和 1 除外）和既有標頭的 #define 相同、名稱不同、
+名稱又有共同的字詞（以 _ 分隔）時，列出兩邊，提醒改用既有的名稱或搬到共用標頭。
 移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
 和 git status 顯示 R 的判斷相同。
 
@@ -109,6 +112,10 @@ CPROJECT_VARIABLE_MARK = "${"
 
 # CMake 專案：.coding-rules.json 的 cppcheck_projects 寫 compile_commands（相對於 project_dir 的路徑）
 COMPILE_COMMANDS_KEY = "compile_commands"
+# 寫了 cmake_preset 的專案，compile_commands.json 不存在時由檢查程式執行 cmake --preset <名稱> 產生
+CMAKE_PRESET_KEY = "cmake_preset"
+CMAKE_EXECUTABLE = "cmake"
+CMAKE_PRESET_OPTION = "--preset"
 C_SOURCE_EXTENSION = ".c"
 INCLUDE_OPTION = "-I"
 DEFINE_OPTION = "-D"
@@ -122,6 +129,17 @@ CPPCHECK_MISSING_MESSAGE = (
     "{hook}：找不到 cppcheck，這次沒有做 MISRA 檢查。"
     "指定位置：git config --global " + CPPCHECK_GIT_CONFIG_KEY + " <cppcheck.exe 的路徑>"
 )
+DEFINE_PATTERN = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)[ \t]+(.+?)[ \t]*$")
+INTEGER_LITERAL_PATTERN = re.compile(r"^(?:\(\s*)?(0[xX][0-9a-fA-F]+|\d+)[uUlL]*(?:\s*\))?$")
+HEX_PREFIXES = ("0x", "0X")
+HEX_BASE = 16
+DECIMAL_BASE = 10
+TRIVIAL_VALUES = (0, 1)
+NAME_WORD_MIN_LENGTH = 3
+NAME_SEPARATOR = "_"
+DUPLICATE_HEADER = "{hook}：重複常數（只警告，不擋）：新增的 #define 和既有標頭的值相同，確認是否改用既有的名稱："
+DUPLICATE_LINE = "  {path}:{line}  {name} = {value}，和 {other_path}:{other_line} 的 {other_name} 相同"
+
 BLOCK_HEADER = "{hook}：這次改動的行違反 coding-rules skill 的規則，修正後再重新執行："
 INCOMPLETE_HEADER = "{hook}：cppcheck 沒有完成分析，結果不可信（{config} 或建置設定可能不完整）："
 BLOCK_FOOTER = (
@@ -321,6 +339,65 @@ def banned_findings(repo_root, relative_path, lines_to_check):
     return findings
 
 
+class Definition(NamedTuple):
+    path: str
+    line: int
+    name: str
+    value: int
+
+
+def integer_value(text):
+    match = INTEGER_LITERAL_PATTERN.match(text)
+    if match is None:
+        return None
+    digits = match.group(1)
+    return int(digits, HEX_BASE) if digits.startswith(HEX_PREFIXES) else int(digits, DECIMAL_BASE)
+
+
+def file_definitions(repo_root, relative_path):
+    code = blank_comments_and_strings((repo_root / relative_path).read_text(encoding="utf-8", errors="replace"))
+    definitions = []
+    for line_number, line_text in enumerate(code.split("\n"), start=1):
+        match = DEFINE_PATTERN.match(line_text)
+        value = integer_value(match.group(2)) if match else None
+        if value is not None and value not in TRIVIAL_VALUES:
+            definitions.append(Definition(relative_path, line_number, match.group(1), value))
+    return definitions
+
+
+def name_words(name):
+    return {word for word in name.lower().split(NAME_SEPARATOR) if len(word) >= NAME_WORD_MIN_LENGTH}
+
+
+def existing_header_definitions(repo_root, config, changes):
+    definitions = []
+    for project in config.get("cppcheck_projects", []):
+        for header in sorted((repo_root / project["project_dir"]).rglob("*.h")):
+            relative_path = header.relative_to(repo_root).as_posix()
+            if is_checked_path(relative_path, config):
+                definitions += [definition for definition in file_definitions(repo_root, relative_path)
+                                if definition.line not in changes.get(relative_path, ())]
+    return definitions
+
+
+def duplicate_define_lines(repo_root, config, changes, hook_name):
+    existing = existing_header_definitions(repo_root, config, changes)
+    lines = []
+    for relative_path, changed in changes.items():
+        for added in file_definitions(repo_root, relative_path):
+            if added.line not in changed:
+                continue
+            for other in existing:
+                if (other.value == added.value and other.name != added.name
+                        and name_words(other.name) & name_words(added.name)):
+                    lines.append(DUPLICATE_LINE.format(path=added.path, line=added.line, name=added.name,
+                                                       value=added.value, other_path=other.path,
+                                                       other_line=other.line, other_name=other.name))
+    if not lines:
+        return []
+    return [DUPLICATE_HEADER.format(hook=hook_name), *sorted(set(lines))]
+
+
 def find_cppcheck(repo_root):
     configured = (run_git(repo_root, "config", CPPCHECK_GIT_CONFIG_KEY) or "").strip()
     if configured:
@@ -387,9 +464,27 @@ def entry_settings(project_root, entry):
     return include_dirs, tuple(option_values(arguments, DEFINE_OPTION))
 
 
-def compile_commands_settings(repo_root, project):
+def run_cmake(arguments, cwd):
+    return subprocess.run(arguments, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", check=False)
+
+
+def configure_with_preset(project, project_root, database_path, runner):
+    """新 worktree 沒有建置資料夾，compile_commands.json 要 configure 一次才有。"""
+    preset = project[CMAKE_PRESET_KEY]
+    try:
+        result = runner([CMAKE_EXECUTABLE, CMAKE_PRESET_OPTION, preset], project_root)
+    except FileNotFoundError as error:
+        raise ConfigError(f"找不到 cmake，無法依 cmake_preset 產生 {database_path}：{error}") from error
+    if result.returncode != 0:
+        raise ConfigError(f"cmake --preset {preset} 失敗，沒有產生 {database_path}：\n{result.stdout}{result.stderr}")
+
+
+def compile_commands_settings(repo_root, project, runner=run_cmake):
     project_root = repo_root / project["project_dir"]
     database_path = project_root / project[COMPILE_COMMANDS_KEY]
+    if not database_path.is_file() and CMAKE_PRESET_KEY in project:
+        configure_with_preset(project, project_root, database_path, runner)
     if not database_path.is_file():
         raise ConfigError(f"找不到 {database_path}：先建置一次（例如 cmake --preset Debug），CMake 才會產生它")
     entries = json.loads(database_path.read_text(encoding="utf-8"))
@@ -403,9 +498,9 @@ def compile_commands_settings(repo_root, project):
     return list(include_dirs), list(defines)
 
 
-def compiler_settings(repo_root, project):
+def compiler_settings(repo_root, project, runner=run_cmake):
     if COMPILE_COMMANDS_KEY in project:
-        include_dirs, define_values = compile_commands_settings(repo_root, project)
+        include_dirs, define_values = compile_commands_settings(repo_root, project, runner)
     else:
         include_dirs, define_values = cproject_settings(repo_root, project)
     return include_dirs, define_values + project.get("compiler_defines", [])
@@ -542,6 +637,8 @@ def main(argv):
     findings = []
     for relative_path, lines in changes.items():
         findings += banned_findings(repo_root, relative_path, lines)
+    for warning_line in duplicate_define_lines(repo_root, config, changes, hook_name):
+        print(warning_line, file=sys.stderr)
     found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, hook_name)
     return report(hook_name, findings + found_by_cppcheck, incomplete)
 
