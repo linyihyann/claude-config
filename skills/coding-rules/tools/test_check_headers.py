@@ -132,6 +132,64 @@ class CommentTest(ParseTestCase):
         self.assert_findings(["FAIL fw/a.h:11: 參數超過 4 個: bad (5 個)"], text)
 
 
+def comment_lines(count, prefix="/* "):
+    """count 行的註解：預設是一個 /* */ 區塊，prefix 不是 "/* " 時是 count 行的 // 註解。"""
+    if prefix != "/* ":
+        return [f"// line {number}" for number in range(count)]
+    lines = [f"   line {number}" for number in range(count)]
+    lines[0] = "/* line 0"
+    lines[-1] += " */"
+    return lines
+
+
+class CommentLengthTest(ParseTestCase):
+    """依據：coding-rules 的「對外函式的說明」：4～6 行，內部步驟與模組說明放 .c（使用者 2026-12-17 決定上限 6 行）。"""
+
+    def test_block_comment_of_six_lines_before_a_declaration_is_not_listed(self):
+        self.assert_findings([], guarded(*comment_lines(6), "void f(void);"))
+
+    def test_block_comment_of_seven_lines_before_a_declaration_is_listed_at_its_first_line(self):
+        expected = ["CHECK fw/a.h:4: 註解: 7 行，超過 6 行（只寫呼叫者要知道的約定）"]
+        self.assert_findings(expected, guarded(*comment_lines(7), "void f(void);"))
+
+    def test_run_of_seven_line_comments_counts_as_one_block(self):
+        expected = ["CHECK fw/a.h:4: 註解: 7 行，超過 6 行（只寫呼叫者要知道的約定）"]
+        self.assert_findings(expected, guarded(*comment_lines(7, prefix="// "), "void f(void);"))
+
+    def test_run_of_six_line_comments_is_not_listed(self):
+        self.assert_findings([], guarded(*comment_lines(6, prefix="// "), "void f(void);"))
+
+    def test_blank_lines_inside_one_block_comment_count_as_lines(self):
+        text = guarded("/* a", "", "   b", "", "   c", "", "   d */", "void f(void);")
+        expected = ["CHECK fw/a.h:4: 註解: 7 行，超過 6 行（只寫呼叫者要知道的約定）"]
+        self.assert_findings(expected, text)
+
+    def test_long_comment_before_an_include_is_listed(self):
+        expected = ["CHECK fw/a.h:4: 註解: 7 行，超過 6 行（只寫呼叫者要知道的約定）"]
+        self.assert_findings(expected, guarded(*comment_lines(7), "#include <stdint.h>", "void f(void);"))
+
+    def test_two_line_comment_separated_from_the_next_line_by_a_blank_is_a_module_description(self):
+        text = guarded("/* a", "   b */", "", "void f(void);")
+        self.assert_findings(["CHECK fw/a.h:4: 註解: 模組說明（2 行，沒有接著宣告）放 .c"], text)
+
+    def test_long_comment_separated_by_a_blank_is_listed_once_as_a_module_description(self):
+        text = guarded(*comment_lines(17), "", "void f(void);")
+        self.assert_findings(["CHECK fw/a.h:4: 註解: 模組說明（17 行，沒有接著宣告）放 .c"], text)
+
+    def test_single_line_comment_separated_by_a_blank_is_not_listed(self):
+        self.assert_findings([], guarded("/* section */", "", "void f(void);"))
+
+    def test_trailing_comments_after_code_are_not_blocks(self):
+        text = guarded("void f(void); /* a */", "void g(void); /* b", "               c */", "void h(void);")
+        self.assert_findings([], text)
+
+    def test_comment_findings_are_sorted_with_other_findings_by_line(self):
+        text = guarded("void f(int a, int b, int c, int d, int e);", "", *comment_lines(7), "void g(void);")
+        expected = ["FAIL fw/a.h:4: 參數超過 4 個: f (5 個)",
+                    "CHECK fw/a.h:6: 註解: 7 行，超過 6 行（只寫呼叫者要知道的約定）"]
+        self.assert_findings(expected, text)
+
+
 class TypeDefinitionTest(ParseTestCase):
     def test_output_struct_used_only_by_non_const_pointer_fails(self):
         text = guarded("typedef struct {", "    uint8_t value;", "} parsed_t;",

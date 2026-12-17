@@ -4,7 +4,8 @@
 
 只列機械可判斷的項目，給 fw-review 審查時執行：
 - FAIL：一定違規（型別定義、常數、變數、函式本體、沒有 include guard、參數超過 4 個）
-- CHECK：要人判斷（const 結構指標參數用的型別、guard 以外的前置處理指令、extern "C"）
+- CHECK：要人判斷（const 結構指標參數用的型別、guard 以外的前置處理指令、extern "C"、註解超過 6 行、
+  沒有接著宣告的多行註解＝模組說明，應放 .c）
 - INFO：只有常數的標頭，確認每個常數有兩個以上的 .c 使用（不計入結束碼）
 
 結束碼：0 沒有 FAIL 與 CHECK；1 有；2 無法檢查（沒有 .coding-rules.json、--base 解析不了、不是 git repo）。
@@ -27,6 +28,8 @@ HEADER_EXTENSION = ".h"
 MAX_PARAMETER_COUNT = 4
 GUARD_DIRECTIVE_COUNT = 2
 GUARD_MISSING_LINE = 1
+MAX_COMMENT_LINES = 6
+MODULE_COMMENT_MIN_LINES = 2
 EXTERN_C_HEAD = 'extern "C"'
 CONDITIONAL_OPENERS = ("if", "ifdef", "ifndef")
 SEVERITY_FAIL = "FAIL"
@@ -83,28 +86,51 @@ def literal_end(text, start):
     return min(index + 1, len(text))
 
 
-def strip_comments(text):
-    """去掉註解；區塊註解的換行保留，行號才不會跑掉。"""
+def split_comments(text):
+    """把文字切成 (是不是註解, 片段)；字串與字元常數裡的 /* 和 // 不算註解。"""
     pieces = []
+    code_start = 0
     index = 0
     while index < len(text):
         pair = text[index:index + 2]
-        if pair == "/*":
-            close = text.find("*/", index + 2)
-            end = len(text) if close == -1 else close + 2
-            pieces.append(re.sub(r"[^\n]", " ", text[index:end]))
-            index = end
-        elif pair == "//":
-            newline = text.find("\n", index)
-            index = len(text) if newline == -1 else newline
+        if pair in ("/*", "//"):
+            if pair == "/*":
+                close = text.find("*/", index + 2)
+                end = len(text) if close == -1 else close + 2
+            else:
+                newline = text.find("\n", index)
+                end = len(text) if newline == -1 else newline
+            pieces.append((False, text[code_start:index]))
+            pieces.append((True, text[index:end]))
+            code_start = index = end
         elif text[index] in "\"'":
-            end = literal_end(text, index)
-            pieces.append(text[index:end])
-            index = end
+            index = literal_end(text, index)
         else:
-            pieces.append(text[index])
             index += 1
+    pieces.append((False, text[code_start:]))
+    return pieces
+
+
+def strip_comments(text):
+    """去掉註解；區塊註解的換行保留，行號才不會跑掉。"""
+    pieces = []
+    for is_comment, chunk in split_comments(text):
+        if not is_comment:
+            pieces.append(chunk)
+        elif chunk.startswith("/*"):
+            pieces.append(re.sub(r"[^\n]", " ", chunk))
     return "".join(pieces)
+
+
+def comment_spans(text):
+    """每則註解的 (起始行, 結束行)，行號從 1 起算。"""
+    spans = []
+    line = 1
+    for is_comment, chunk in split_comments(text):
+        if is_comment:
+            spans.append((line, line + chunk.count("\n")))
+        line += chunk.count("\n")
+    return spans
 
 
 def parse_directive(line_number, joined_text):
@@ -358,9 +384,41 @@ def declaration_entries(declarations):
     return entries
 
 
+def comment_blocks(text, cleaned):
+    """整行都是註解的連續區塊 [(起始行, 結束行)]；程式後面的行尾註解不算。"""
+    code_lines = cleaned.split("\n")
+
+    def has_code(line):
+        return 1 <= line <= len(code_lines) and code_lines[line - 1].strip() != ""
+
+    blocks = []
+    for start, end in comment_spans(text):
+        if has_code(start) or has_code(end):
+            continue
+        if blocks and start <= blocks[-1][1] + 1:
+            blocks[-1] = (blocks[-1][0], max(blocks[-1][1], end))
+        else:
+            blocks.append((start, end))
+    return [(start, end, has_code(end + 1)) for start, end in blocks]
+
+
+def comment_entries(text, cleaned):
+    """對外函式的說明不超過 MAX_COMMENT_LINES 行；沒有接著宣告的多行註解是模組說明，放 .c。"""
+    entries = []
+    for start, end, attached in comment_blocks(text, cleaned):
+        count = end - start + 1
+        if count >= MODULE_COMMENT_MIN_LINES and not attached:
+            entries.append(Entry(start, SEVERITY_CHECK, f"註解: 模組說明（{count} 行，沒有接著宣告）放 .c"))
+        elif count > MAX_COMMENT_LINES:
+            message = f"註解: {count} 行，超過 {MAX_COMMENT_LINES} 行（只寫呼叫者要知道的約定）"
+            entries.append(Entry(start, SEVERITY_CHECK, message))
+    return entries
+
+
 def header_findings(relative_path, text):
     """回傳一個標頭檔的輸出行（FAIL、CHECK、INFO），不含摘要；FAIL／CHECK 依行號排序。"""
-    cleaned = strip_comments(text.replace("\r\n", "\n"))
+    text = text.replace("\r\n", "\n")
+    cleaned = strip_comments(text)
     directives, code = extract_directives(cleaned)
     guard_present = has_include_guard(directives)
     defines, checks = classify_directives(directives, guard_present)
@@ -372,6 +430,7 @@ def header_findings(relative_path, text):
     entries.extend(Entry(line, SEVERITY_CHECK, f"前置處理指令: {directive_text}")
                    for line, directive_text in checks)
     entries.extend(declaration_entries(declarations))
+    entries.extend(comment_entries(text, cleaned))
     is_constant_header = bool(defines) and not checks and not declarations
     if not is_constant_header:
         entries.extend(Entry(line, SEVERITY_FAIL, f"常數: {name}") for line, name in defines)
