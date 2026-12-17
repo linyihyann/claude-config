@@ -9,7 +9,8 @@
 
 include 路徑與巨集讀專案的建置設定，和實際建置一致：CubeIDE／S32DS 專案讀 .cproject 裡、.coding-rules.json
 的 build_configuration 指定的建置設定；CMake 專案讀 .coding-rules.json 的 compile_commands 指定的
-compile_commands.json（CMake 依 CMakeLists.txt 產生，要先建置一次）。
+compile_commands.json（CMake 依 CMakeLists.txt 產生）；compile_commands.json 不存在時，專案寫了 cmake_preset 就
+自己執行 cmake --preset <名稱> 產生，沒寫就提示要先建置一次。
 cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppcheck 指定；沒有指定、也不在 PATH 時略過 cppcheck。
 改動的行是要送出的內容和基準版本的差異（commit 前：暫存區和 HEAD；push 前：要 push 的 commit 和遠端已有的版本）。
 禁用函式與 cppcheck 讀的是工作目錄的檔案，所以要檢查的檔案在工作目錄和要送出的內容不同時（還沒 git add／commit
@@ -109,6 +110,10 @@ CPROJECT_VARIABLE_MARK = "${"
 
 # CMake 專案：.coding-rules.json 的 cppcheck_projects 寫 compile_commands（相對於 project_dir 的路徑）
 COMPILE_COMMANDS_KEY = "compile_commands"
+# 寫了 cmake_preset 的專案，compile_commands.json 不存在時由檢查程式執行 cmake --preset <名稱> 產生
+CMAKE_PRESET_KEY = "cmake_preset"
+CMAKE_EXECUTABLE = "cmake"
+CMAKE_PRESET_OPTION = "--preset"
 C_SOURCE_EXTENSION = ".c"
 INCLUDE_OPTION = "-I"
 DEFINE_OPTION = "-D"
@@ -387,9 +392,27 @@ def entry_settings(project_root, entry):
     return include_dirs, tuple(option_values(arguments, DEFINE_OPTION))
 
 
-def compile_commands_settings(repo_root, project):
+def run_cmake(arguments, cwd):
+    return subprocess.run(arguments, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", check=False)
+
+
+def configure_with_preset(project, project_root, database_path, runner):
+    """新 worktree 沒有建置資料夾，compile_commands.json 要 configure 一次才有。"""
+    preset = project[CMAKE_PRESET_KEY]
+    try:
+        result = runner([CMAKE_EXECUTABLE, CMAKE_PRESET_OPTION, preset], project_root)
+    except FileNotFoundError as error:
+        raise ConfigError(f"找不到 cmake，無法依 cmake_preset 產生 {database_path}：{error}") from error
+    if result.returncode != 0:
+        raise ConfigError(f"cmake --preset {preset} 失敗，沒有產生 {database_path}：\n{result.stdout}{result.stderr}")
+
+
+def compile_commands_settings(repo_root, project, runner=run_cmake):
     project_root = repo_root / project["project_dir"]
     database_path = project_root / project[COMPILE_COMMANDS_KEY]
+    if not database_path.is_file() and CMAKE_PRESET_KEY in project:
+        configure_with_preset(project, project_root, database_path, runner)
     if not database_path.is_file():
         raise ConfigError(f"找不到 {database_path}：先建置一次（例如 cmake --preset Debug），CMake 才會產生它")
     entries = json.loads(database_path.read_text(encoding="utf-8"))
@@ -403,9 +426,9 @@ def compile_commands_settings(repo_root, project):
     return list(include_dirs), list(defines)
 
 
-def compiler_settings(repo_root, project):
+def compiler_settings(repo_root, project, runner=run_cmake):
     if COMPILE_COMMANDS_KEY in project:
-        include_dirs, define_values = compile_commands_settings(repo_root, project)
+        include_dirs, define_values = compile_commands_settings(repo_root, project, runner)
     else:
         include_dirs, define_values = cproject_settings(repo_root, project)
     return include_dirs, define_values + project.get("compiler_defines", [])

@@ -328,5 +328,74 @@ class CompileCommandsSettingsTest(unittest.TestCase):
             check_changes.compiler_settings(self.repo, self.project)
 
 
+class CmakePresetTest(unittest.TestCase):
+    """專案寫了 cmake_preset，compile_commands.json 不存在時，檢查程式自己執行 cmake --preset 產生它
+    （新 worktree 沒有建置資料夾；2026-12-02、12-15、12-16 三次因此多一輪）。沒寫 cmake_preset 的專案維持原樣。"""
+
+    PRESET = "Debug"
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="has space ")
+        self.repo = Path(self.temp_dir.name)
+        self.project_root = self.repo / PROJECT_DIR
+        self.project_root.mkdir()
+        self.project = {"project_dir": PROJECT_DIR, "compile_commands": COMPILE_COMMANDS_PATH,
+                        "cmake_preset": self.PRESET}
+        self.calls = []
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def database_path(self):
+        return self.project_root / COMPILE_COMMANDS_PATH
+
+    def entry(self):
+        root = self.project_root.as_posix()
+        command = f"gcc -DDEBUG -I\"{root}/Core/Inc\" -c \"{root}/main.c\""
+        return {"directory": f"{root}/{BUILD_DIR}", "command": command, "file": f"{root}/main.c"}
+
+    def fake_cmake(self, returncode=0, output="", writes_database=True):
+        def run(arguments, cwd):
+            self.calls.append((arguments, cwd))
+            if writes_database:
+                self.database_path().parent.mkdir(parents=True, exist_ok=True)
+                self.database_path().write_text(json.dumps([self.entry()]), encoding="utf-8")
+            return subprocess.CompletedProcess(arguments, returncode, stdout=output, stderr="")
+        return run
+
+    def test_runs_cmake_preset_in_the_project_dir_when_the_database_is_missing(self):
+        include_dirs, defines = check_changes.compiler_settings(self.repo, self.project, self.fake_cmake())
+        self.assertEqual(self.calls, [(["cmake", "--preset", self.PRESET], self.project_root)])
+        self.assertEqual(include_dirs, ["Core/Inc"])
+        self.assertEqual(defines, ["DEBUG"])
+
+    def test_does_not_run_cmake_when_the_database_exists(self):
+        self.database_path().parent.mkdir(parents=True)
+        self.database_path().write_text(json.dumps([self.entry()]), encoding="utf-8")
+        check_changes.compiler_settings(self.repo, self.project, self.fake_cmake())
+        self.assertEqual(self.calls, [])
+
+    def test_reports_the_cmake_output_when_configure_fails(self):
+        runner = self.fake_cmake(returncode=1, output="CMake Error: toolchain not found", writes_database=False)
+        with self.assertRaisesRegex(check_changes.ConfigError, "toolchain not found"):
+            check_changes.compiler_settings(self.repo, self.project, runner)
+
+    def test_reports_a_missing_database_when_configure_does_not_write_it(self):
+        with self.assertRaisesRegex(check_changes.ConfigError, "找不到"):
+            check_changes.compiler_settings(self.repo, self.project, self.fake_cmake(writes_database=False))
+
+    def test_does_not_run_cmake_without_cmake_preset_in_the_config(self):
+        del self.project["cmake_preset"]
+        with self.assertRaisesRegex(check_changes.ConfigError, "建置"):
+            check_changes.compiler_settings(self.repo, self.project, self.fake_cmake())
+        self.assertEqual(self.calls, [])
+
+    def test_reports_a_missing_cmake_executable(self):
+        def run(arguments, cwd):
+            raise FileNotFoundError("cmake")
+        with self.assertRaisesRegex(check_changes.ConfigError, "cmake"):
+            check_changes.compiler_settings(self.repo, self.project, run)
+
+
 if __name__ == "__main__":
     unittest.main()
