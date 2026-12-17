@@ -328,6 +328,89 @@ class CompileCommandsSettingsTest(unittest.TestCase):
             check_changes.compiler_settings(self.repo, self.project)
 
 
+class DuplicateDefineTest(unittest.TestCase):
+    """新增的 #define 和既有標頭的 #define 值相同、名稱不同又有共同的名稱字詞時，只警告、不擋
+    （bootloader #34 審查：lora_app.c 另訂 LORA_MSG_HEAD_LEN，和 main.h 的 HEAD_LEN 同值）。"""
+
+    EXISTING_HEADER = "fw/frame.h"
+    NEW_SOURCE = "fw/lora_app.c"
+    WARNING_MARK = "重複常數"
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        (self.repo / PROJECT_DIR).mkdir()
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def commit_header(self, text):
+        (self.repo / self.EXISTING_HEADER).write_text(text, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "existing header")
+
+    def check_new_source(self, text):
+        (self.repo / self.NEW_SOURCE).write_text(text, encoding="utf-8")
+        return run_hook(self.repo, WORKING_TREE)
+
+    def test_warns_about_the_same_value_under_a_similar_name_without_blocking(self):
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = self.check_new_source("#define LORA_MSG_HEAD_LEN 8U\n")
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+        self.assertIn(self.WARNING_MARK, result.stderr)
+        self.assertIn(f"{self.NEW_SOURCE}:1", result.stderr)
+        self.assertIn(f"{self.EXISTING_HEADER}:1", result.stderr)
+        self.assertIn("HEAD_LEN", result.stderr)
+
+    def test_compares_hex_and_decimal_as_the_same_number(self):
+        self.commit_header("#define CHKSUM_LEN 0x02\n")
+        result = self.check_new_source("#define LORA_MSG_CHKSUM_LEN 2\n")
+        self.assertIn(self.WARNING_MARK, result.stderr)
+
+    def test_does_not_warn_when_the_value_differs(self):
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = self.check_new_source("#define LORA_MSG_HEAD_LEN 9\n")
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_does_not_warn_when_the_names_share_no_word(self):
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = self.check_new_source("#define RETRY_MAX 8\n")
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_does_not_warn_about_zero_or_one(self):
+        self.commit_header("#define HEAD_LEN 1\n#define TAIL_LEN 0\n")
+        result = self.check_new_source("#define MSG_HEAD_LEN 1\n#define MSG_TAIL_LEN 0\n")
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_does_not_warn_about_a_define_that_was_already_in_the_code(self):
+        (self.repo / self.NEW_SOURCE).write_text("#define LORA_MSG_HEAD_LEN 8\n", encoding="utf-8")
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_does_not_warn_about_a_define_with_the_same_name(self):
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = self.check_new_source("#define HEAD_LEN 8\n")
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_ignores_function_like_macros_and_include_guards(self):
+        self.commit_header("#define HEAD_LEN 8\n")
+        result = self.check_new_source("#define MSG_HEAD_LEN(x) 8\n#define MSG_HEAD_H\n")
+        self.assertNotIn(self.WARNING_MARK, result.stderr)
+
+    def test_ignores_a_trailing_comment_on_the_value(self):
+        self.commit_header("#define HEAD_LEN 8 /* bytes */\n")
+        result = self.check_new_source("#define MSG_HEAD_LEN 8 // header\n")
+        self.assertIn(self.WARNING_MARK, result.stderr)
+
+
 class CmakePresetTest(unittest.TestCase):
     """專案寫了 cmake_preset，compile_commands.json 不存在時，檢查程式自己執行 cmake --preset 產生它
     （新 worktree 沒有建置資料夾；2026-12-02、12-15、12-16 三次因此多一輪）。沒寫 cmake_preset 的專案維持原樣。"""
