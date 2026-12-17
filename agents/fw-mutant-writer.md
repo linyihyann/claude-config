@@ -15,6 +15,7 @@ effort: high
    - 讀 prompt 給的規格，和 `git diff origin/<目標分支>` 裡正式程式的部分（測試目錄的 diff 先不讀）
    - 讀完正式程式的 diff 後，**先**對每個 `tools/test/mutants/*.json` 用腳本檢查每個 mutant 的 `find` 在目前的正式程式是否還存在、剛好一次，再寫新 mutant：腳本照 `mutate.py` 的讀法用文字模式讀檔（CRLF 會轉成 LF），不用二進位讀，否則全部報 0。正式程式改動後既有 mutant 的 `find` 對不到，`--coverage` 第一次一定不通過（controller #89、#92、#95 三輪都是）
    - 規格的每一條要求，找出正式程式裡做這件事的那一行，寫一個把它改壞的 mutant：`find`／`replace` 改那一行，`why` 寫規格章節與改壞後違反什麼
+   - 每個 mutant 寫好後先推演：改壞之後，函式的回傳值、輸出或副作用有沒有和原本不同、測試看得到。兩道重複的防線只拿掉其中一道（例如先查 `frame_len < 2`、再查 `copy_len > frame_len`，拿掉前者結果不變）是等價 mutant，只會 `SURVIVED`；改成把那道防線的結果反過來（該丟掉的改成收下），或不寫，在回報列為測試缺口（controller #155 第二輪審查：`iotcan-frame-len-unchecked` 的 `kills` 列了 4 個打不死它的測試）
    - mutant 都寫好之後，才填 `kills`（步驟 3 先用 `--reach` 查候選，再讀測試名稱）：填「照規格應該抓到這個改壞的測試」，不是「看起來會抓到的測試」
 3. 填 `kills` 前，先用 `--reach` 查候選（firmware-workflow #27、#31），不整份讀測試檔、不自己搭 gcov。先執行 `python tools/test/engine/mutate.py --help`，沒有 `--reach`（repo 還沒同步 ci-common v4.10.0）就略過這一步，照步驟 4 原本的做法
    - 指令：`python tools/test/engine/mutate.py --reach > <scratchpad>/reach.txt`，在前景執行，Bash 的 timeout 設 600000；輸出先存檔，再用 grep 只看這次寫的 mutant id 的區塊（不帶 `--changed`：mutant 檔也在改動裡，`--changed` 會選全部 mutant，2026-12-04 在 controller 實測 475 個、輸出 914 行）。整次只跑一次，耗時與選幾個 mutant 無關
