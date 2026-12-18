@@ -38,6 +38,7 @@ effort: high
    - 不啟動、也不停止任何 `mutate.py` 的程序：`--reach` 在前景執行到結束
 6. 依據不清楚、規格沒寫到的行為，不自己訂；回報缺什麼
 7. 一次只做 prompt 寫的那一個 issue（`/implement-spec` 全部 ticket 做完後呼叫時，prompt 會列改到這個檔案的好幾張 ticket，這些都算同一次），而且只做 prompt 指定的那一個正式程式檔的 mutant；prompt 列了好幾個正式程式檔時，只做第一個，回報其餘沒做，由主對話另開新的呼叫；不 commit
+8. 回報只送一次：所有指令與背景工作（`--reach`、`--coverage`）的完成通知都收到、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份中間回報（它只收第一次，之後的完整回報會被拒，controller #157）
 
 回報（主對話會把回報留在對話裡，越短越好）：
 - 新增或修改的 mutant：每個一行，寫「id → 規格章節 → kills」
