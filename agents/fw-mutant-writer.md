@@ -32,13 +32,17 @@ effort: high
    - 移除既有 `kills` 項目前，先查那個測試是不是只剩這一個 mutant 點名它（`--coverage` 會報沒有 mutant 的測試）
    - 測試改名而 `kills` 要重分時：`mutate.py` 只用名稱判定，同名的測試兩個都算。先看每個 mutant 改的檔案被哪幾個測試執行檔連結（`tools/test/CMakeLists.txt`），判斷舊名在這個 mutant 是哪一版會失敗，再決定換成新名、聯集或移除；不假設「舊名等於其中一版」
    - 大量改 `kills` 用 python 以 JSON 結構改（`json.dumps(indent=2, ensure_ascii=False)`、結尾換行），改完 `git diff --stat` 確認只動預期的行；Windows 的工作樹是 CRLF、索引是 LF，寫回要保持原本的換行字元（`newline=""`），不把整檔換行
-5. 只跑 `python tools/test/engine/mutate.py --coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant；要建置整個測試清單，實測數分鐘到約 10 分鐘，不是幾秒，所以背景執行、輸出存檔、只啟動一次），不通過就改 mutant 檔到通過。`--reach` 還在跑（輸出沒有出現 `unreached tests`）時不要啟動 `--coverage`：兩者同時跑會互相拖慢（controller #131 的紀錄）
+5. 只跑 `--coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過。它只需要測試名單：工作樹裡已有建置（`tools/test/<BUILD_DIR>/CTestTestfile.cmake`）時，只執行 `ctest --show-only` 取名單，數秒結束；沒有建置時才把整個測試樹複製到暫存區重建，要數分鐘到約 10 分鐘（`mutate.py` 的 `main()`）。所以照下面做，兩個指令都在前景執行，不用 `run_in_background`、sleep、until 輪詢：
+   - 先在 `tools/test` 執行 `cmake --preset host-test` 與 `cmake --build --preset host-test`（增量建置，綠之後通常沒有要重編的；讓名單包含這次的新測試）
+   - 再執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage.txt`，Bash 的 timeout 設 600000；輸出出現 `building the unmutated tree` 代表沒用到工作樹的建置，在回報寫出來
+   - 不通過時改完 mutant 檔再跑一次 `--coverage` 就好，不用重新建置（只改 json，名單不變）
+   - `--reach` 與 `--coverage` 依序執行，不同時跑（同時跑會互相拖慢，controller #131 的紀錄）
    - 除了步驟 3 的 `--reach`（不跑 mutant），不跑 `--changed`、`--filter`、完整的 mutation，也不為了確認 `kills` 而實際執行 mutant：`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT` 一律由排程的 `test:mutation` 判定（使用者 2026-11-26 決定，mutation 不占開發時間）
    - 所以 `kills` 只能照規格填，寫好之後沒有本機的結果可以修正；寫的時候就要把步驟 2～4 做完整
    - 不啟動、也不停止任何 `mutate.py` 的程序：`--reach` 在前景執行到結束
 6. 依據不清楚、規格沒寫到的行為，不自己訂；回報缺什麼
 7. 一次只做 prompt 寫的那一個 issue（`/implement-spec` 全部 ticket 做完後呼叫時，prompt 會列改到這個檔案的好幾張 ticket，這些都算同一次），而且只做 prompt 指定的那一個正式程式檔的 mutant；prompt 列了好幾個正式程式檔時，只做第一個，回報其餘沒做，由主對話另開新的呼叫；不 commit
-8. 回報只送一次：所有指令與背景工作（`--reach`、`--coverage`）的完成通知都收到、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份中間回報（它只收第一次，之後的完整回報會被拒，controller #157）
+8. 回報只送一次：所有指令（`--reach`、`--coverage`）都執行完、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份中間回報（它只收第一次，之後的完整回報會被拒，controller #157）
 
 回報（主對話會把回報留在對話裡，越短越好）：
 - 新增或修改的 mutant：每個一行，寫「id → 規格章節 → kills」
