@@ -318,7 +318,9 @@ def parse_review(body, head, results):
             if not handled or "未處理" in handled or handled.startswith("<"):
                 bad.append(cells[0])
             elif skipped:
-                reasons.append(f"必須修正 #{cells[0]} 決定不修")
+                # 剩下的工作已另開 issue 追蹤時不擋合併（使用者 2026-12-18 決定）
+                if not re.search(r"另開 #\d+", handled):
+                    reasons.append(f"必須修正 #{cells[0]} 決定不修")
             elif not prevent:
                 bad.append(cells[0])
         if bad:

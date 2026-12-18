@@ -236,6 +236,17 @@ class ReviewTest(Base):
         _, merge = self.check_review(review_block(self.head, must=must))
         self.assertEqual(merge, "不合併：必須修正 #1 決定不修")
 
+    def test_skipped_must_fix_with_follow_up_issue_does_not_block_merge(self):
+        must = "| # | 位置 | 問題 | 處理 | 防止再犯 |\n|---|---|---|---|---|\n| 1 | a.c:3 | 既有問題 | 不修：既有問題，另開 #172 | 一次性：已記在 #172 |"
+        results, merge = self.check_review(review_block(self.head, must=must))
+        self.assertEqual(levels(results, "必須修正"), ["PASS"])
+        self.assertEqual(merge, "pipeline 通過後由 Claude 合併")
+
+    def test_skipped_must_fix_with_issue_number_missing_still_blocks_merge(self):
+        must = "| # | 位置 | 問題 | 處理 | 防止再犯 |\n|---|---|---|---|---|\n| 1 | a.c:3 | 錯 | 不修：之後再說，另開 # | — |"
+        _, merge = self.check_review(review_block(self.head, must=must))
+        self.assertEqual(merge, "不合併：必須修正 #1 決定不修")
+
     def test_firmware_change_without_closes_warns(self):
         text = body(extra=review_block(self.head)).replace("Closes #7\n", "")
         self.assertEqual(levels(self.check(text)[0], "Closes"), ["WARN"])
