@@ -14,6 +14,7 @@ effort: high
 2. 先出題，再看答案：
    - 讀 prompt 給的規格，和 `git diff origin/<目標分支>` 裡正式程式的部分（測試目錄的 diff 先不讀）
    - 讀完正式程式的 diff 後，**先**對每個 `tools/test/mutants/*.json` 用腳本檢查每個 mutant 的 `find` 在目前的正式程式是否還存在、剛好一次，再寫新 mutant：腳本照 `mutate.py` 的讀法用文字模式讀檔（CRLF 會轉成 LF），不用二進位讀，否則全部報 0。正式程式改動後既有 mutant 的 `find` 對不到，`--coverage` 第一次一定不通過（controller #89、#92、#95 三輪都是）
+   - 既有 mutant 的 `find` 對不到、要改在新位置時（程式搬位置、重新排版、定義搬到別的檔案），不是只換文字：先重推這個突變在新位置影響的範圍，再重填 `kills`，不沿用舊的。新位置的值可能同時餵給別的式子（controller !128：`BANK_SECURITY_FIRST_PAGE` 搬進 `bank.h` 後也決定 `BANK_APP_END_PAGE`，改第一頁同時改到抹除範圍，兩個 mutant 的 `kills` 漏了 `other_page_*` 測試）；判斷搬到上游之後也可能涵蓋所有請求，不只原本那一種（`Pole_is_other()` 回 true 讓全部別桿請求通過，約 28 個測試會失敗）。範圍變大時，把突變縮回原本要驗的那一件事（例如加上 `iot->req == 0xA1` 的條件），或補上受影響的測試。prompt 寫「只是排版不同」時，也先確認原本的程式結構還在，不照字面換字
    - 規格的每一條要求，找出正式程式裡做這件事的那一行，寫一個把它改壞的 mutant：`find`／`replace` 改那一行，`why` 寫規格章節與改壞後違反什麼
    - 每個 mutant 寫好後先推演：改壞之後，函式的回傳值、輸出或副作用有沒有和原本不同、測試看得到。兩道重複的防線只拿掉其中一道（例如先查 `frame_len < 2`、再查 `copy_len > frame_len`，拿掉前者結果不變）是等價 mutant，只會 `SURVIVED`；改成把那道防線的結果反過來（該丟掉的改成收下），或不寫，在回報列為測試缺口（controller #155 第二輪審查：`iotcan-frame-len-unchecked` 的 `kills` 列了 4 個打不死它的測試）
    - mutant 都寫好之後，才填 `kills`（步驟 3 先用 `--reach` 查候選，再讀測試名稱）：填「照規格應該抓到這個改壞的測試」，不是「看起來會抓到的測試」
