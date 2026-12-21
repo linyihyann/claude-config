@@ -46,6 +46,11 @@ MR 描述的「改動說明」「Evidence」「Merge Danger」照 `pr` skill 的
 
 紀錄的格式以 repo 裡的 `.gitlab/merge_request_templates/fw-review.md` 為準。repo 沒有這個檔案時，問使用者要不要從這個 skill 目錄的 `mr-template.md` 複製過去（同意後列為這個分支要 commit 的改動），不另外寫一套格式。
 
+改 `<!-- fw-review:start -->`、`<!-- fw-review:end -->` 標記時，同一件工作要改完下面各處，不然舊範本開出的 MR 對不上標記，`open_mr.py check` 找不到審查紀錄（firmware-workflow #7）：
+
+- claude-config：`skills/open-mr/open_mr.py`（`FW_BLOCK`）與它的測試、`skills/fw-review/`、`skills/pr/SKILL.md`
+- 各韌體 repo 的 `.gitlab/merge_request_templates/fw-review.md`：2026-12-21 查到 bootloader（`AB_Bank`、`LoRa_Security`）、controller（`LoRa_Collision`、`LoRa_Security`）有這個檔案，basestation 沒有。改之前用 `git ls-tree` 重查；這些 repo 與分支列在改標記的 MR 描述
+
 1. 先 push 分支，確認 `git rev-parse HEAD` 和遠端分支一致：紀錄的 SHA 要是 MR 上看得到的 commit
 2. 依範本填入這次的結果。補審時保留原本的項目，更新「審查到的 commit」，在「補審紀錄」加一列
 3. 寫進 MR：
