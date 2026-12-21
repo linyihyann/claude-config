@@ -14,6 +14,8 @@ import statistics
 import sys
 
 NOT_READ_MESSAGE = "File has not been read yet"
+# 起訖時間只看這兩種：attachment 等其他紀錄的時間可能落在工作期間之外
+TIMED_TYPES = ("user", "assistant")
 BUILD_PATTERN = re.compile(r"cmake --build|\bmake\b|ninja")
 CTEST_PATTERN = re.compile(r"\bctest\b")
 CTEST_FILTER_PATTERN = re.compile(r"ctest[^|;&]*\s-R\b")
@@ -42,7 +44,7 @@ def parse_run(jsonl_path):
                 entry = json.loads(line)
             except ValueError:
                 continue
-            if entry.get("timestamp"):
+            if entry.get("type") in TIMED_TYPES and entry.get("timestamp"):
                 stamps.append(entry["timestamp"])
             message = entry.get("message") or {}
             content = message.get("content") if isinstance(message.get("content"), list) else []
