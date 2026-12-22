@@ -8,7 +8,7 @@
 2. **改到 crap 範圍內的 `.c`**（repo 的 `tools/ci/project.json` 有 `crap` 段落，改到它 `include` 範圍內、扣掉 `exclude` 的 `.c`）：在 `tools/test` 依序執行 `cmake --preset host-test-coverage`、`cmake --build --preset host-test-coverage`、`ctest --preset host-test-coverage`，再執行 `python ../ci/crap.py`。有 `FAIL` 就先加主機測試或把函式改簡單（抽成函式、減少判斷），通過再 commit。這是 CI `test:crap` 用的同一支程式和設定
 3. **mutation（`mutate.py` 跑 mutant）**：
    - 新增行為或改了判斷邏輯時，綠之後由 `fw-mutant-writer` 寫這次的 mutant、更新受影響既有 mutant 的 `kills`，填 `kills` 前跑 `--reach`、再跑 `--coverage`；其他情況不跑 `--changed`、`--filter`（2026-11-26 起）。只改常數、註解、重構時不做。Claude 與其他 subagent 不自己寫或改 mutant 檔
-   - 完整執行（全部 mutant）一律不在本機跑，只由排程 pipeline 跑（例如 bootloader 的 `test:mutation`，只在排程 pipeline、主要分支執行，2026-11-20 起每天台灣時間 18:00）；排程結果有 mutant 不符合時再開 MR 處理。**MR pipeline 不跑 mutation**：`test:mutation-changed` 已從 basestation、bootloader、controller 與 ci-common 的範本拿掉，不要加回去。使用者明確要求時才在本機完整執行。MR 描述與回覆寫 `--coverage` 的摘要行；沒跑的寫「未跑」與原因，完整的 mutation 寫「只由排程跑，本次未跑」，不寫成通過
+   - 完整執行（全部 mutant）一律不在本機跑，只由排程 pipeline 跑（例如 bootloader 的 `test:mutation`，只在排程 pipeline、主要分支執行，2026-11-20 起每天台灣時間 18:00）；排程結果有 mutant 不符合時再開 MR 處理。**MR pipeline 不跑 mutation**：`test:mutation-changed` 已從 basestation、bootloader、controller 與 ci-common 的範本拿掉，不要加回去。使用者明確要求時才在本機執行（`hooks/check_local_mutate.py` 會先詢問）。repo 的前置檢查清單要求本機跑時以本條為準，並把清單改掉。MR 描述與回覆寫 `--coverage` 的摘要行；沒跑的寫「未跑」與原因，完整的 mutation 寫「只由排程跑，本次未跑」，不寫成通過
 
 本機只有 `--coverage` 擋 `find` 對不上和沒有 mutant 的測試；所有 mutant 的結論（新寫的 mutant 有沒有被抓到、既有 mutant 變成 SURVIVED 或 COLLATERAL）都要等排程才知道。
 
