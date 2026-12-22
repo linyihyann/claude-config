@@ -7,12 +7,13 @@
 
 規則：
   - 主對話與所有 subagent 的 Bash、PowerShell 都管
-  - ctest 指令的 -R／--tests-regex 裡，某個以 | 分開的項目（去掉 ^、$）是測試檔名，而整個篩選條件
-    選不到那個檔案的全部測試函式時擋下（結束碼 2）。函式名稱以檔名開頭、選得到整個檔案時放行
+  - ctest 指令的 -R／--tests-regex 裡，某個以 | 分開的項目（去掉 ^、$）是測試檔名，或檔名去掉
+    test_ 的模組名稱，而整個篩選條件選不到那個檔案的全部測試函式時擋下（結束碼 2）。函式名稱以檔名
+    開頭、選得到整個檔案時放行
   - 測試檔從指令執行的資料夾往上找（tools/test/tests，或旁邊有 CMakePresets.json 的 tests），
     指令裡的 `cd <路徑>` 與 `--test-dir` 一起解析
   - 只列名稱（-N、--show-only）放行
-  - 不處理模組名稱（例如 test_lora_rx 沒有同名的檔案）：看不出要跑哪些測試
+  - 沒有對應測試檔的名稱（例如 test_lora_rx 沒有同名的檔案）放行：看不出要跑哪些測試
   - 路徑含變數或解析不了、引號不成對時判斷不了，放行
 hook 本身出錯時放行：這個檢查只是擋下已知的錯，不能因為 hook 壞了讓工作做不了。
 """
@@ -104,11 +105,12 @@ def check_filter(value, directory):
     pattern = re.compile(value)
     problems = []
     for name in named:
-        functions = files.get(name, [])
+        stem = name if name in files else "test_" + name  # lora_link -> test_lora_link.c
+        functions = files.get(stem, [])
         selected = [function for function in functions if pattern.search(function)]
         if len(selected) < len(functions):
             problems.append(
-                f"{name}.c 的測試只選得到 {len(selected)}/{len(functions)} 個。{suggestion(functions)}")
+                f"{stem}.c 的測試只選得到 {len(selected)}/{len(functions)} 個。{suggestion(functions)}")
     return problems
 
 

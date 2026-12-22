@@ -111,6 +111,13 @@ class BlockedTest(RepoCase):
     def test_powershell_command_is_checked(self):
         self.assert_blocked("ctest --preset host-test -R test_lora_link", tool="PowerShell")
 
+    # 2026-12-22 fw-code-writer 用 -R lora_link（檔名去掉 test_ 的模組名稱），一個都沒選到
+    def test_module_name_of_a_test_file_that_selects_no_test_is_blocked(self):
+        self.assert_blocked("ctest --preset host-test -R lora_link")
+
+    def test_module_name_that_selects_part_of_the_file_is_blocked(self):
+        self.assert_blocked("ctest --preset host-test -R uart")
+
     def test_message_names_the_counts_and_the_prefix_to_use(self):
         message = self.decide("ctest --preset host-test -R test_lora_link")
         self.assertIn("test_lora_link.c", message)
@@ -121,6 +128,12 @@ class BlockedTest(RepoCase):
 class AllowedTest(RepoCase):
     def test_file_name_that_selects_the_whole_file_is_allowed(self):
         self.assert_allowed("ctest --preset host-test -R test_lora_irq")
+
+    def test_module_name_that_selects_the_whole_file_is_allowed(self):
+        self.assert_allowed("ctest --preset host-test -R lora_irq")
+
+    def test_name_without_a_matching_test_file_is_allowed(self):
+        self.assert_allowed("ctest --preset host-test -R tx_done")
 
     def test_function_prefix_is_allowed(self):
         self.assert_allowed('ctest --preset host-test -R "^test_link_"')
