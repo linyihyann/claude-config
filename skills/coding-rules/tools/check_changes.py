@@ -23,6 +23,7 @@ cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppch
 手動檢查還沒 commit 的改動：在 repo 內任何目錄執行 python check_changes.py working-tree。改動的行是工作目錄
 （含已暫存與未暫存的修改）和 HEAD 的差異，加上沒有被 .gitignore 忽略的未追蹤檔案（整個檔案都算新的行）；
 這個模式讀的就是工作目錄，所以不擋工作目錄和暫存區不同的檔案。
+結束碼 0 時在 stdout 印一行結果（通過、沒有要檢查的變更、或沒有設定檔而沒檢查）；hook 模式通過時不輸出。
 
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
@@ -147,6 +148,9 @@ BLOCK_FOOTER = (
     "不要用 --no-verify 略過檢查。"
 )
 INTERNAL_ERROR_MESSAGE = "{hook}：檢查程式出錯，這次沒有檢查：{error}"
+NO_CONFIG_MESSAGE = "找不到 " + CONFIG_FILE_NAME + "，沒有檢查"
+NO_CHANGES_MESSAGE = "沒有要檢查的 .c／.h 變更"
+PASS_MESSAGE = "沒有要擋下的項目（改動的 .c／.h 共 {count} 個檔案）"
 DIFFERS_HEADERS = {
     HOOK_PRE_COMMIT: (
         "pre-commit：下面的檔案有還沒 git add 的修改。檢查讀的是工作目錄，會和要 commit 的內容不同；"
@@ -623,16 +627,24 @@ def collect_changes(hook_name, repo_root, config, hook_arguments):
     return pre_push_changes(repo_root, config, remote_name, sys.stdin.read().splitlines())
 
 
+def print_manual_result(hook_name, message):
+    """只有手動執行的 working-tree 模式印結果，讓人分得出檢查過和沒檢查；git hook 通過時不輸出。"""
+    if hook_name == MODE_WORKING_TREE:
+        print(f"{hook_name}：{message}")
+
+
 def main(argv):
     hook_name = argv[1]
     repo_root = Path((run_git(Path.cwd(), "rev-parse", "--show-toplevel") or "").strip())
     config = load_config(repo_root)
     if config is None:
+        print_manual_result(hook_name, NO_CONFIG_MESSAGE)
         return EXIT_PASS
     changes, differing_paths = collect_changes(hook_name, repo_root, config, argv[2:])
     if differing_paths:
         return report_differing_paths(hook_name, differing_paths)
     if not changes:
+        print_manual_result(hook_name, NO_CHANGES_MESSAGE)
         return EXIT_PASS
     findings = []
     for relative_path, lines in changes.items():
@@ -640,7 +652,10 @@ def main(argv):
     for warning_line in duplicate_define_lines(repo_root, config, changes, hook_name):
         print(warning_line, file=sys.stderr)
     found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, hook_name)
-    return report(hook_name, findings + found_by_cppcheck, incomplete)
+    exit_code = report(hook_name, findings + found_by_cppcheck, incomplete)
+    if exit_code == EXIT_PASS:
+        print_manual_result(hook_name, PASS_MESSAGE.format(count=len(changes)))
+    return exit_code
 
 
 if __name__ == "__main__":

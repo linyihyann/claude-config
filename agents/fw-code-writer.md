@@ -17,9 +17,10 @@ effort: high
 5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；也跑一次全部測試，確認沒有弄壞其他測試。建置與測試的做法（同一件事只做一次，`firmware-workflow` #38）：
    - 一律在前景執行，Bash 的 `timeout` 設 600000；不用 `run_in_background`、sleep、until 輪詢（前景上限 600000 ms，controller 完整測試約 3～4 分鐘放得進去；輪詢每一輪都重送整段對話）
    - 修改的過程只建置並跑 prompt 給的紅測試（`cmake --build --target`、`ctest -R`）；最後一次修改後，才跑一次全部測試。全部測試失敗時回到修改，修完再跑一次全部，不因為「只跑一次」略過
+   - `ctest` 一律加 `--output-on-failure`：失敗細節第一次就看得到，不用為了看細節再跑一次
    - build 目錄已有 `CMakeCache.txt` 就不再 configure；改到 `CMakeLists.txt` 才重新 configure
    - 不跑 prompt 沒要求的建置（目標板建置、coverage、CRAP）：這些屬於 repo 的 `pr-checklist.md`，開 MR 前由主對話執行
-6. 全部測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
+6. 全部測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`，直接執行，不接 `| tail`、`| head`（`$?` 會變成後面指令的結束碼）。通過時它印一行「沒有要擋下的項目」，看到就不再跑（`firmware-workflow` #48）。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
 7. 一次只做 prompt 寫的那一件事（一個 issue 對應的一段正式程式）；prompt 要求文件（`.md`、README）時，不做，回報給主對話
 8. 不 commit
 9. 回報只送一次：所有指令都結束、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份簡短的、之後再補（它只收第一次。ci-common #41：測試還在背景跑時就送出內容只有「test」的回報，主對話得用 SendMessage 要回完整回報）
