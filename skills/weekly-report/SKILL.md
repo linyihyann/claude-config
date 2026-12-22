@@ -127,12 +127,9 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 > ⚠️ **Hino 那一列不是整包歸第 2 列**——2026-09-04 實測，Hino repo 那週六筆 commit
 > **每一筆都是框架或 CI**，第 2 列因此整列空白。**先看 commit 在做什麼，再決定歸哪一列。**
 
-> ⚠️ **`94A010_BUS_77G` 有兩份 clone，2026-09-11 起已經分岔了**：
-> `D:\01. Project\94A010_BUS_77G` 多了 `ci/commit-msg-hook`（已推）與 `ci/commit-msg-and-release-notes`（未推），
-> `00. Mario\01. Source Code\94A010_BUS_77G` 停在 `bd0c685`。09-04 那次「五項全同」已不成立。
-> **兩份都要掃，但 `master` 上那 10 個未推送的 commit 兩邊都有，只算一次。**
-> 另外遠端 `master` 是另一條線（`ece0f7d`，CI 那五筆），不含那 10 個——比對「有沒有推送」要看
-> `git ls-remote`，不要信本機的 `origin/master`。
+> ⚠️ **`94A010_BUS_77G` 有兩份 clone，內容不同**：`D:\01. Project\94A010_BUS_77G` 與
+> `00. Mario\01. Source Code\94A010_BUS_77G`。**兩份都要掃，兩邊都有的 commit 只算一次。**
+> 比對「有沒有推送」要看 `git ls-remote`，不要信本機的 `origin/master`。
 
 > ⚠️ **`00. Mario\...\01. Cub\94A010_AIM車隼_HINO\...` 那份不要掃**——停在 `ae2d1d3`
 > （2026-08-28 首次進版控），與 `02. Hino 500 Heavy` 同 remote。
@@ -215,9 +212,7 @@ flowchart TD
 | `ci/firmware-workflow` 的 `workflow-adoption-plan.md` §三 | **3 控制器** |
 | `ci/ci-common` 的 `docs/TEAM-ROLLOUT.md` | **3 控制器** |
 
-controller 的 `docs/MQTT斷線問題分析與修正.md` §7、bootloader 的 `AB_bank更新.md` §8 與 `AB_bank_app端修改.md` §7 已在 2026-11-09 搬到 issues，清單改成連到 issue，只從 issues 讀。
-
-測試框架的待辦原本寫在 `test-framework-scaling.md`，這份檔案已不存在（2026-11-09 使用者確認），測試框架的待辦只從 `ci/firmware-workflow` 的 issues 讀。
+controller、bootloader 與測試框架的待辦只從 issues 讀（測試框架的在 `ci/firmware-workflow`）；`docs/` 裡的舊清單只連到 issue。
 `ci-standardization.md`、`refactor_plan.md` 不參考（2026-10-27 使用者指示）。
 
 **第 1 列（為昇科）與第 2 列（Hino）沒有 issues**——前者由客戶需求驅動，
@@ -325,7 +320,7 @@ xlsx 只放精簡的內容。下面這些寫在回覆裡給使用者看，不另
 > 即使程式碼住在 Cubtek_CMC 或 Hino 的 repo 裡。第 1、2 列只放那個產品自己的進度，
 > 所以它們**可以整列空白**（2026-08-28 第 1 列就是空的；2026-09-04 第 2 列是空的）。
 
-> ⚠️ **測試框架歸第 3 列，這是 2026-09-04 訂的，之前寫在第 2 列是錯的。**
+> ⚠️ **測試框架歸第 3 列。**
 > 理由跟 CI 一樣：框架的改動**同時落在 CMC 與 Hino 兩個 repo**，解決的是
 > 「改一次要不要改兩份」，不是任何單一產品的功能進度。掛在 Hino 那列會讓
 > **下次排下週的人找不到它該掛在哪**——而它的待辦（`ci/firmware-workflow` 的 issues）
