@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     把這個 repo 裡的 Claude Code 設定接到本機的 ~/.claude。
@@ -9,8 +9,9 @@
     只要 git commit / push 就同步得出去，不需要再跑一次這支腳本。
 
     settings.json 是單一檔案（檔案 symlink 在 Windows 需要管理員權限），
-    所以用複製的。改過 settings.json 之後要手動複製回 repo，或再跑一次
-    這支腳本的反向動作。
+    所以用複製的，而且只在本機還沒有這個檔時複製。本機版和 repo 版不同時
+    保留本機版、只列出不一樣的項目；要用 repo 版蓋掉才加 -OverwriteSettings。
+    repo 版是新電腦的範本，改了權限或 hook 要手動改進 repo 版。
 
     既有的目錄一律先備份成 <名稱>.bak.<時間戳> 才會被取代，不會直接刪。
 
@@ -24,7 +25,8 @@
 [CmdletBinding()]
 param(
     [string]$ClaudeHome = (Join-Path $env:USERPROFILE '.claude'),
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$OverwriteSettings
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,6 +95,55 @@ function Set-ClaudeJunction {
     }
 }
 
+# 物件的鍵排序後再比：Claude Code 改寫設定時鍵的順序會變，順序不同不算差異
+function ConvertTo-ComparableJson {
+    param($Value)
+
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        $pairs = foreach ($name in ($Value.PSObject.Properties.Name | Sort-Object)) {
+            "$(ConvertTo-Json $name):$(ConvertTo-ComparableJson $Value.$name)"
+        }
+        return '{' + ($pairs -join ',') + '}'
+    }
+
+    if ($Value -is [array]) {
+        $entries = foreach ($entry in $Value) { ConvertTo-ComparableJson $entry }
+        return '[' + ($entries -join ',') + ']'
+    }
+
+    return ConvertTo-Json -InputObject $Value -Compress
+}
+
+function Show-SettingsDifference {
+    param([string]$RepoFile, [string]$LocalFile)
+
+    try {
+        $repoSettings = Get-Content -LiteralPath $RepoFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $localSettings = Get-Content -LiteralPath $LocalFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+    catch {
+        Write-Warning "  JSON 無法解析，沒有比對項目: $($_.Exception.Message)"
+        return
+    }
+
+    $names = @($repoSettings.PSObject.Properties.Name) + @($localSettings.PSObject.Properties.Name) |
+        Sort-Object -Unique
+    $differenceCount = 0
+    foreach ($name in $names) {
+        if (-not $localSettings.PSObject.Properties[$name]) { $state = '只有 repo 版有' }
+        elseif (-not $repoSettings.PSObject.Properties[$name]) { $state = '只有本機有' }
+        elseif ((ConvertTo-ComparableJson $repoSettings.$name) -cne (ConvertTo-ComparableJson $localSettings.$name)) {
+            $state = '內容不同'
+        }
+        else { continue }
+
+        Write-Host "    ${name}：$state"
+        $differenceCount++
+    }
+
+    if ($differenceCount -eq 0) { Write-Host '    只有排版或鍵的順序不同' }
+}
+
 # --- 1. settings.json ------------------------------------------------------
 Write-Host "[1/5] settings.json"
 $srcSettings = Join-Path $RepoRoot 'settings.json'
@@ -103,12 +154,18 @@ if (Test-Path -LiteralPath $srcSettings) {
         if ($same) {
             Write-Host "  內容相同，略過"
         }
-        else {
+        elseif ($OverwriteSettings) {
             $bak = "$dstSettings.bak.$stamp"
             Write-Host "  備份: $bak" -ForegroundColor Yellow
             if (-not $DryRun) { Copy-Item -LiteralPath $dstSettings -Destination $bak }
             Write-Host "  覆蓋: $dstSettings" -ForegroundColor Green
             if (-not $DryRun) { Copy-Item -LiteralPath $srcSettings -Destination $dstSettings -Force }
+        }
+        else {
+            Write-Host "  保留本機版（和 repo 版不同）: $dstSettings" -ForegroundColor Yellow
+            Show-SettingsDifference -RepoFile $srcSettings -LocalFile $dstSettings
+            Write-Host "  看完整差異: git diff --no-index `"$dstSettings`" `"$srcSettings`""
+            Write-Host "  要用 repo 版蓋掉（會先備份）就加 -OverwriteSettings"
         }
     }
     else {

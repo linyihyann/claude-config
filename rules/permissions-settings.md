@@ -1,6 +1,6 @@
 # 權限設定：做錯收不回來的事寫成規則
 
-`~/.claude/settings.json` 是每台電腦各自一份，不會跟著這個 repo 同步。換電腦或重裝時，照這份把設定補上；要新增或拿掉權限規則時，先更新這份再改 `settings.json`。
+`~/.claude/settings.json` 是每台電腦各自一份，不會跟著這個 repo 同步。repo 的 `settings.json` 是新電腦的範本：`install.ps1` 只在本機沒有這個檔時複製，不覆蓋既有的。要新增或拿掉權限規則、hook 時，先更新這份，再改本機的 `settings.json` 和 repo 的範本；只適用某一台電腦的描述（例如 D182 是 CI runner 主機）不放進範本。
 
 ## 判斷要不要寫規則
 
