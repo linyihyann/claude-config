@@ -1,7 +1,9 @@
 {
   "permissions": {
     "deny": [
-      "Skill(engineering:debug)"
+      "Skill(engineering:debug)",
+      "Read(~/.ssh/**)",
+      "Read(//c/GitLab-Runner/config.toml*)"
     ]
   },
   "theme": "dark",
@@ -32,19 +34,64 @@
           {
             "type": "command",
             "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }
     ],
     "PreToolUse": [
       {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_review_cwd.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
             "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
-            "timeout": 10
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/skills/git-guardrails-claude-code/scripts/guard_git.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_scratch_location.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_description_put.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_bash_source_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_polling_sleep.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_ctest_filter.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
           }
         ]
       }
@@ -66,10 +113,30 @@
           {
             "type": "command",
             "command": "f=\"$HOME/.claude/hooks/remind_ci_fix.py\"; [ -f \"$f\" ] && python \"$f\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }
+    ]
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Cancelling and retrying CI jobs or pipelines on 10.10.2.6 with glab api (POST .../jobs/<id>/cancel, .../jobs/<id>/retry, .../pipelines/<id>/cancel, .../pipelines/<id>/retry) is allowed: the user authorised handling stuck jobs",
+      "Opening, updating and merging merge requests and setting merge_when_pipeline_succeeds on 10.10.2.6 with glab is allowed",
+      "Commenting on and closing GitLab issues on 10.10.2.6 with glab (glab issue note, glab issue close) is allowed when the fixing MR has been merged into a non-default branch such as AB_Bank or LoRa_Collision, since GitLab does not auto-close those issues"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Changing files or services under C:\\GitLab-Runner (config.toml, the runner service, scheduled task) without the user asking in this session"
+    ],
+    "environment": [
+      "$defaults",
+      "Source control: the internal GitLab at 10.10.2.6 (git over SSH, glab API over HTTPS) and every project on it are the user's own trusted repositories",
+      "Trusted local folders: D:\\claude-config (the user's Claude config repo, junctioned into ~/.claude), D:\\handoff, D:\\references, D:\\01. Project"
     ]
   }
 }

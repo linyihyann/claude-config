@@ -1,6 +1,6 @@
 # 權限設定：做錯收不回來的事寫成規則
 
-`~/.claude/settings.json` 是每台電腦各自一份，不會跟著這個 repo 同步。換電腦或重裝時，照這份把設定補上；要新增或拿掉權限規則時，先更新這份再改 `settings.json`。
+`~/.claude/settings.json` 是每台電腦各自一份，不會跟著這個 repo 同步。repo 的 `settings.json` 是新電腦的範本：`install.ps1` 只在本機沒有這個檔時複製，不覆蓋既有的。要新增或拿掉權限規則、hook 時，先更新這份，再改本機的 `settings.json` 和 repo 的範本；只適用某一台電腦的描述（例如 D182 是 CI runner 主機）不放進範本。
 
 ## 判斷要不要寫規則
 
@@ -27,7 +27,7 @@
 - `PreToolUse` hook `hooks/check_bash_source_edit.py`（matcher `Bash|PowerShell`）：`fw-code-writer`、`fw-test-writer`、`fw-mutant-writer`、`fw-reviewer` 的指令用 `sed -i`、`perl -i`、`>`／`>>`、`tee`、PowerShell 的 `Set-Content`／`Add-Content`／`Out-File`／`Tee-Object`／`[IO.File]::Write*` 寫 `.c`／`.h` 時擋下（結束碼 2），訊息要求改用 Edit／Write；目標在 scratchpad 底下、主對話與其他 subagent 放行，hook 本身出錯也放行。只涵蓋這些寫法：在 python、awk 的指令裡自己寫檔的情況無法逐一列舉，由審查看 diff。原因：`require_coding_rules.py` 只在 Edit／Write 之前檢查有沒有載入規則，`coding-rules-skill.md` 規定改 `.c`／`.h` 一律用 Edit／Write，但 Bash 改檔會繞過檢查，規則文字擋不住（使用者 2026-12-17 決定擴充）
 - `PreToolUse` hook `hooks/check_polling_sleep.py`（matcher `Bash|PowerShell`）：`fw-code-writer`、`fw-test-writer`、`fw-mutant-writer` 的指令裡，命令位置（`&&`、`||`、`;`、`|`、換行切開的片段，去掉開頭的 `do`、`then` 之後）第一個字是 `sleep`、`Start-Sleep`、`until` 時擋下（結束碼 2），訊息說明改成前景執行，被系統轉到背景時等完成通知。主對話與其他 subagent 放行；grep、echo 的參數裡的 sleep 不擋，`python -c` 裡的 `time.sleep` 不在範圍；hook 本身出錯時放行。原因：三份定義檔都規定不用 sleep、until 輪詢，`fw-mutant-writer` 在 controller !138 仍用 sleep 等背景工作 3 次（2026-12-18 記錄為 `skipped-step`，方案強度 rule，記錄時寫明同一階段再發生就升級），規則文字擋不住忘了執行（`errors-once.md`；使用者 2026-12-19 同意加入）
 - `PreToolUse` hook `hooks/check_ctest_filter.py`（matcher `Bash|PowerShell`）：主對話與所有 subagent 的 `ctest -R`／`--tests-regex` 帶測試檔名或檔名去掉 `test_` 的模組名稱（`lora_link` 對 `test_lora_link.c`，2026-12-22 `fw-code-writer` 這樣寫，只比對完整檔名時沒擋到）、而且選不到那個檔案的全部測試函式時擋下（結束碼 2），訊息寫出選得到幾個與該用的函式名稱開頭。CTest 以函式名稱登記測試，函式名稱以檔名開頭的檔案照常放行；`-N` 只列名稱時放行；路徑含變數、引號不成對時放行，hook 本身出錯也放行。擋不到沒有對應測試檔的名稱（例如 basestation 2026-12-20 的 `-R test_lora_rx` 比對到 `test_uart` 的測試），那一類仍靠定義檔與教訓的文字。原因：拿檔名去篩出現 3 次（2026-12-15、2026-12-21、2026-12-22），前兩次的方案是規則與清單文字，照 `errors-once.md` 升級成 hook（使用者 2026-12-22 同意加入）
-- 上面 matcher 是 `Bash|PowerShell` 的 6 支 `PreToolUse` hook（`guard_git.py`〔`git-guardrails-claude-code`〕、`check_scratch_location.py`、`check_description_put.py`、`check_bash_source_edit.py`、`check_polling_sleep.py`、`check_ctest_filter.py`），`timeout` 都設 30 秒（使用者 2026-12-22 決定；沒有規格可依）。原因：hook 逾時只會取消檢查，指令照常執行。原本設 10 秒，到 2026-12-22 為止對話紀錄裡有 825 次 hook 逾時（含其他 hook；其中 `guard_git.py` 148 次、`check_description_put.py` 48 次）；當天量到 D182 上 PowerShell 執行 `python -c pass` 要 1.5～2.1 秒，Git Bash 跑一支 hook（bash 加 python）要 4.8～5.8 秒，而每個指令要同時跑 6 支
+- 每支 hook 的 `timeout` 至少 30 秒（`check_after_edit.py` 是 90 秒；使用者 2026-12-22 決定，30 秒沒有規格可依）。原因：hook 逾時只會取消檢查或提醒，指令照常執行。原本多數設 10 秒，到 2026-12-22 為止對話紀錄裡有 825 次 hook 逾時（其中 `guard_git.py` 148 次、`check_description_put.py` 48 次）；當天量到 D182 上 PowerShell 執行 `python -c pass` 要 1.5～2.1 秒，Git Bash 跑一支 hook（bash 加 python）要 4.8～5.8 秒，而每個 Bash／PowerShell 指令要同時跑 6 支。先只改那 6 支，同一天 `require_coding_rules.py`、`check_review_cwd.py` 又在 10 秒逾時，才把其餘的一起改
 - `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
 
 ## 不適用的做法

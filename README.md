@@ -5,7 +5,7 @@ Claude Code 的個人設定（skills、所有專案共用的規則、專案 memo
 ## 內容
 
 ```
-settings.json          →  ~/.claude/settings.json          （複製）
+settings.json          →  ~/.claude/settings.json          （本機沒有時才複製）
 skills/                →  ~/.claude/skills/                （junction）
 rules/                 →  ~/.claude/rules/                 （junction）
 hooks/                 →  ~/.claude/hooks/                 （junction）
@@ -47,7 +47,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
       {
         "type": "command",
         "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
-        "timeout": 10
+        "timeout": 30
       }
     ]
   }
@@ -75,7 +75,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
     {
       "type": "command",
       "command": "f=\"$HOME/.claude/hooks/remind_ci_fix.py\"; [ -f \"$f\" ] && python \"$f\"",
-      "timeout": 10
+      "timeout": 30
     }
   ]
 }
@@ -102,7 +102,7 @@ git config core.hooksPath ~/.claude/skills/coding-rules/githooks
       {
         "type": "command",
         "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
-        "timeout": 10
+        "timeout": 30
       }
     ]
   }
@@ -168,11 +168,23 @@ git pull
 pull 完新的 skill、rule 和 memory 立刻生效。唯一的例外是**新專案第一次出現 memory**
 時，另一台需要再跑一次 `install.ps1` 幫那個新 slug 建 junction。
 
-`settings.json` 是複製不是連結，改過之後要手動複製回 repo：
+`settings.json` 是複製不是連結，每台電腦各自一份。repo 的 `settings.json` 是新電腦的範本，
+`install.ps1` 這一步照下圖處理，不會蓋掉本機已有的設定：
 
-```powershell
-Copy-Item "$env:USERPROFILE\.claude\settings.json" D:\claude-config\settings.json
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#c7d9f0', 'primaryTextColor': '#111827', 'primaryBorderColor': '#4b6a96', 'lineColor': '#2563eb', 'textColor': '#111827', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart TD
+    A{本機有 settings.json？} -->|沒有| B[複製 repo 版]
+    A -->|有| C{和 repo 版相同？}
+    C -->|相同| D[略過]
+    C -->|不同| E{加了 -OverwriteSettings？}
+    E -->|沒有| F[保留本機版，列出不一樣的項目]
+    E -->|有| G[備份本機版後覆蓋]
 ```
+
+例如 repo 版多了一支 hook 時，重跑 `install.ps1` 只會列出 `hooks：內容不同`，要自己比對後加進本機的檔。
+反過來，改了權限或 hook 也要手動改進 repo 版（規則見 `rules/permissions-settings.md`）。不要把整個本機檔複製回 repo：
+裡面有只適用那一台的描述。
 
 ## 已經裝過的機器：補上 rules
 
@@ -184,8 +196,7 @@ Rename-Item "$env:USERPROFILE\.claude\CLAUDE.md" "CLAUDE.md.bak"
 New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\rules" -Target D:\claude-config\rules
 ```
 
-不要為了這件事重跑整支 `install.ps1`：它會用 repo 的 `settings.json` 覆蓋本機的檔案，
-本機才有的設定（例如 hook）會不見，只留在 `.bak` 備份裡。
+重跑整支 `install.ps1` 也可以：它不會覆蓋本機已有的 `settings.json`。
 
 ## 兩個不在 repo 裡的檔案
 
