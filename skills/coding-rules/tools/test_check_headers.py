@@ -461,6 +461,51 @@ class SelectionTest(CliTestCase):
         self.assertEqual(EXIT_FOUND, result.returncode)
 
 
+class ConstantUserTest(CliTestCase):
+    HEADER = "#ifndef A_H\n#define A_H\n#define LIMIT_LEN 8\n#endif\n"
+    TOO_FEW = "CHECK fw/a.h:3: 常數只有 {count} 個 .c 使用: LIMIT_LEN"
+
+    def checked_lines(self, **sources):
+        self.write("fw/a.h", self.HEADER)
+        for name, body in sources.items():
+            self.write(f"fw/{name}.c", body)
+        self.commit()
+        return [line for line in self.check().stdout.splitlines() if line.startswith("CHECK ")]
+
+    def test_constant_used_by_one_source_is_check(self):
+        lines = self.checked_lines(one="int f(void) { return LIMIT_LEN; }\n")
+        self.assertEqual([self.TOO_FEW.format(count=1)], lines)
+
+    def test_constant_used_by_no_source_is_check(self):
+        self.assertEqual([self.TOO_FEW.format(count=0)], self.checked_lines())
+
+    def test_constant_used_by_two_sources_is_not_listed(self):
+        lines = self.checked_lines(one="int f(void) { return LIMIT_LEN; }\n",
+                                   two="int g(void) { return LIMIT_LEN; }\n")
+        self.assertEqual([], lines)
+
+    def test_name_in_a_comment_is_not_a_use(self):
+        lines = self.checked_lines(one="int f(void) { return LIMIT_LEN; }\n",
+                                   two="/* LIMIT_LEN */\nint g(void) { return 8; }\n")
+        self.assertEqual([self.TOO_FEW.format(count=1)], lines)
+
+    def test_longer_name_is_not_a_use(self):
+        lines = self.checked_lines(one="int f(void) { return LIMIT_LEN; }\n",
+                                   two="int g(void) { return LIMIT_LEN_MAX; }\n")
+        self.assertEqual([self.TOO_FEW.format(count=1)], lines)
+
+    def test_source_in_a_test_dir_is_not_counted(self):
+        self.write("fw/test/t.c", "int h(void) { return LIMIT_LEN; }\n")
+        lines = self.checked_lines(one="int f(void) { return LIMIT_LEN; }\n")
+        self.assertEqual([self.TOO_FEW.format(count=1)], lines)
+
+    def test_constant_building_another_constant_is_not_listed(self):
+        self.HEADER = "#ifndef A_H\n#define A_H\n#define LIMIT_LEN 8\n#define FULL_LEN (LIMIT_LEN + 2)\n#endif\n"
+        lines = self.checked_lines(one="int f(void) { return FULL_LEN; }\n",
+                                   two="int g(void) { return FULL_LEN; }\n")
+        self.assertEqual([], lines)
+
+
 class ExitCodeTest(CliTestCase):
     def test_no_findings_exits_zero(self):
         self.write("fw/new.h", CLEAN_HEADER)
@@ -472,6 +517,8 @@ class ExitCodeTest(CliTestCase):
     def test_info_only_exits_zero_and_is_not_counted(self):
         self.write("fw/consts.h",
                    "#ifndef CONSTS_H\n#define CONSTS_H\n#define LIMIT_A 1\n#define LIMIT_B 2\n#endif\n")
+        for name in ("one", "two"):
+            self.write(f"fw/{name}.c", f"int {name}(void) {{ return LIMIT_A + LIMIT_B; }}\n")
         self.commit()
         result = self.check()
         self.assertEqual([INFO_CONSTANT_HEADER, SUMMARY_NO_FINDINGS], result.stdout.splitlines())
