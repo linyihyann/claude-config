@@ -106,5 +106,6 @@ Tell the user the setup is complete and which engineering skills will now read f
 
 ## Firmware repos
 
-- `10.10.2.6` is the team's self-hosted GitLab (14.6.1-ee); a remote on that host means GitLab. Read `D:\claude-config\references\glab.md` before the first `glab` call: `ci/ci-common` answers some `glab` subcommands with 404 and needs `glab api projects/130/...` instead. When a `glab issue` or `glab label` subcommand fails that way, write its working `glab api` form into that repo's `docs/agents/issue-tracker.md`.
-- Commit the `## Agent skills` block and the docs files on a feature branch and open an MR, as `D:\claude-config\rules\auto-commit-push-mr.md` describes.
+- `10.10.2.6` is the team's self-hosted GitLab (14.6.1-ee); a remote on that host means GitLab. Read `D:\claude-config\references\glab.md` before the first `glab` call: `ci/ci-common` answers some `glab` subcommands with 404 and needs `glab api projects/130/...` instead. When a `glab issue` or `glab label` subcommand fails that way, write its working `glab api` form into that repo's issue tracker file.
+- Where the issue tracker file goes: `ci/ci-common` and `ci/firmware-workflow` keep `docs/agents/issue-tracker.md` in the repo. The basestation, bootloader and controller repos exclude `docs/agents/`, so write `D:\claude-config\repos\<main repo folder name>\issue-tracker.md` instead and point the `## Agent skills` block at that path (`D:\claude-config\rules\auto-commit-push-mr.md`).
+- Commit the files that live in the repo on a feature branch and open an MR, as `D:\claude-config\rules\auto-commit-push-mr.md` describes.

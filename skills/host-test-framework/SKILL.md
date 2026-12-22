@@ -224,7 +224,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
      （擴大 `kills` 或縮小 mutant）；`kills` 全部失敗而且至少一個是逾時＝TIMEOUT（算符合，結論分開寫）
    - COLLATERAL 的 log（ci-common 3.10.0 起）在每個多殺的測試後面寫它是失敗還是逾時、跑了幾秒：
      `also killed test_fail (failed, 0.037s), test_slow (timed out, 12.053s)`。`failed` 是 mutant 真的影響到那個測試；
-     `timed out` 也可能是機器忙碌讓測試變慢，先在本機用 `--filter` 重跑再判斷（評估文件〈15〉）
+     `timed out` 也可能是機器忙碌讓測試變慢，先重跑一次再判斷（評估文件〈15〉）
    - ci-common 4.0.1 起，`kills` 以外的測試**只有逾時、沒有失敗**時不算 COLLATERAL：結論印 `killed`，
      後面寫 `not judged, timed out outside kills: test_slow (9.680s)`，算符合目錄，總結另外計數。
      原因：controller pipeline 1116 的 `csq-timeout-resend`、`rx-buf2-restart` 因 runner 忙碌讓 `test_session_day`
@@ -233,11 +233,10 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
 5. 在 repo 根目錄確認：
 
    ```
-   python tools/test/engine/mutate.py --filter <id>    這個 mutant 會讓 kills 的測試失敗
-   python tools/test/engine/mutate.py --coverage      每個測試都有 mutant
+   python tools/test/engine/mutate.py --coverage      每個 mutant 的 find 剛好對到一處、每個測試都有 mutant
    ```
 
-   全部 mutant 跑一次時不加 `--filter`（時間見下面「完整執行」）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
+   mutant 不在本機跑：`SURVIVED`、`COLLATERAL`、`TIMEOUT` 由排程的 `test:mutation` 判定（`coding-rules` skill）。每個測試的逾時是「最慢的正常測試 × 1.25 ＋ 4 秒」
    （PIT 的預設值，〈8〉）；ci-common v3.7.0 和更早的 `mutate.py` 要給 `--job-timeout`，v3.7.1 起已拿掉。
 
 ### 改了程式之後要跑哪些 mutant
@@ -247,15 +246,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
 
 - **每次改程式**：`mutate.py --coverage`（CMake 版 `tools/test/engine/mutate.py`，Makefile 版 `tools/test/mutate.py`）。
   兩版都會檢查每個 mutant 的 `find` 在 `file` 裡剛好出現一次（CRLF 換成 LF 後算）、每個測試都有 mutant，不跑 mutant，幾秒完成
-- **只跑幾個 mutant**：
-  - Makefile 版：`--file <git diff --name-only 印出的路徑>`（可以重複給），或 `--filter <id 的一部分>`。
-    2026-11-02 controller 的 bank.c 5 個，1 分 23 秒
-  - CMake 版（ci-common v3.7.1）：**沒有 `--file`**，只能用 `--filter <id 的一部分>` 選 id。每次執行都會先編譯、
-    跑一次沒改過的程式，要選的 id 分好幾組時不一定比完整執行快。2026-11-02 決定不把 `--file` 加進引擎：bootloader
-    128 個 mutant 有 83 個在 bank.c，只跑改到的檔案省得不多，引擎又要先改 ci-common 再複製到各專案
-- **完整執行**：不加選項（2026-11-02 本機量到：controller 122 個 `--jobs 4` 9 分 22 秒，bootloader 128 個約 36 分鐘）。
-  依據：Makefile 版 `mutate.py`（controller）開頭的說明寫，完整執行要放在排程的 pipeline 或特意安排的本機執行，不放在 git hook
-- `--kills-only` 更快，但看不到 COLLATERAL（第七節第 8 點），只在同一個函式反覆修改時用，不能當作這次改動的結論
+- **跑 mutant**（幾個或全部）：只在排程的 pipeline 跑，不在本機跑（使用者 2026-11-26 決定，mutation 不占開發時間）
 
 ---
 

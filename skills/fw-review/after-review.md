@@ -55,7 +55,7 @@ MR 描述的「改動說明」「Evidence」「Merge Danger」照 `pr` skill 的
 2. 依範本填入這次的結果。補審時保留原本的項目，更新「審查到的 commit」，在「補審紀錄」加一列
 3. 寫進 MR：
    - 還沒有 MR：用 `open-mr` skill 的 `open_mr.py check`、`create` 開 MR（`create` 會自己 push，上面第 1 步的確認改看它印出的「審查 SHA」那一項），第 5 步找到的每個 issue，在「改動說明」寫一行 `Closes #N`
-   - 已經有 MR：只替換描述裡 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 之間的內容，其他內容保留
+   - 已經有 MR：讀回現有的描述存成檔案，只換掉 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 之間的內容，再用 `tools/put_description.py` 整份寫回（指令見 `references/glab.md` 的「改 issue／MR 的內文」）
 4. 寫完讀回 MR，確認紀錄的 SHA 和 MR 最新的 commit 一致，把 MR 網址給使用者
 
 使用者執行 `/fw-review` 時，開 MR、改 MR 描述前先把要寫的內容給使用者看過，同意後再執行；自動執行時不用先問。

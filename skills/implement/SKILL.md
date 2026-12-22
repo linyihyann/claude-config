@@ -12,7 +12,7 @@ Follow `D:\claude-config\rules\dev-workflow.md` steps 5–8: tests go to `fw-tes
 
 Build the firmware regularly, run the affected host tests regularly, and run the tests `coding-rules` lists for a finished change once at the end.
 
-Before opening the MR, dispatch `fw-reviewer` on the branch and send its must-fix items back to the original writer subagent. Commit and open the MR when `D:\claude-config\rules\auto-commit-push-mr.md` "PR 的時機" holds, on a feature branch (create one first when on the default or a protected branch).
+Commit on a feature branch (create one first when on the default or a protected branch), then dispatch `fw-reviewer` on it and send its must-fix items to a new `fw-test-writer` (missing test, red first) or a new `fw-code-writer`. Push and open the MR when `D:\claude-config\rules\auto-commit-push-mr.md` "PR 的時機" holds.
 
 When opening the MR, write `Closes #<number>` in its description for each ticket the branch completes.
 
