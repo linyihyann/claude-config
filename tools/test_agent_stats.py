@@ -123,13 +123,51 @@ class ParseRunTest(unittest.TestCase):
 
 
 class CollectTest(unittest.TestCase):
-    def write_run(self, root, agent, entries):
-        folder = os.path.join(root, "project", "session", "subagents")
-        os.makedirs(folder)
-        with open(os.path.join(folder, "agent-a.meta.json"), "w", encoding="utf-8") as handle:
+    def write_run(self, root, agent, entries, session="session", name="agent-a"):
+        folder = os.path.join(root, "project", session, "subagents")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, name + ".meta.json"), "w", encoding="utf-8") as handle:
             json.dump({"agentType": agent}, handle)
-        with open(os.path.join(folder, "agent-a.jsonl"), "w", encoding="utf-8") as handle:
+        with open(os.path.join(folder, name + ".jsonl"), "w", encoding="utf-8") as handle:
             handle.write("\n".join(json.dumps(e) for e in entries) + "\n")
+
+    def one_turn_run(self):
+        return [
+            user_prompt("go", "2026-12-08T00:00:00Z"),
+            assistant("m1", 100, [], "2026-12-08T00:01:00Z"),
+        ]
+
+    def two_turn_run(self):
+        return self.one_turn_run() + [assistant("m2", 250, [], "2026-12-08T00:02:00Z")]
+
+    # 以下依據 firmware-workflow #48: 接續對話時同一份執行紀錄會複製到另一個 session 資料夾，只算一次
+    def test_same_file_name_in_two_sessions_is_counted_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.write_run(root, "fw-code-writer", self.one_turn_run(), session="session-a")
+            self.write_run(root, "fw-code-writer", self.one_turn_run(), session="session-b")
+            runs = agent_stats.collect(root, "fw-code-writer", "2026-12-08")
+        self.assertEqual(len(runs), 1)
+
+    def test_larger_copy_is_kept_when_its_session_sorts_first(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.write_run(root, "fw-code-writer", self.two_turn_run(), session="session-a")
+            self.write_run(root, "fw-code-writer", self.one_turn_run(), session="session-b")
+            runs = agent_stats.collect(root, "fw-code-writer", "2026-12-08")
+        self.assertEqual([(run["turns"], run["cache_read"]) for run in runs], [(2, 350)])
+
+    def test_larger_copy_is_kept_when_its_session_sorts_last(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.write_run(root, "fw-code-writer", self.one_turn_run(), session="session-a")
+            self.write_run(root, "fw-code-writer", self.two_turn_run(), session="session-b")
+            runs = agent_stats.collect(root, "fw-code-writer", "2026-12-08")
+        self.assertEqual([(run["turns"], run["cache_read"]) for run in runs], [(2, 350)])
+
+    def test_different_file_names_are_each_counted(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.write_run(root, "fw-code-writer", self.one_turn_run(), session="session-a", name="agent-a")
+            self.write_run(root, "fw-code-writer", self.two_turn_run(), session="session-b", name="agent-b")
+            runs = agent_stats.collect(root, "fw-code-writer", "2026-12-08")
+        self.assertEqual(sorted(run["turns"] for run in runs), [1, 2])
 
     # 依據 firmware-workflow #47: --since 比對的起始時間只看 user 或 assistant 的紀錄
     def test_attachment_dated_before_since_keeps_run_started_after_since(self):

@@ -90,7 +90,8 @@ def count_tool_use(run, reads, block):
 
 
 def collect(root, agent, since):
-    runs = []
+    # 同一份執行紀錄可能複製在多個 session 資料夾（檔名相同），只算檔案最大的那一份
+    copies = {}
     for meta in glob.glob(os.path.join(root, "**", "subagents", "*.meta.json"), recursive=True):
         try:
             with open(meta, encoding="utf-8") as handle:
@@ -101,9 +102,10 @@ def collect(root, agent, since):
         jsonl = meta[: -len(".meta.json")] + ".jsonl"
         if not os.path.exists(jsonl):
             continue
-        run = parse_run(jsonl)
-        if run["start"][:10] >= since:
-            runs.append(run)
+        name = os.path.basename(jsonl)
+        if name not in copies or os.path.getsize(jsonl) > os.path.getsize(copies[name]):
+            copies[name] = jsonl
+    runs = [run for run in map(parse_run, copies.values()) if run["start"][:10] >= since]
     return sorted(runs, key=lambda r: r["start"])
 
 
