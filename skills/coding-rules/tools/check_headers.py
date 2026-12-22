@@ -30,6 +30,7 @@ GUARD_DIRECTIVE_COUNT = 2
 GUARD_MISSING_LINE = 1
 MAX_COMMENT_LINES = 6
 MODULE_COMMENT_MIN_LINES = 2
+MIN_CONSTANT_USERS = 2
 EXTERN_C_HEAD = 'extern "C"'
 CONDITIONAL_OPENERS = ("if", "ifdef", "ifndef")
 SEVERITY_FAIL = "FAIL"
@@ -442,6 +443,34 @@ def header_findings(relative_path, text):
     return lines
 
 
+def source_users(repo_root, name, config):
+    """HEAD 上程式碼（不含註解）用到 name 的 .c，不算 test_dirs。"""
+    output = check_changes.run_git(repo_root, "grep", "-l", "-w", "-z", "-e", name, "HEAD", "--", "*.c")
+    paths = [entry.split(":", 1)[1] for entry in (output or "").split("\0") if entry]
+    test_dirs = config.get("test_dirs", [])
+    used_word = re.compile(rf"\b{re.escape(name)}\b")
+    return [path for path in paths
+            if not any(fnmatch.fnmatchcase(path, pattern) for pattern in test_dirs)
+            and used_word.search(strip_comments(check_changes.run_git(repo_root, "show", f"HEAD:{path}") or ""))]
+
+
+def constant_user_lines(repo_root, relative_path, text, config):
+    """常數標頭裡，使用的 .c 少於兩個的常數；同一標頭裡用來組成其他常數的不列。"""
+    cleaned = strip_comments(text.replace("\r\n", "\n"))
+    directives, _ = extract_directives(cleaned)
+    defines, _ = classify_directives(directives, has_include_guard(directives))
+    bodies = [directive.rest for directive in directives if directive.keyword == "define"]
+    lines = []
+    for line, name in defines:
+        used_word = re.compile(rf"\b{re.escape(name)}\b")
+        if sum(1 for body in bodies if used_word.search(body)) > 1:
+            continue
+        count = len(source_users(repo_root, name, config))
+        if count < MIN_CONSTANT_USERS:
+            lines.append(f"{SEVERITY_CHECK} {relative_path}:{line}: 常數只有 {count} 個 .c 使用: {name}")
+    return lines
+
+
 def is_header_to_check(relative_path, config):
     if not relative_path.lower().endswith(HEADER_EXTENSION):
         return False
@@ -481,7 +510,10 @@ def collect_findings(repo_root, base):
         text = check_changes.run_git(repo_root, "show", f"HEAD:{path}")
         if text is None:
             raise CheckError(f"讀不到 HEAD:{path}")
-        lines.extend(header_findings(path, text))
+        findings = header_findings(path, text)
+        lines.extend(findings)
+        if CONSTANT_HEADER_INFO.format(path=path) in findings:
+            lines.extend(constant_user_lines(repo_root, path, text, config))
     return paths, lines
 
 
