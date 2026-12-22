@@ -47,7 +47,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
       {
         "type": "command",
         "command": "f=\"$HOME/.claude/skills/coding-rules/hooks/require_coding_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
-        "timeout": 10
+        "timeout": 30
       }
     ]
   }
@@ -75,7 +75,7 @@ references/            不常駐的參考檔，規則裡寫明什麼時候讀（
     {
       "type": "command",
       "command": "f=\"$HOME/.claude/hooks/remind_ci_fix.py\"; [ -f \"$f\" ] && python \"$f\"",
-      "timeout": 10
+      "timeout": 30
     }
   ]
 }
@@ -102,7 +102,7 @@ git config core.hooksPath ~/.claude/skills/coding-rules/githooks
       {
         "type": "command",
         "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
-        "timeout": 10
+        "timeout": 30
       }
     ]
   }
