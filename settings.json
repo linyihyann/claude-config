@@ -92,6 +92,11 @@
             "type": "command",
             "command": "f=\"$HOME/.claude/hooks/check_ctest_filter.py\"; [ -f \"$f\" ] && python \"$f\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_local_mutate.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
           }
         ]
       }
