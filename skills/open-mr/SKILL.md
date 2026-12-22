@@ -37,5 +37,5 @@ WARN 與 INFO 不擋開 MR，但要讀、寫進回覆。FAIL 修好再跑，不�
 - 看不出測試有沒有真的通過、輸出是不是真的貼自這次執行：對照 subagent 回報的實際輸出（`auto-commit-push-mr.md`）
 - 「沒有審到的部分」有要在硬體上確認的驗收條件時，通過後也不合併：腳本看不出來，由主對話判斷
 - 開 MR 前查記憶有沒有要寫進這個 repo 下一個 MR 的事項：腳本只在沒有 `Closes #N` 時提醒
-- 已經有 MR 的分支：`create` 會在開 MR 時失敗（分支已 push）；改用 `check` 確認，再用 `glab api` 只替換描述裡 `fw-review` 標記之間的內容（`fw-review/after-review.md` 第 8 步）
+- 已經有 MR 的分支：`create` 會在開 MR 時失敗（分支已 push）；改用 `check` 確認，再照 `fw-review/after-review.md` 第 8 步更新描述
 - `git fetch origin <目標分支>` 會更新 `origin/<目標分支>`，是腳本唯一改到本機 git 的地方（`check` 也會做，用來比對 commit 範圍）

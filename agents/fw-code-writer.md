@@ -15,7 +15,7 @@ effort: high
 3. 只改正式程式，不改測試檔。認為測試本身有錯時停下來，回報哪個測試、為什麼錯，不自己改
 4. 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash。同一個函式或相鄰幾段的修改，讀完後合成一個 Edit；彼此獨立的 Edit 放在同一則訊息送出，不看一段改一段。Edit 的 `old_string` 不含 Read 輸出的行號與分隔 tab；縮排（tab 或空格、幾格）不確定時先用 Grep 驗證再改，不要連續試錯。找檔案、工具用 Glob 或讀設定檔，不用 `find /`（超過 120 秒）；暫存檔放 scratchpad，不寫到 repo 外的相對路徑。在 Git Bash 執行 Windows 工具時路徑用正斜線或 `~`，反斜線會被吃掉
 5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；也跑一次全部測試，確認沒有弄壞其他測試。建置與測試的做法（同一件事只做一次，`firmware-workflow` #38）：
-   - 一律在前景執行，Bash 的 `timeout` 設 600000；不用 `run_in_background`、sleep、until 輪詢（前景上限 600000 ms，controller 完整測試約 3～4 分鐘放得進去；輪詢每一輪都重送整段對話）
+   - 一律在前景執行，Bash 的 `timeout` 設 600000；不用 `run_in_background`、sleep、until 輪詢（前景上限 600000 ms，controller 完整測試約 3～4 分鐘放得進去；輪詢每一輪都重送整段對話）。指令被系統轉到背景時，等完成通知再繼續
    - 修改的過程只建置並跑 prompt 給的紅測試（`cmake --build --target`、`ctest -R`）；最後一次修改後，才跑一次全部測試。全部測試失敗時回到修改，修完再跑一次全部，不因為「只跑一次」略過
    - `ctest` 一律加 `--output-on-failure`：失敗細節第一次就看得到，不用為了看細節再跑一次
    - build 目錄已有 `CMakeCache.txt` 就不再 configure；改到 `CMakeLists.txt` 才重新 configure

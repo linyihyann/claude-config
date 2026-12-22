@@ -240,11 +240,11 @@ python <skill>/scripts/release_notes.py <project> --version 94.22.186.0b1 --chec
 
 ### The GitLab Release page
 
-`louis/ci-common` → `templates/release.yml`. A project opts in with an include,
+`ci/ci-common` → `templates/release.yml`. A project opts in with an include,
 a `release` stage, and `extends: .release:gitlab`. It runs only on tag pushes
 and POSTs the tag message to the Releases API.
 
-Two things it must not be "cleaned up" into:
+Three things it must not be "cleaned up" into:
 
 - It uses `$GITLAB_API` (`http://127.0.0.1:8088/api/v4`), never
   `$CI_API_V4_URL` — D182 cannot resolve `rdgitlab.com`, and the failure

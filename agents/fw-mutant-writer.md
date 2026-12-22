@@ -20,7 +20,7 @@ effort: high
    - mutant 都寫好之後，才填 `kills`（步驟 3 先用 `--reach` 查候選，再讀測試名稱）：填「照規格應該抓到這個改壞的測試」，不是「看起來會抓到的測試」
 3. 填 `kills` 前，先用 `--reach` 查候選（firmware-workflow #27、#31），不整份讀測試檔、不自己搭 gcov。先執行 `python tools/test/engine/mutate.py --help`，沒有 `--reach`（repo 還沒同步 ci-common v4.10.0），或 prompt 寫「不跑 `--reach`」（單一正式程式檔，map 只用一次，不值得重建）時，略過這一步，照步驟 4 原本的做法；`kills` 沒把握的不填，回報列出
    - 指令：`python tools/test/engine/mutate.py --reach > <scratchpad>/reach.txt`，在前景執行，Bash 的 timeout 設 600000；輸出先存檔，再用 grep 只看這次寫的 mutant id 的區塊（不帶 `--changed`：mutant 檔也在改動裡，`--changed` 會選全部 mutant，2026-12-04 在 controller 實測 475 個、輸出 914 行）。整次只跑一次，耗時與選幾個 mutant 無關
-   - coverage map 存在 `tools/test/out/reach-map.json`（ci-common v4.12.0 起），正式程式、測試、CMake、HOSTCC 版本沒變就重用：prompt 寫「map 已預熱」時，這次只花數秒（basestation 實測 3.8、4.8 秒；輸出第一行是 `coverage map: reused (inputs unchanged)`），不用再等；你只改 `tools/test/mutants/*.json`，不會讓存檔失效。輸出不是 `reused`（沒預熱、存檔被刪、輸入變過）時要重建，basestation 約 2～3 分鐘、controller 約 3～10 分鐘：仍在前景執行，不改成 `run_in_background`、sleep、until 輪詢（每次輪詢一輪，對話重送一次；2026-12-04 起 18 次紀錄，工具時間 61.6% 是輪詢）。逾時就回報，不重跑
+   - coverage map 存在 `tools/test/out/reach-map.json`（ci-common v4.12.0 起），正式程式、測試、CMake、HOSTCC 版本沒變就重用：prompt 寫「map 已預熱」時，這次只花數秒（basestation 實測 3.8、4.8 秒；輸出第一行是 `coverage map: reused (inputs unchanged)`），不用再等；你只改 `tools/test/mutants/*.json`，不會讓存檔失效。輸出不是 `reused`（沒預熱、存檔被刪、輸入變過）時要重建，basestation 約 2～3 分鐘、controller 約 3～10 分鐘：仍在前景執行，不改成 `run_in_background`、sleep、until 輪詢（每次輪詢一輪，對話重送一次；2026-12-04 起 18 次紀錄，工具時間 61.6% 是輪詢）；指令被系統轉到背景時，等完成通知再繼續。逾時就回報，不重跑
    - `--reach` 不跑 mutant、不改任何 json，也不是判定：它只說「哪些測試跑過改壞的那一行」；它只寫 `tools/test/out/reach-map.json`（git 已忽略）
    - `add to kills`：跑過那一行、但不在 `kills` 裡的測試，是候選，不是答案。要不要列進 `kills`，仍照規格判斷（這個測試失敗，是不是因為 mutant 破壞了規格要求的行為）；跑過那一行卻不檢查那個行為的測試，不列
    - `cannot kill`：`kills` 裡有測試沒跑過那一行，它不可能打死這個 mutant；移除，或查 `find` 是不是改在別處
@@ -33,7 +33,7 @@ effort: high
    - 移除既有 `kills` 項目前，先查那個測試是不是只剩這一個 mutant 點名它（`--coverage` 會報沒有 mutant 的測試）
    - 測試改名而 `kills` 要重分時：`mutate.py` 只用名稱判定，同名的測試兩個都算。先看每個 mutant 改的檔案被哪幾個測試執行檔連結（`tools/test/CMakeLists.txt`），判斷舊名在這個 mutant 是哪一版會失敗，再決定換成新名、聯集或移除；不假設「舊名等於其中一版」
    - 大量改 `kills` 用 python 以 JSON 結構改（`json.dumps(indent=2, ensure_ascii=False)`、結尾換行），改完 `git diff --stat` 確認只動預期的行；Windows 的工作樹是 CRLF、索引是 LF，寫回要保持原本的換行字元（`newline=""`），不把整檔換行
-5. 只跑 `--coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過。它只需要測試名單：工作樹裡已有建置（`tools/test/<BUILD_DIR>/CTestTestfile.cmake`）時，只執行 `ctest --show-only` 取名單，數秒結束；沒有建置時才把整個測試樹複製到暫存區重建，要數分鐘到約 10 分鐘（`mutate.py` 的 `main()`）。所以照下面做，兩個指令都在前景執行，不用 `run_in_background`、sleep、until 輪詢：
+5. 只跑 `--coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過。它只需要測試名單：工作樹裡已有建置（`tools/test/<BUILD_DIR>/CTestTestfile.cmake`）時，只執行 `ctest --show-only` 取名單，數秒結束；沒有建置時才把整個測試樹複製到暫存區重建，要數分鐘到約 10 分鐘（`mutate.py` 的 `main()`）。所以照下面做，兩個指令都在前景執行，不用 `run_in_background`、sleep、until 輪詢，被系統轉到背景時等完成通知：
    - 先在 `tools/test` 執行 `cmake --preset host-test` 與 `cmake --build --preset host-test`（增量建置，綠之後通常沒有要重編的；讓名單包含這次的新測試）
    - 再執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage.txt`，Bash 的 timeout 設 600000；輸出出現 `building the unmutated tree` 代表沒用到工作樹的建置，在回報寫出來
    - 不通過時改完 mutant 檔再跑一次 `--coverage` 就好，不用重新建置（只改 json，名單不變）
