@@ -153,6 +153,9 @@ UNTRACKED_PATH = "fw/new_module.c"
 IGNORED_PATH = "fw/build/generated.c"
 LEGACY_SPRINTF_LINE_NUMBER = 3
 SUBDIRECTORY = "fw"
+UNTRACKED_HEADER_PATH = "fw/new_module.h"
+CLEAN_LINE = "void clean(void) { }\n"
+CLEAN_HEADER = "void clean(void);\n"
 
 
 class WorkingTreeModeTest(unittest.TestCase):
@@ -279,6 +282,124 @@ class WorkingTreeModeTest(unittest.TestCase):
         self.append_without_staging(OLD_PATH)
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    # 以下依據 firmware-workflow #48：通過時沒有任何輸出，分不出「檢查過、通過」和「沒檢查」
+    def append_clean_line(self, relative_path):
+        with (self.repo / relative_path).open("a", encoding="utf-8") as source:
+            source.write(CLEAN_LINE)
+
+    def test_prints_the_pass_summary_for_one_changed_file(self):
+        self.commit_legacy_code()
+        self.append_clean_line(OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["working-tree：沒有要擋下的項目（改動的 .c／.h 共 1 個檔案）"])
+
+    def test_counts_a_modified_source_and_an_untracked_header_in_the_pass_summary(self):
+        self.commit_legacy_code()
+        self.append_clean_line(OLD_PATH)
+        (self.repo / UNTRACKED_HEADER_PATH).write_text(CLEAN_HEADER, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["working-tree：沒有要擋下的項目（改動的 .c／.h 共 2 個檔案）"])
+
+    def test_says_there_is_nothing_to_check_without_changes(self):
+        self.commit_legacy_code()
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["working-tree：沒有要檢查的 .c／.h 變更"])
+
+    def test_says_there_is_nothing_to_check_when_only_another_file_type_changed(self):
+        self.commit_legacy_code()
+        (self.repo / "fw/notes.txt").write_text("notes\n", encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["working-tree：沒有要檢查的 .c／.h 變更"])
+
+    def test_says_nothing_was_checked_without_coding_rules_config(self):
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["working-tree：找不到 .coding-rules.json，沒有檢查"])
+
+    def test_does_not_print_the_pass_summary_when_blocked(self):
+        self.commit_legacy_code()
+        self.append_without_staging(OLD_PATH)
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("沒有要擋下的項目", result.stdout)
+
+
+class HookModeSilentPassTest(unittest.TestCase):
+    """pre-commit 與 pre-push 通過時 stdout 維持沒有輸出（firmware-workflow #48 只改 working-tree）。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        (self.repo / OLD_PATH).parent.mkdir(parents=True)
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+        self.base_sha = git(self.repo, "rev-parse", "HEAD")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def write_config(self):
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+
+    def stage_clean_line(self):
+        with (self.repo / OLD_PATH).open("a", encoding="utf-8") as source:
+            source.write(CLEAN_LINE)
+        git(self.repo, "add", OLD_PATH)
+
+    def push_head(self):
+        local_sha = git(self.repo, "rev-parse", "HEAD")
+        push_line = f"refs/heads/main {local_sha} refs/heads/main {self.base_sha}\n"
+        return run_hook(self.repo, "pre-push", "origin", stdin_text=push_line)
+
+    def test_pre_commit_passing_a_change_prints_nothing(self):
+        self.write_config()
+        self.stage_clean_line()
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+    def test_pre_commit_without_changes_prints_nothing(self):
+        self.write_config()
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+    def test_pre_commit_without_config_prints_nothing(self):
+        self.stage_clean_line()
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+    def test_pre_push_passing_a_change_prints_nothing(self):
+        self.write_config()
+        self.stage_clean_line()
+        git(self.repo, "commit", "-q", "-m", "clean line")
+        result = self.push_head()
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+    def test_pre_push_without_changes_prints_nothing(self):
+        self.write_config()
+        result = self.push_head()
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
+
+    def test_pre_push_without_config_prints_nothing(self):
+        self.stage_clean_line()
+        git(self.repo, "commit", "-q", "-m", "clean line")
+        result = self.push_head()
+        self.assertEqual((result.returncode, result.stdout), (0, ""), result.stderr)
 
 
 class CompileCommandsSettingsTest(unittest.TestCase):
