@@ -167,6 +167,47 @@ class AllowedTest(RepoCase):
             {"tool_name": "Read", "cwd": self.test_dir, "tool_input": {"command": "ctest -R test_lora_link"}}))
 
 
+class FullSuiteTest(unittest.TestCase):
+    """寫程式的兩個 subagent 不跑整組（host_test.py --all）：整組由主對話在開 MR 前跑一次。
+    依據：agents/fw-test-writer.md、fw-code-writer.md；出現過 2 次（controller #208、#147）。"""
+
+    HOST_TEST = 'python D:/claude-config/tools/host_test.py --repo "D:/01. Project/ctrl-147"'
+
+    def decide(self, command, agent_type):
+        hook_input = {"tool_name": "Bash", "cwd": None, "tool_input": {"command": command}}
+        if agent_type is not None:
+            hook_input["agent_type"] = agent_type
+        return check_ctest_filter.decide(hook_input)
+
+    def test_test_writer_running_the_whole_suite_is_blocked(self):
+        self.assertIsNotNone(self.decide(self.HOST_TEST + " --all", "fw-test-writer"))
+
+    def test_code_writer_running_the_whole_suite_is_blocked(self):
+        self.assertIsNotNone(self.decide(self.HOST_TEST + " --all", "fw-code-writer"))
+
+    def test_prefixes_before_python_are_skipped(self):
+        self.assertIsNotNone(self.decide("PYTHONIOENCODING=utf-8 timeout 600 python -u tools/host_test.py --all",
+                                         "fw-test-writer"))
+
+    def test_whole_suite_after_another_command_is_blocked(self):
+        self.assertIsNotNone(self.decide("cd /d/repo && " + self.HOST_TEST + " --all", "fw-code-writer"))
+
+    def test_running_named_test_files_is_allowed(self):
+        self.assertIsNone(self.decide(self.HOST_TEST + " test_esm.c", "fw-test-writer"))
+
+    def test_red_check_of_a_test_file_is_allowed(self):
+        self.assertIsNone(self.decide(self.HOST_TEST + " --red test_esm", "fw-test-writer"))
+
+    def test_main_conversation_may_run_the_whole_suite(self):
+        self.assertIsNone(self.decide(self.HOST_TEST + " --all", None))
+
+    def test_reviewer_may_run_the_whole_suite(self):
+        self.assertIsNone(self.decide(self.HOST_TEST + " --all", "fw-reviewer"))
+
+    def test_searching_for_the_option_is_allowed(self):
+        self.assertIsNone(self.decide("grep -n -- --all tools/host_test.py", "fw-test-writer"))
+
+
 class MainTest(RepoCase):
     def run_hook(self, payload, raw=None):
         data = raw if raw is not None else json.dumps(payload)
