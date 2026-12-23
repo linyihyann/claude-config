@@ -46,7 +46,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Labels**: `no-hardware` or `needs-hardware`, the priority `P1`/`P2`/`P3`
+- **Labels**: `no-hardware` or `needs-hardware`, the priority `P1`/`P2`/`P3`, and the target branch name (`D:\claude-config\rules\auto-commit-push-mr.md`, section `Issue`)
 
 Ask the user:
 
@@ -61,7 +61,7 @@ Iterate until the user approves the breakdown.
 Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitLab, GitHub, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Set each ticket's "Blocked by" to the blocking issues, in the form the tracker doc's **Blocking** section gives. If the source was an existing issue, fill each ticket's "Parent" with it. Apply `no-hardware` when build, host tests, and static checks verify the ticket, `needs-hardware` when verifying it needs a person at the hardware, plus the priority label the user picked.
+- **A real issue tracker (GitLab, GitHub, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Set each ticket's "Blocked by" to the blocking issues, in the form the tracker doc's **Blocking** section gives. If the source was an existing issue, fill each ticket's "Parent" with it. Apply `no-hardware` when build, host tests, and static checks verify the ticket, `needs-hardware` when verifying it needs a person at the hardware, plus the priority label the user picked and the target branch label.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
 
