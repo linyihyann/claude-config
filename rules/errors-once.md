@@ -8,10 +8,20 @@
    - 忘了執行：步驟有寫，沒做或做完又改了沒重跑
    - 看不出原因時寫「無法判斷」與缺什麼，不猜
 2. 想出「怎麼做才不會再發生」並實作，放進檔案或設定，不只在回覆說「下次會注意」。做法有多種、而且會改規則或設定時，先列方案請使用者決定
-3. 方案強度由弱到強：規則文字 < 清單 < 腳本或測試 < hook 或 CI 檢查。忘了執行這一類優先用腳本或 hook，因為規則文字就是會被忘掉的那一種
+3. 方案強度由弱到強：只留在紀錄（`log`）< 規則文字（`rule`）< 清單（`checklist`）< 腳本或測試（`script`）< hook 或 CI 檢查（`hook`）。忘了執行這一類優先用腳本或 hook，因為規則文字就是會被忘掉的那一種。選腳本時優先做成「工具把這一步做掉」，不只擋下：只擋下時，需要做那件事的人每次都會再撞上
 
 同一個錯誤第二次出現，代表上次的方案沒有擋住：先分析為什麼沒擋住，這次的方案要比上次強；上次已是 hook 還發生，查 hook 為什麼沒觸發。
 
-範圍是整個開發：CI 失敗（`ci-fix`）、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer` 自己犯的錯、`fw-reviewer` 退回的必須修正與它自己的漏看，都用 `skills/ci-fix/log_failure.py` 記錄，`--stage` 填錯誤出在哪個階段（`ci`、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer`、`fw-reviewer`），`--repo` 填 git 根目錄的資料夾名稱。腳本會拒絕強度沒有高於上次的重複方案；各階段的 subagent 開工前執行 `lessons` 讀到 `rule`、`checklist` 層的教訓（`script`、`hook` 層已由機器擋住，不再提醒）。其他的錯誤（例如使用者糾正），寫成 memory 的 feedback，或直接改規則。
+範圍是整個開發：CI 失敗（`ci-fix`）、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer` 自己犯的錯、`fw-reviewer` 退回的必須修正與它自己的漏看，都用 `skills/ci-fix/log_failure.py add` 記錄。其他的錯誤（例如使用者糾正），寫成 memory 的 feedback，或直接改規則。欄位：
+
+- `--stage`：錯誤出在哪個階段（`ci`、`fw-test-writer`、`fw-code-writer`、`fw-mutant-writer`、`fw-reviewer`、`main`）；`--repo`：repo 或 worktree 的完整路徑，腳本讀 git remote 認專案
+- `--type`：錯誤的種類，從固定清單選（`add --help` 列出）。同一種再出現就是重複，不分專案與階段；都不符合時用 `other` 加 `--signature`，同樣的事第三次出現時在腳本的 `TYPES` 加一種
+- `--level` 與 `--where`：`rule` 以上要寫出方案放在哪個檔案，腳本確認檔案存在；`rule`、`checklist` 還要用 `--quote` 附上寫進去的一句原文。「主對話的 prompt 以後會寫」不算 `rule`，記 `log`
+- 重複時腳本拒絕強度沒有高於上次的方案；要靠判斷、機器檢查不了的，用 `--not-stronger` 寫原因
+- `--blocked`：hook 正常擋下、沒有進到檔案的，只計數。同一支 hook 一直擋到同一件事時，查那件事有沒有可行的做法
+
+各階段的 subagent 開工前執行 `lessons`，讀到 `log`、`rule`、`checklist` 層的教訓，犯最多次的在前；已有工具的種類只印工具（`script`、`hook` 層由機器擋住，不再提醒）。
 
 原因：使用者 2026-11-27 要求「錯誤不要一直重複，可以出現一次，不可以出現兩次；出現後要分析原因（設計有問題、沒想清楚、忘了執行），錯誤就要想出解決方案」。
+
+欄位這樣定的原因（2026-12-23 分析 261 筆，使用者同意修改）：原本 `--repo` 要名稱完全相同，subagent 填 worktree 名稱，668 次查詢有 546 次得到「沒有記錄」；識別名稱自由填寫，165 筆再犯只標出 11 筆；221 筆規則與清單方案有 143 筆沒寫放在哪個檔案。
