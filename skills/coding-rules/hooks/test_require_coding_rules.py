@@ -141,6 +141,13 @@ class RequireSkillsHookTest(unittest.TestCase):
         self.assert_denied_for(decision, "coding-rules")
         self.assertIn("tdd", decision["hookSpecificOutput"]["permissionDecisionReason"])
 
+    def test_c_file_in_the_scratchpad_needs_no_skill(self):
+        self.assertIsNone(self.run_hook(r"C:\Temp\claude\s\1\scratchpad\stub\sig.c", []))
+        self.assertIsNone(self.run_hook("C:/Temp/claude/s/1/scratchpad/sig.h", []))
+
+    def test_c_file_that_leaves_the_scratchpad_is_denied(self):
+        self.assertIsNotNone(self.run_hook("C:/Temp/claude/s/1/scratchpad/../../../../repo/sig.c", []))
+
     def test_c_file_with_only_coding_skills_is_allowed(self):
         self.assertIsNone(self.run_hook(C_PATH, PRODUCTION_SKILL_NAMES))
 

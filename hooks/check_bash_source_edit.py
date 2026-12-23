@@ -10,14 +10,18 @@ require_coding_rules.py 只在 Edit／Write 之前檢查有沒有載入 coding-r
   - 擋下明確的寫檔寫法，目標是 .c／.h（副檔名要剛好是 c 或 h，.cpp、.hex 不算）：
     sed／perl 的就地修改（-i）、重新導向（>、>>）、tee，PowerShell 的 Set-Content、Add-Content、
     Out-File、Tee-Object、[IO.File]::Write*
-  - 目標在 scratchpad 底下時放行（暫存的探測程式不是 repo 的程式）
+  - 目標在 scratchpad 底下時放行（暫存的探測程式、紅燈用的墊片不是 repo 的程式）；同一個指令裡先指定的
+    變數（S=...、$s = ...）與 `cd <路徑>` 會代進去再判斷，變數不知道內容時照樣擋下
   - 只涵蓋上面這些寫法：用 python、awk 等程式在指令裡自己寫檔的情況，無法逐一列舉，這個 hook 不處理，
     由審查看 diff
 hook 本身出錯時放行：這個檢查只是擋下已知的繞路，不能因為 hook 壞了讓工作做不了。
 """
 import json
+import os
 import re
 import sys
+
+from check_scratch_location import CD_COMMAND
 
 AGENTS = ("fw-code-writer", "fw-test-writer", "fw-mutant-writer", "fw-reviewer")
 TOOLS = ("Bash", "PowerShell")
@@ -35,31 +39,56 @@ POWERSHELL_WRITERS = re.compile(
 SCRATCHPAD_PARTS = ("scratchpad", "claude")
 
 
-def in_scratchpad(path):
-    parts = [part.lower() for part in re.split(r"[\\/]", path)]
+# S=路徑（bash，可加 export）或 $s = 路徑（PowerShell），整段只有這個指定
+ASSIGNMENT = re.compile(r"""^\s*(?:export\s+|\$)?([A-Za-z_]\w*)\s*=\s*("[^"]*"|'[^']*'|\S+)\s*$""")
+VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
+ABSOLUTE = re.compile(r"^(?:[A-Za-z]:)?[\\/]")
+
+
+def in_scratchpad(path, directory=""):
+    if directory and not ABSOLUTE.match(path) and "$" not in path:
+        path = directory + "/" + path
+    parts = [part.lower() for part in re.split(r"[\\/]", os.path.normpath(path))]
     return all(mark in parts for mark in SCRATCHPAD_PARTS)
 
 
-def source_targets(text):
-    return [token for token in SOURCE_TOKEN.findall(text) if not in_scratchpad(token)]
+def fill_variables(text, variables):
+    """-> 把知道內容的變數代進去；不知道的保留原文。"""
+    return VARIABLE.sub(lambda found: variables.get(found.group(1) or found.group(2), found.group(0)), text)
 
 
-def written_sources(segment):
+def source_targets(text, directory):
+    return [token for token in SOURCE_TOKEN.findall(text) if not in_scratchpad(token, directory)]
+
+
+def written_sources(segment, directory=""):
     """-> 這一段指令寫入的 .c／.h 路徑（原文）。"""
     found = []
     for redirect in REDIRECT.finditer(segment):
-        found += source_targets(redirect.group(1).strip("\"'"))
+        found += source_targets(redirect.group(1).strip("\"'"), directory)
     if SED_IN_PLACE.search(segment) or PERL_IN_PLACE.search(segment):
-        found += source_targets(segment)
+        found += source_targets(segment, directory)
     if TEE_COMMAND.search(segment) or POWERSHELL_WRITERS.search(segment):
-        found += source_targets(segment)
+        found += source_targets(segment, directory)
     return found
 
 
 def find_violations(command):
     found = []
-    for segment in SEGMENT_SPLIT.split(command):
-        found += written_sources(segment)
+    variables = {}
+    directory = ""
+    for raw_segment in SEGMENT_SPLIT.split(command):
+        segment = fill_variables(raw_segment, variables)
+        assignment = ASSIGNMENT.match(raw_segment)
+        if assignment:
+            variables[assignment.group(1)] = fill_variables(assignment.group(2).strip("\"'"), variables)
+            continue
+        cd = CD_COMMAND.match(segment)
+        if cd:
+            target = cd.group(1).strip("\"'")
+            directory = target if ABSOLUTE.match(target) else directory + "/" + target
+            continue
+        found += written_sources(segment, directory)
     return sorted(set(found))
 
 

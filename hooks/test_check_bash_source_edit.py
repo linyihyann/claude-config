@@ -64,6 +64,21 @@ class DecideBlocksTest(unittest.TestCase):
         self.assert_blocked("cd repo; sed -i 's/a/b/' bank.c")
 
 
+    def test_variable_that_points_into_a_repo_is_checked(self):
+        self.assert_blocked('S=D:/repo/Core/Src; echo x > "$S/bank.c"')
+
+    def test_unknown_variable_is_checked(self):
+        self.assert_blocked('echo x > "$S/bank.c"')
+
+    def test_leaving_the_scratchpad_is_checked(self):
+        self.assert_blocked("cd C:/Temp/claude/s/1/scratchpad && cd D:/repo && echo x > bank.c")
+        self.assert_blocked("cd C:/Temp/claude/s/1/scratchpad && echo x > D:/repo/bank.c")
+        self.assert_blocked("cd C:/Temp/claude/s/1/scratchpad && echo x > ../../../../../repo/bank.c")
+
+    def test_variable_reassigned_out_of_the_scratchpad_is_checked(self):
+        self.assert_blocked("S=C:/Temp/claude/s/1/scratchpad; S=D:/repo; echo x > $S/bank.c")
+
+
 class DecideAllowsTest(unittest.TestCase):
     def assert_allowed(self, command, **kwargs):
         self.assertIsNone(check_bash_source_edit.decide(hook_input(command, **kwargs)), command)
@@ -105,6 +120,16 @@ class DecideAllowsTest(unittest.TestCase):
 
     def test_c_file_in_the_scratchpad_is_allowed(self):
         self.assert_allowed("cat > /c/Users/x/AppData/Local/Temp/claude/s/1/scratchpad/probe.c <<'EOF'\nint x;\nEOF")
+
+    def test_scratchpad_path_in_a_shell_variable_is_allowed(self):
+        for use in ('"$S/sig.c"', "$S/sig.c", '"${S}/sig.c"'):
+            self.assert_allowed(f'S="C:/Users/x/AppData/Local/Temp/claude/s/1/scratchpad"; cat >> {use} <<EOF\nEOF')
+
+    def test_scratchpad_path_in_a_powershell_variable_is_allowed(self):
+        self.assert_allowed("$s = 'C:\\Temp\\claude\\s\\1\\scratchpad'; 'x' | Set-Content \"$s\\sig.c\"", tool="PowerShell")
+
+    def test_relative_path_after_cd_to_the_scratchpad_is_allowed(self):
+        self.assert_allowed("cd C:/Temp/claude/s/1/scratchpad/stub && echo x > sig.c")
 
     def test_malformed_input_is_allowed(self):
         self.assertIsNone(check_bash_source_edit.decide({"tool_name": "Bash", "agent_type": "fw-code-writer",
