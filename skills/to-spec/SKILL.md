@@ -16,7 +16,7 @@ The issue tracker and triage label vocabulary should have been provided to you. 
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below and show the user the draft, with the labels you will apply: `no-hardware` or `needs-hardware` (see the issue tracker file) and a priority `P1`/`P2`/`P3` the user picks. Once the user confirms, publish it to the project issue tracker - no need for additional triage.
+3. Write the spec using the template below and show the user the draft, with the labels you will apply: `no-hardware` or `needs-hardware` (see the issue tracker file) a priority `P1`/`P2`/`P3` the user picks, and the target branch name (`D:\claude-config\rules\auto-commit-push-mr.md`, section `Issue`). Once the user confirms, publish it to the project issue tracker - no need for additional triage.
 
 <spec-template>
 
