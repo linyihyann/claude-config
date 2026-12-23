@@ -1,4 +1,9 @@
-"""PreToolUse hook（matcher Bash|PowerShell）：`ctest -R` 不拿測試檔名當篩選條件。
+"""PreToolUse hook（matcher Bash|PowerShell）：管「跑哪些測試」。`ctest -R` 不拿測試檔名當篩選條件；
+寫程式的 subagent 不跑整組（host_test.py --all）。
+
+整組的依據：agents/fw-test-writer.md、fw-code-writer.md 規定只跑相關的測試檔，整組由主對話在開 MR 前
+跑一次。controller 整組超過 10 分鐘，subagent 跑整組出現過 2 次（#208、#147，2026-12-23）：原本定義檔
+預設跑整組，大型 repo 的例外靠主對話記得寫在 prompt。只管 agent_type 是這兩個的呼叫。
 
 依據：CTest 以測試函式名稱登記（ci-common toolkit/host-test/discover_tests.cmake），`-R` 比對的是
 函式名稱，不是檔名。`-R test_lora_link` 而函式叫 test_link_* 時一個都選不到；部分函式剛好以檔名開頭
@@ -34,6 +39,8 @@ ASSIGNMENT = re.compile(r"^(?:\$env:)?[A-Za-z_]\w*=")
 TEST_FUNCTION = re.compile(r"^[ \t]*void[ \t]+(test_\w+)[ \t]*\(", re.MULTILINE)
 FILTER_OPTIONS = ("-R", "--tests-regex")
 LIST_OPTIONS = ("-N", "--show-only")
+WRITER_AGENTS = ("fw-test-writer", "fw-code-writer")
+PYTHON_PROGRAM = re.compile(r"^(?:py|python)[\d.]*(?:\.exe)?$")
 
 
 def split_commands(command):
@@ -59,6 +66,21 @@ def ctest_arguments(segment):
     if program not in ("ctest", "ctest.exe"):
         return None
     return [word.strip("\"'") if len(word) > 1 else word for word in words[1:]]
+
+
+def program_name(word):
+    return os.path.basename(word.strip("\"'").replace("\\", "/")).lower()
+
+
+def is_full_suite(segment):
+    """-> 這個片段是不是用 python 執行 host_test.py 並帶 --all。"""
+    words = WORD.findall(segment)
+    for position, word in enumerate(words):
+        if program_name(word) != "host_test.py":
+            continue
+        before = [earlier for earlier in words[:position] if not earlier.startswith("-")]
+        return bool(before) and PYTHON_PROGRAM.match(program_name(before[-1])) is not None and "--all" in words[position:]
+    return False
 
 
 def option_value(arguments, names):
@@ -142,6 +164,10 @@ def decide(hook_input):
     tool_input = hook_input.get("tool_input")
     if not isinstance(tool_input, dict) or not isinstance(tool_input.get("command"), str):
         return None
+    if hook_input.get("agent_type") in WRITER_AGENTS and any(map(is_full_suite, split_commands(tool_input["command"]))):
+        return ("這個 subagent 不跑整組測試：只跑相關的測試檔 "
+                "python D:/claude-config/tools/host_test.py --repo <repo 路徑> <測試檔名>。"
+                "整組由主對話在開 MR 前跑一次，CI 也會再跑")
     violations = find_violations(tool_input["command"], hook_input.get("cwd"))
     if not violations:
         return None

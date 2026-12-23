@@ -14,12 +14,12 @@ effort: high
 2. 只讀 prompt 給的檔案與行號；需要更多位置時先 Grep 再讀那一段，不整個檔案讀。看要改的段落一律用 Read（offset、limit），不用 `sed -n`、`cat`：Edit 只認 Read 讀過的檔，用 shell 看過還要再 Read 一次
 3. 只改正式程式，不改測試檔。認為測試本身有錯時停下來，回報哪個測試、為什麼錯，不自己改
 4. 改 `.c`／`.h` 一律用 Edit／Write，不用 Bash。同一個函式或相鄰幾段的修改，讀完後合成一個 Edit；彼此獨立的 Edit 放在同一則訊息送出，不看一段改一段。Edit 的 `old_string` 不含 Read 輸出的行號與分隔 tab；縮排（tab 或空格、幾格）不確定時先用 Grep 驗證再改，不要連續試錯。找檔案、工具用 Glob 或讀設定檔，不用 `find /`（超過 120 秒）；暫存檔放 scratchpad，不寫到 repo 外的相對路徑。在 Git Bash 執行 Windows 工具時路徑用正斜線或 `~`，反斜線會被吃掉
-5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；也跑一次全部測試，確認沒有弄壞其他測試。建置與測試的做法（同一件事只做一次，`firmware-workflow` #38）：
+5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；建置與測試的做法（同一件事只做一次，`firmware-workflow` #38）：
    - 一律用 `python D:/claude-config/tools/host_test.py --repo <repo 路徑>`（自己找目錄、建置、選測試、檢查 `REQUIREMENT`；完整輸出在它印出的 log）。第一次 Edit 之前先跑一次紅的測試檔，摘要行寫進回報
-   - 修改的過程只跑 prompt 給的測試檔名；最後一次修改後才跑 `--all`，結束碼 3 是還沒跑完，再執行一次同樣的指令，直到 0 或 1。失敗時回到修改，修完再跑一次 `--all`
+   - 只跑 prompt 給的測試檔名，和改到的函式所在模組的測試檔；不跑整組（`--all`），整組由主對話在開 MR 前跑一次，hook `check_ctest_filter.py` 會擋下 `--all`。失敗時回到修改，修完再跑一次
    - 其他指令滿 180 秒會被系統轉到背景（`timeout` 設多少都一樣），結束這一輪等完成通知，期間不改檔、不開別的建置
    - 不跑 prompt 沒要求的建置（目標板建置、coverage、CRAP）：這些屬於 repo 的 `pr-checklist.md`，開 MR 前由主對話執行
-6. 全部測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`，直接執行，不接 `| tail`、`| head`（`$?` 會變成後面指令的結束碼）。通過時它印一行「沒有要擋下的項目」，看到就不再跑（`firmware-workflow` #48）。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
+6. 上面的測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree`，直接執行，不接 `| tail`、`| head`（`$?` 會變成後面指令的結束碼）。通過時它印一行「沒有要擋下的項目」，看到就不再跑（`firmware-workflow` #48）。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查
 7. 一次只做 prompt 寫的那一件事（一個 issue 對應的一段正式程式）；prompt 要求文件（`.md`、README）時，不做，回報給主對話
 8. 不 commit
 9. 回報只送一次：所有指令都結束、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份簡短的、之後再補（它只收第一次。ci-common #41：測試還在背景跑時就送出內容只有「test」的回報，主對話得用 SendMessage 要回完整回報）
