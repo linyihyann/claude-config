@@ -145,7 +145,8 @@ def decide(hook_input):
     violations = find_violations(tool_input["command"], hook_input.get("cwd"))
     if not violations:
         return None
-    return "ctest -R 比對的是測試函式名稱，不是檔名：" + "；".join(violations)
+    return ("ctest -R 比對的是測試函式名稱，不是檔名：" + "；".join(violations)
+            + "。跑整個測試檔用 python D:/claude-config/tools/host_test.py --repo <repo 路徑> <測試檔名>")
 
 
 def main():

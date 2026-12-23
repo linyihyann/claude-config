@@ -4,6 +4,8 @@
 coding-rules 規定既有程式碼不整批改。repo 有 .coding-rules.json 時，只檢查它列出的韌體目錄（扣掉 exclude），
 和 commit／push 前的檢查（tools/check_changes.py）範圍相同。排版只在專案有 .clang-format 時進行（--fallback-style=none），
 專案在 .clang-format-ignore 列出的檔案不排，而且只排和 HEAD 不同的行，不動既有的程式。
+改 tools/test/mutants/*.json 之後，檢查這個檔每個 mutant 的 find 剛好對到一處（tools/check_mutant_find.py）：
+原本要等 mutate.py --coverage 才發現（2026-12-23 統計 14 筆）。
 hook 本身出錯時一律放行，檢查失敗不應該擋住工作。
 """
 import fnmatch
@@ -14,6 +16,9 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import check_mutant_find  # noqa: E402
 
 GUARDED_EXTENSIONS = (".c", ".h")
 BANNED_FUNCTIONS = (
@@ -37,6 +42,7 @@ EXIT_ALLOW = 0
 EXIT_REPORT_TO_CLAUDE = 2
 HOOK_EVENT_NAME = "PostToolUse"
 NAME_SEPARATOR = "、"
+MAX_MUTANT_PROBLEMS = 10
 BANNED_MESSAGE = (
     "{path} 這次加入了禁用的函式：{names}（coding-rules「型別與記憶體」「邊界檢查」）。"
     "字串改用 snprintf 或指定長度的 memcpy，記憶體改用固定大小的陣列，修正後再繼續。"
@@ -169,17 +175,30 @@ def report(display_path, banned_names, is_formatted):
     return EXIT_ALLOW
 
 
+def report_mutant_file(file_path):
+    repo_root = file_path.resolve().parents[len(check_mutant_find.CATALOG.parts)]
+    problems = check_mutant_find.problems_in(repo_root, [file_path])[1]
+    if not problems:
+        return EXIT_ALLOW
+    shown = problems[:MAX_MUTANT_PROBLEMS]
+    print(f"{file_path.name} 有 {len(problems)} 個問題，修正後再繼續：\n" + "\n".join(shown), file=sys.stderr)
+    return EXIT_REPORT_TO_CLAUDE
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     tool_input = payload.get("tool_input") or {}
     file_path_text = tool_input.get("file_path") or ""
-    if not file_path_text.lower().endswith(GUARDED_EXTENSIONS):
-        return EXIT_ALLOW
     file_path = Path(file_path_text)
+    is_mutant_file = check_mutant_find.is_catalog_file(file_path)
+    if not is_mutant_file and not file_path_text.lower().endswith(GUARDED_EXTENSIONS):
+        return EXIT_ALLOW
     if not file_path.is_file():
         return EXIT_ALLOW
+    if is_mutant_file:
+        return report_mutant_file(file_path)
     repo_root = find_repo_root(file_path)
     relative_path = repo_relative_path(repo_root, file_path) if repo_root else None
     checks_banned = relative_path is None or is_firmware_source(repo_root, relative_path)

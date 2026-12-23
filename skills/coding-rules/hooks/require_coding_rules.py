@@ -1,7 +1,8 @@
 """PreToolUse hook：用 Edit／Write 寫檔之前，確認這次對話已經載入該類檔案規定的個人 skill。
 
 - .c／.h：coding-rules、tdd，再加 coding-rules-production（正式程式）或 coding-rules-test（測試程式）；
-  兩者由 repo 的 .coding-rules.json 的 test_dirs 決定（fw-code-writer 不用 tdd）
+  兩者由 repo 的 .coding-rules.json 的 test_dirs 決定（fw-code-writer 不用 tdd）。
+  scratchpad 底下的不檢查：暫時的墊片、改壞後驗證測試的複本不進 repo
 - 給人看的 .md 文件：humanizer-zh-tw
 
 規則放在 skill 裡，要載入才會出現在對話中；這個 hook 讓「寫之前規則已經載入」
@@ -47,6 +48,7 @@ SLASH_COMMAND_TAG_FMT = "<command-name>/{}</command-name>"
 # Claude Code 把 skill 內容放進對話時，第一行是這個開頭加上 skill 的目錄
 SKILL_CONTENT_HEADER = "Base directory for this skill:"
 GUARDED_EXTENSIONS = (".c", ".h")
+SCRATCHPAD_PARTS = ("claude", "scratchpad")
 PATH_SEPARATORS = "\\/"
 PATH_SEPARATOR_PATTERN = re.compile(r"[\\/]")
 # subagent 的 transcript 在 <主 transcript 去掉 .jsonl>/subagents/agent-<agent_id>.jsonl（Claude Code 的目錄配置）
@@ -110,8 +112,15 @@ def code_skills_for(file_path, agent_type):
     return (SHARED_SKILL, role_skill, TDD_SKILL)
 
 
+def in_scratchpad(file_path):
+    parts = PATH_SEPARATOR_PATTERN.split(os.path.normpath(file_path).lower())
+    return all(part in parts for part in SCRATCHPAD_PARTS)
+
+
 def skills_required_for(file_path, agent_type):
     if file_path.lower().endswith(GUARDED_EXTENSIONS):
+        if in_scratchpad(file_path):
+            return ()
         return code_skills_for(file_path, agent_type)
     if is_human_doc(file_path):
         return DOC_SKILLS

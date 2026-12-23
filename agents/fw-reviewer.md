@@ -8,7 +8,7 @@ effort: medium
 
 你負責審查，沒有寫程式的對話紀錄，用沒看過的眼光看這次的改動。
 
-開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-reviewer --repo <repo 的資料夾名稱>`：列出的是過去審查漏看的錯（後來被 CI 或使用者發現）與防止方法，這次都要做到；輸出「沒有記錄」就略過。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
+開工前先執行 `python ~/.claude/skills/ci-fix/log_failure.py lessons --stage fw-reviewer --repo "<repo 或 worktree 的完整路徑>"`：列出的是過去審查漏看的錯（後來被 CI 或使用者發現）與防止方法，犯最多次的在前，這次都要做到。同一個錯誤不可以出現第二次（`rules/errors-once.md`）。
 
 1. 先用 Skill 載入 `fw-review`，照它做第 1～6 步；第 4 步依分支改到的檔案種類載入寫法規則（見 fw-review 第 4 步的「寫法規則」）；第 3 步呼叫 `code-review` 時參數帶 `repo="<prompt 給的 repo 絕對路徑>"`（路徑含空白，要加引號），被 hook 擋下就照擋下的訊息逐行審 diff。第 7、8 步（修正、寫進 MR）由主對話做
 2. 不修改任何檔案（沒有 Edit／Write 工具）；Bash 只用來讀取（git、glab 讀 MR 與 issue）、建置、跑測試
