@@ -198,8 +198,16 @@ class HostTestTest(unittest.TestCase):
         self.assertEqual(self.run_cli("--all")[0], 0)
         self.assertEqual(sorted(self.tools.ran), ["test_link_old", "test_other_a"])
 
+    def test_no_test_starts_in_the_run_that_spent_half_the_budget_building(self):
+        with mock.patch.object(host_test, "BUDGET_S", 0):
+            code, out = self.run_cli("--all")
+        self.assertEqual(code, 3)
+        self.assertIn("建置完成", out)
+        self.assertEqual(self.tools.ran, [])
+
     def test_all_stops_at_the_budget_and_continues_next_time(self):
         with mock.patch.object(host_test, "CHUNK_TESTS", 1), mock.patch.object(host_test, "BUDGET_S", 0):
+            self.run_cli("--all")  # 第一次只建置
             code, out = self.run_cli("--all")
             self.assertEqual(code, 3)
             self.assertIn("再執行一次", out)
@@ -216,6 +224,7 @@ class HostTestTest(unittest.TestCase):
     def test_failure_in_an_earlier_part_is_in_the_final_result(self):
         self.tools.failing = {"test_link_old": "壞了"}
         with mock.patch.object(host_test, "CHUNK_TESTS", 1), mock.patch.object(host_test, "BUDGET_S", 0):
+            self.run_cli("--all")
             self.assertEqual(self.run_cli("--all")[0], 3)
             code, out = self.run_cli("--all")
         self.assertEqual(code, 1)
@@ -223,6 +232,7 @@ class HostTestTest(unittest.TestCase):
 
     def test_rebuilt_executable_discards_its_earlier_results(self):
         with mock.patch.object(host_test, "CHUNK_TESTS", 1), mock.patch.object(host_test, "BUDGET_S", 0):
+            self.run_cli("--all")
             self.run_cli("--all")
             first = self.tools.ran[0]
             stem = "test_lora_link" if first == "test_link_old" else "test_other"

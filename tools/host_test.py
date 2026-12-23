@@ -28,8 +28,8 @@ import time
 import xml.etree.ElementTree as ET
 
 PRESET = "host-test"
-# 180 秒會被轉到背景（Claude Code 的限制，沒有設定可調）；留 30 秒給最後一批的誤差
-BUDGET_S = 150
+# 180 秒會被轉到背景（Claude Code 的限制，沒有設定可調）。最後一批可能比估計久，controller 實測超出 13 秒，留 50 秒
+BUDGET_S = 130
 CHUNK_TESTS = 300
 BUILD_CHUNK_TARGETS = 4
 # 測試各自一個行程、用虛擬時鐘，可以同時跑；用一半的核心，D182 同時是 CI runner
@@ -115,7 +115,11 @@ class Tree:
         raise Stop(f"tools/test/tests 沒有 {name} 的測試檔。有的是：{'、'.join(self.all_targets())}")
 
     def fingerprint(self, target):
-        status = os.stat(os.path.join(self.build_dir, target + ".exe"))
+        """-> 執行檔的時間與大小，還沒建出來時回 None。"""
+        path = os.path.join(self.build_dir, target + ".exe")
+        if not os.path.exists(path):
+            return None
+        status = os.stat(path)
         return [status.st_mtime_ns, status.st_size]
 
     def registered(self, target):
@@ -140,6 +144,10 @@ class Budget:
 
     def __init__(self, started):
         self.started = started
+        self.batch_started = None
+
+    def forget_last_batch(self):
+        """換一種工作時呼叫：建置批次的時間不拿來估測試批次。"""
         self.batch_started = None
 
     def spent_s(self):
@@ -216,8 +224,15 @@ def save_state(tree, done):
 
 def run_all(tree, targets, started):
     """-> {測試名稱: 結果}，還沒跑完時回 None。"""
-    if not build(tree, targets, Budget(started)):
+    budget = Budget(started)
+    before = [tree.fingerprint(target) for target in targets]
+    if not build(tree, targets, budget):
         print("還沒建置完，再執行一次同樣的指令接著做")
+        return None
+    # 第一批測試要跑多久沒有估計值：這次建置已經用掉一半預算時，留給下一次跑
+    is_rebuilt = before != [tree.fingerprint(target) for target in targets]
+    if is_rebuilt and budget.spent_s() >= BUDGET_S / 2:
+        print("建置完成，再執行一次同樣的指令跑測試")
         return None
 
     done = load_state(tree, targets)
@@ -227,7 +242,7 @@ def run_all(tree, targets, started):
         waiting += [(target, name) for name in tree.registered(target) if name not in part["results"]]
     total = len(waiting) + sum(len(part["results"]) for part in done.values())
 
-    budget = Budget(started)
+    budget.forget_last_batch()
     for start in range(0, len(waiting), CHUNK_TESTS):
         if not budget.can_start_batch():
             save_state(tree, done)
