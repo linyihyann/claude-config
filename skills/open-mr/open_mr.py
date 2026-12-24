@@ -8,7 +8,7 @@
 check 只檢查、不改任何東西；create 先做同樣的檢查，沒有 FAIL 才 push 並開 MR。
 結束碼：0 通過（可能有 WARN）；1 有 FAIL；2 push 或開 MR 失敗。
 檢查的依據是 rules/auto-commit-push-mr.md 的「PR 的時機」、skills/pr 的「韌體專案的補充」、
-skills/fw-review/after-review.md 與 mr-template.md。腳本只確認「紀錄有寫、和 HEAD 一致」，
+skills/fw-review/after-review.md 與 mr-template.md。腳本只確認「紀錄有寫、審查之後沒改過程式」，
 不判斷紀錄的內容對不對（測試有沒有真的通過，仍看 subagent 回報的實際輸出）。
 """
 import argparse
@@ -43,6 +43,13 @@ HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 PLACEHOLDER = re.compile(r"<[^<>\n]+>")
 STAMP = re.compile(r"前置檢查執行於[：:]\s*`?([0-9a-fA-F]{7,40})`?")
 REVIEW_SHA = re.compile(r"審查到的 commit[：:]\s*`?([0-9a-fA-F]+)`?")
+# C 的字串與字元常數要整個留著，裡面的 // 與空白不是註解
+C_TOKEN = re.compile(
+    r'''(?P<literal>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')'''
+    r"|(?P<gap>(?://[^\n]*|/\*.*?\*/|[ \t\r\f\v])+)", re.S)
+LINE_SPLICE = re.compile(r"\\\r?\n")
+# 這種註解會關掉靜態檢查，改了等於改檢查結果
+SUPPRESSION = "cppcheck-suppress"
 FW_BLOCK = re.compile(r"<!-- fw-review:start -->(.*?)<!-- fw-review:end -->", re.S)
 
 PASS, WARN, FAIL, INFO = "PASS", "WARN", "FAIL", "INFO"
@@ -286,7 +293,61 @@ def check_stamp(repo, body, results):
         results.append((PASS, "前置檢查的版本", f"`{sha}` 之後只有文件改動"))
 
 
-def parse_review(body, head, results):
+def strip_comments(text):
+    """回傳（去掉註解與空白行的程式，關掉靜態檢查的註解清單）。順序照 C11 5.1.1.2：先接續行，再把註解換成一個空白。"""
+    suppressions = []
+
+    def replace(match):
+        if match.group("literal"):
+            return match.group("literal")
+        if SUPPRESSION in match.group("gap"):
+            suppressions.append(match.group("gap").strip())
+        return " "
+
+    code = C_TOKEN.sub(replace, LINE_SPLICE.sub("", text))
+    lines = [re.sub(r"^ +| +$", "", line) for line in code.split("\n")]
+    return [line for line in lines if line], suppressions
+
+
+def file_at(repo, sha, path):
+    # latin-1 讓每個 byte 都對到不同的字元：Big5 的檔案用 utf-8 讀，不同的字會變成同一個替代字元
+    done = subprocess.run(["git", "-C", repo, "show", f"{sha}:{path}"], capture_output=True)
+    if done.returncode != 0:
+        raise GitError(done.stderr.decode("utf-8", "replace").strip())
+    return done.stdout.decode("latin-1")
+
+
+def files_needing_review(repo, sha, head):
+    """sha 之後改過、要再審的檔案；只改 .md 或 .c／.h 註解的不算。sha 不是 head 的祖先時回傳 None。"""
+    if git(repo, "merge-base", "--is-ancestor", sha, head, check=False).returncode != 0:
+        return None
+    fields = git(repo, "diff", "--name-status", "--no-renames", "-z", sha, head).stdout.split("\0")
+    needed = []
+    for status, path in zip(fields[0::2], fields[1::2]):
+        if path.endswith(".md"):
+            continue
+        only_comments = (
+            status == "M" and FIRMWARE_FILE.search(path)
+            and strip_comments(file_at(repo, sha, path)) == strip_comments(file_at(repo, head, path)))
+        if not only_comments:
+            needed.append(path)
+    return needed
+
+
+def check_review_sha(repo, sha, head, results):
+    if sha == head:
+        results.append((PASS, "審查 SHA", f"審查到的 commit 等於 HEAD（`{head[:8]}`）"))
+        return
+    needed = files_needing_review(repo, sha, head)
+    if needed is None:
+        results.append((FAIL, "審查 SHA", f"審查到 `{sha[:8]}`，不是 HEAD（`{head[:8]}`）的祖先：請審查的 subagent 重看再更新紀錄"))
+    elif needed:
+        results.append((FAIL, "審查 SHA", f"審查到 `{sha[:8]}`，之後又改了註解與 .md 以外的內容（{', '.join(needed[:4])}）：請審查的 subagent 看修正的 diff 再更新紀錄"))
+    else:
+        results.append((PASS, "審查 SHA", f"審查到 `{sha[:8]}`，之後到 HEAD（`{head[:8]}`）只改了註解或 .md，不用補審"))
+
+
+def parse_review(repo, body, head, results):
     """回傳（需人工處理的原因清單）。"""
     m = FW_BLOCK.search(body)
     if not m:
@@ -300,10 +361,8 @@ def parse_review(body, head, results):
         results.append((FAIL, "審查 SHA", "審查紀錄沒有「審查到的 commit」"))
     elif len(sha.group(1)) != 40:
         results.append((FAIL, "審查 SHA", f"`{sha.group(1)}` 不是完整 SHA（要 40 碼）"))
-    elif sha.group(1).lower() != head.lower():
-        results.append((FAIL, "審查 SHA", f"審查到 `{sha.group(1)[:8]}`，HEAD 是 `{head[:8]}`：程式又變了，請審查的 subagent 看修正的 diff 再更新紀錄"))
     else:
-        results.append((PASS, "審查 SHA", f"審查到的 commit 等於 HEAD（`{head[:8]}`）"))
+        check_review_sha(repo, sha.group(1).lower(), head, results)
 
     must = section(block, "必須修正", 3)
     if must is None:
@@ -338,7 +397,7 @@ def parse_review(body, head, results):
             if not re.search(r"另開 #\d+|已修正|不修", handled):
                 bad.append(cells[0])
         if bad:
-            results.append((FAIL, "建議修正", f"第 {'、'.join(bad)} 項的處理沒有「另開 #N」「已修正」或「不修：原因」：建議修正預設另開 issue，在開 MR 之前開好"))
+            results.append((FAIL, "建議修正", f"第 {'、'.join(bad)} 項的處理沒有「另開 #N」「已修正」或「不修：原因」：沒在這個 MR 修的要另開 issue，在開 MR 之前開好"))
         else:
             results.append((PASS, "建議修正", "每一項都有處理（另開 #N／已修正／不修）"))
 
@@ -351,7 +410,7 @@ def parse_review(body, head, results):
 
 
 def check_review(repo, body, head, results):
-    reasons = parse_review(body, head, results)
+    reasons = parse_review(repo, body, head, results)
     danger = section(body, "Merge Danger") or ""
     danger = danger.split("<!-- fw-review:start -->")[0]
     if reasons and not re.search(r"不合併|沒合併|未合併", danger):

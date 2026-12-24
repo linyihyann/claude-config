@@ -1,11 +1,11 @@
 ---
 name: open-mr
-description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.md「PR 的時機」能機械判斷的項目（審查紀錄的 SHA 等於 HEAD、前置檢查每項都有輸出且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹乾淨），全部沒有 FAIL 才 push 並開 MR。Use whenever Claude is about to open a merge request (commit 都做完、描述寫好之後)，也用在補審後更新 MR 描述前先檢查。
+description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.md「PR 的時機」能機械判斷的項目（審查之後沒改過程式、前置檢查每項都有輸出且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹乾淨），全部沒有 FAIL 才 push 並開 MR。Use whenever Claude is about to open a merge request (commit 都做完、描述寫好之後)，也用在補審後更新 MR 描述前先檢查。
 ---
 
 # 開 MR
 
-規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉：2026-11-19 漏更新校驗碼表、「輸出之後又改了程式沒重跑」是 `ci-fix` 的 `skipped-step`。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、和 HEAD 一致」，不判斷內容對不對。
+規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉：2026-11-19 漏更新校驗碼表、「輸出之後又改了程式沒重跑」是 `ci-fix` 的 `skipped-step`。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、審查之後沒改過程式」，不判斷內容對不對。
 
 ## 順序
 
@@ -23,7 +23,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 | FAIL | 目前在 `main`、`master`、`AB_Bank`、`LoRa_Collision`、目標分支或 detached HEAD；沒有 commit |
 | FAIL | commit 訊息或 MR 描述含 `Claude`、`Anthropic`、`AI`（使用者 2026-11-10 要求） |
 | FAIL | 描述缺 `## 改動說明`、`## Evidence`、`## Merge Danger`；或留著 `mr-template.md`、repo 範本的佔位文字（例如 `<完整 SHA>`） |
-| FAIL | 改到 `.c`／`.h`：沒有審查紀錄；「審查到的 commit」不是 40 碼、或不等於 HEAD；「必須修正」的處理或防止再犯沒填、寫「未處理」；「建議修正」的處理不是「另開 #N」「已修正」「不修：原因」 |
+| FAIL | 改到 `.c`／`.h`：沒有審查紀錄；「審查到的 commit」不是 40 碼、不是 HEAD 的祖先，或之後改了註解與 `.md` 以外的內容（`.c`／`.h` 去掉註解後比對；新增、刪除檔案與動到 `cppcheck-suppress` 註解都算改到）；「必須修正」的處理或防止再犯沒填、寫「未處理」；「建議修正」的處理不是「另開 #N」「已修正」「不修：原因」 |
 | FAIL | `--project 130`（ci-common，沒有 issue）：描述寫 `Closes #N`，沒帶專案前綴；要寫 `Closes ci/firmware-workflow#N`，否則合併後 GitLab 不會關 issue（ci-common !91，2026-12-05） |
 | FAIL | 有決定不修而且沒寫「另開 #N」的必須修正、或需人工對照手冊的項目，Merge Danger 卻沒寫「不合併」的原因（處理欄寫「不修：<原因>，另開 #N」的必須修正，剩下的工作已有 issue 追蹤，不擋合併） |
 | FAIL | repo 有 `pr-checklist.md`：適用的項目（「每個 MR」；「改 `.c`／`.h`」且這個分支有改）在 Evidence 沒有指令與輸出；Evidence 缺 `前置檢查執行於`，或那個 SHA 之後又改了非 `.md` 的檔 |
@@ -34,6 +34,7 @@ WARN 與 INFO 不擋開 MR，但要讀、寫進回覆。FAIL 修好再跑，不�
 
 ## 限制
 
+- 審查之後只改註解時不用補審，註解寫得對不對沒有人再看：由主對話對照程式確認。前置檢查不受影響，改了 `.c`／`.h` 的註解仍要重跑
 - 看不出測試有沒有真的通過、輸出是不是真的貼自這次執行：對照 subagent 回報的實際輸出（`auto-commit-push-mr.md`）
 - 「沒有審到的部分」有要在硬體上確認的驗收條件時，通過後也不合併：腳本看不出來，由主對話判斷
 - 開 MR 前查記憶有沒有要寫進這個 repo 下一個 MR 的事項：腳本只在沒有 `Closes #N` 時提醒
