@@ -176,6 +176,79 @@ class BodyTest(Base):
         self.assertEqual(levels(self.check(text)[0], "Closes"), ["INFO"])
 
 
+class ReviewShaAfterCommentChangeTest(Base):
+    """審查之後只改註解或 .md 不用補審（使用者 2026-12-24 決定），其他改動都要。"""
+
+    def sha_level(self, before, after, path="src/a.c"):
+        reviewed = commit(self.repo, path, before, "feat: 新增 a")
+        commit(self.repo, path, after, "docs: 改 a")
+        results, _ = self.check(body(extra=review_block(reviewed)))
+        return levels(results, "審查 SHA")
+
+    def test_comment_text_changed_passes(self):
+        self.assertEqual(self.sha_level("int a; /* old */\n// x\n", "int a; // new\n"), ["PASS"])
+
+    def test_multi_line_comment_added_to_header_passes(self):
+        self.assertEqual(self.sha_level("int a(void);\n", "/* one\n * two\n */\nint a(void);\n", "src/a.h"), ["PASS"])
+
+    def test_comment_between_code_removed_passes(self):
+        self.assertEqual(open_mr.strip_comments("int a(void) /* x */ {\n"), open_mr.strip_comments("int a(void) {\n"))
+
+    def test_code_changed_fails(self):
+        self.assertEqual(self.sha_level("int a = 1; // x\n", "int a = 2; // x\n"), ["FAIL"])
+
+    def test_code_commented_out_fails(self):
+        self.assertEqual(self.sha_level("a();\nb();\n", "a();\n// b();\n"), ["FAIL"])
+
+    def test_comment_mark_inside_string_is_code(self):
+        self.assertEqual(self.sha_level('char* a = "http://x";\n', 'char* a = "http://y";\n'), ["FAIL"])
+
+    def test_space_inside_string_is_code(self):
+        self.assertEqual(self.sha_level('char* a = "x y";\n', 'char* a = "x  y";\n'), ["FAIL"])
+
+    def test_comment_ending_with_backslash_hides_next_line_fails(self):
+        self.assertEqual(self.sha_level("// x\na();\n", "// x \\\na();\n"), ["FAIL"])
+
+    def test_blank_line_ending_a_macro_is_code(self):
+        self.assertEqual(self.sha_level("#define A 1 \\\n\n+ 2\n", "#define A 1 \\\n+ 2\n"), ["FAIL"])
+
+    def test_suppression_comment_added_fails(self):
+        self.assertEqual(self.sha_level("a();\n", "// cppcheck-suppress misra-c2012-17.7\na();\n"), ["FAIL"])
+
+    def test_non_utf8_string_changed_fails(self):
+        path = os.path.join(self.repo, "a.c")
+        for raw in (b'char* a = "\xa4\xa4";\n', b'char* a = "\xa4\xe5";\n'):
+            with open(path, "wb") as f:
+                f.write(raw)
+            run(self.repo, "add", "a.c")
+            run(self.repo, "commit", "-q", "-m", "feat: 改 a")
+        results, _ = self.check(body(extra=review_block(run(self.repo, "rev-parse", "HEAD~1"))))
+        self.assertEqual(levels(results, "審查 SHA"), ["FAIL"])
+
+    def test_md_added_after_review_passes(self):
+        reviewed = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        commit(self.repo, "docs/說明.md", "a\n", "docs: 補說明")
+        results, _ = self.check(body(extra=review_block(reviewed)))
+        self.assertEqual(levels(results, "審查 SHA"), ["PASS"])
+
+    def test_new_c_file_with_only_comment_fails(self):
+        reviewed = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        commit(self.repo, "src/b.c", "// b\n", "feat: 新增 b")
+        results, _ = self.check(body(extra=review_block(reviewed)))
+        self.assertEqual(levels(results, "審查 SHA"), ["FAIL"])
+
+    def test_mutant_changed_fails(self):
+        commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        self.assertEqual(self.sha_level("[]\n", "[1]\n", "src/a.json"), ["FAIL"])
+
+    def test_reviewed_commit_not_ancestor_fails(self):
+        reviewed = commit(self.repo, "src/a.c", "int a; // x\n", "feat: 新增 a")
+        run(self.repo, "reset", "-q", "--hard", "HEAD~1")
+        commit(self.repo, "src/a.c", "int a; // y\n", "feat: 新增 a 重做")
+        results, _ = self.check(body(extra=review_block(reviewed)))
+        self.assertEqual(levels(results, "審查 SHA"), ["FAIL"])
+
+
 class ReviewTest(Base):
     def setUp(self):
         super().setUp()

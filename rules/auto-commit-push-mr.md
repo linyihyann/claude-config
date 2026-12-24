@@ -13,12 +13,12 @@
 - 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式也各由獨立的 subagent 做，commit／push／開 MR 由主對話做，分工見 `coding-rules-skill.md`）。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題
 - PR 的時機：下面全部成立才 push、開 MR，一件工作只做一次。commit 在審查之前先做在 feature 分支（還不 push）：審查紀錄對的是 commit SHA，`check_headers.py` 也只看已 commit 的內容（使用者 2026-12-22 決定）
   - 測試都通過（看寫正式程式的 subagent 回報的實際輸出）；沒改 `.c`／`.h` 的工作免這項與下一項
-  - `fw-review` 跑完，必須修正都修好；修完後請審查的 subagent 再看修正的 diff，因為 MR 描述寫的審查 commit SHA 要和最後的程式一致
+  - `fw-review` 跑完，必須修正都修好；修完後請審查的 subagent 再看修正的 diff，因為 MR 描述寫的審查 commit SHA 要和最後的程式一致；審查之後只改註解或 `.md` 時不用補審，由 `open_mr.py` 比對去掉註解後的程式（使用者 2026-12-24 決定）
   - repo 的前置檢查都跑過、沒有失敗：repo 有前置檢查清單就逐項執行（清單先找 repo 內的 `docs/agents/pr-checklist.md`，沒有時讀 `D:\claude-config\repos\<主 repo 的資料夾名>\<目標分支>\pr-checklist.md`；worktree 的資料夾名每次不同，主 repo 用 `git rev-parse --git-common-dir` 找，`open_mr.py` 照這個順序找），每項的實際輸出（摘要行）寫進回覆，也寫進 MR 描述的 Evidence，失敗的修好再開（MR 描述留著紀錄，`ci-fix` 在新對話接手時才分得出「忘了執行」與「想的不對」）；沒有清單的 repo，讀 `.gitlab-ci.yml` 與它 include 的範本，列出 check／verify／lint 階段本機跑得了的 job 先跑過，並在回覆建議補清單。跑不了的項目寫「未跑」與原因，不寫成通過
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 審查還沒跑完、或要修的還沒修完時不開 MR：MR 開了就會跑 CI，修正推上去又要重跑
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
-- 能機械判斷的項目由腳本檢查，開 MR 也走腳本：載入 `open-mr` skill，先用 `open_mr.py check` 檢查 MR 描述檔，沒有 FAIL 才用 `open_mr.py create` push 並開 MR，不直接用 `glab mr create` 或 `glab api` 開。腳本確認審查紀錄的 SHA 等於 HEAD、前置檢查每項都有輸出而且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹的狀態；不確認輸出的內容對不對，那一項仍看 subagent 回報的實際輸出。原因：上面的時機只是規則文字，2026-11-19 漏更新校驗碼表、`ci-fix` 記過「輸出之後又改了程式沒重跑」，`errors-once.md` 規定忘了執行優先用腳本
+- 能機械判斷的項目由腳本檢查，開 MR 也走腳本：載入 `open-mr` skill，先用 `open_mr.py check` 檢查 MR 描述檔，沒有 FAIL 才用 `open_mr.py create` push 並開 MR，不直接用 `glab mr create` 或 `glab api` 開。腳本確認審查紀錄的 SHA 之後沒改過程式（註解與 `.md` 除外）、前置檢查每項都有輸出而且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹的狀態；不確認輸出的內容對不對，那一項仍看 subagent 回報的實際輸出。原因：上面的時機只是規則文字，2026-11-19 漏更新校驗碼表、`ci-fix` 記過「輸出之後又改了程式沒重跑」，`errors-once.md` 規定忘了執行優先用腳本
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；目標不是預設分支時，關掉 MR 描述裡每一個 `Closes` 的 issue，並拿掉 `integrated` label（`/implement-spec` 開的 MR 會一次列好幾張 ticket，MR 合併時對話早已結束）；pipeline 失敗而沒合併的，照 `ci-fix` skill 處理（說明失敗的 job，修好再 push 同一條分支）；通過而沒合併的（對話在合併前結束），照 `ci-fix` 第 6 步確認後合併
 - 同時查已合併的 MR 之後，目標分支與最近 tag 的 pipeline（指令見 `glab.md` 的「合併後的 pipeline」）：`release:version` 與發行映像只在合併後才跑，MR 的 pipeline 測不到。失敗、被取消或卡住的，在回覆裡寫出失敗的 job；卡住的照 `stuck-ci-jobs.md`，失敗的另開 MR 修。原因：使用者 2026-11-27 決定不在對話裡等合併後的 pipeline（約 70 分鐘），改在下次對話開始時查
 - 同時看這個 repo 最近一次排程的 `test:mutation`：MR pipeline 不跑 mutation，結論只來自排程。basestation、bootloader、controller 由 `SessionStart` hook `check_mutation_schedules.py` 檢查，看對話開頭的輸出，標「需要處理」（包括沒檢查成功）時才用指令查（`glab.md` 的「排程的 mutation」）；其他 repo 直接用指令查。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：使用者 2026-11-20 把 `test:mutation-changed` 從 MR pipeline 拿掉，改由排程檢查；同一天發現三個專案的排程都停著，mutation 已經好幾天沒跑，沒有人察覺
