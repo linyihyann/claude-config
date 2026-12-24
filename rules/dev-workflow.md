@@ -27,10 +27,14 @@
 | 7. 審查 | Opus | high | `agents/fw-reviewer.md` |
 | 8. PR | Sonnet | medium | 主對話 |
 | 5～8. `/implement-spec` 的主對話 | Sonnet | high | 主對話 |
+| `/issue-triage` 的主對話 | Opus | medium | 主對話，用 `/model` 切 |
+| `/issue-implement` 的主對話（skill 還沒建立） | Sonnet | high | 主對話，用 `/model` 切 |
+| `/issue-bench` 的主對話（skill 還沒建立） | Opus | medium | 主對話，用 `/model` 切 |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
 - 第 1～4 步在主對話，進入這一步時先比對目前的 model 與 effort 和表上的設定：不一樣就停下來，告知使用者用 `/model` 切到表上的設定，等使用者切好或明確說不切，才開始做這一步；一樣就不停、不提醒。第 8 步不一樣時只用一句話提醒，照常往下做
 - 第 5～7 步用 subagent，model 與 effort 由定義檔自動切換，進入這幾步不用比對、不用提醒
+- 三個 `/issue-*` 指令的主對話設定由使用者 2026-12-24 指定；開始時比對，不一樣就照第 1～4 步的做法停下來請使用者切。`issue-triager` 的設定寫在 `agents/issue-triager.md`
 - 第 1～4 步看不出目前的 effort 時，照實說明看不出來，請使用者確認，不當作一樣
 - 第 1 步做完、決定已經交接後，用 /clear 開新對話，再依表上的設定做第 2～4 步（都是 Opus）：避免後面每一步都重送很長的追問對話。第 4 步做完、/clear 之後才切到 Sonnet（第 5～8 步的主對話），不在同一個對話來回切換
 - 依據：錯誤越上游影響越大，所以追問用 Opus／high；spec 是第 5 步預期結果的唯一依據，轉寫漏掉細節的代價大，所以用 Opus／high；第 4 步的驗收條件要推出邊界與失敗路徑，漏一條就要重開 `fw-test-writer`，所以用 Opus／high（第 3、4 步的 model 是使用者 2026-12-24 要求）；第 5 步要測什麼由主對話的情境清單決定，測試寫弱時排程的 `test:mutation` 會出現 `SURVIVED`、審查用不同的 model 再看一次，已有把關，所以用 Sonnet；effort 用 high，少重試幾輪比每輪少想一些省；第 6 步已有紅的測試擋著，做錯會被發現，所以 model 用 Sonnet；effort 用 high（2026-11-19 使用者要求）；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效；effort 用 high（使用者 2026-12-24 要求）
