@@ -35,7 +35,7 @@ li{margin:5px 0;max-width:46em}
 <tr><th>指令</th><th>做什麼</th><th>使用者</th><th>模型／深度</th><th>狀態</th></tr>
 <tr><td><code>/issue-triage</code></td><td>對照程式碼分類、補驗收條件、加 label</td><td>確認一次清單</td><td>Opus／medium</td><td><span class="tag done">可以使用</span></td></tr>
 <tr><td><code>/issue-implement</code></td><td>分批寫測試、改程式、審查、開 MR</td><td>不用在場</td><td>Sonnet／high</td><td><span class="tag done">可以使用</span></td></tr>
-<tr><td><code>/issue-bench</code></td><td>備份、燒錄、實測、還原、記錄結果</td><td>接線、斷電</td><td>Opus／medium</td><td><span class="tag done">可以使用，尚未試跑</span></td></tr>
+<tr><td><code>/issue-bench</code></td><td>備份、燒錄、實測、還原、記錄結果</td><td>接線、斷電</td><td>Opus／medium</td><td><span class="tag done">可以使用</span></td></tr>
 </table></div>
 
 <h2>整體流程</h2>
@@ -124,7 +124,7 @@ flowchart TD
 <li>審查時新開的 issue 不自動加 <code>ready</code>，等下次整理。</li>
 </ul>
 
-<h2>第 3 段：<code>/issue-bench</code> 上台架 <span class="tag done">可以使用，尚未試跑</span></h2>
+<h2>第 3 段：<code>/issue-bench</code> 上台架 <span class="tag done">可以使用</span></h2>
 <p>輸入 <code>/issue-bench AB_Bank</code>，或指定編號。取有 <code>bench</code> 的 issue。累積幾張要實測的 issue 後，把接線與韌體版本相同的排在同一場。</p>
 <p>下圖是一場實測的順序。</p>
 <div class="fig"><pre class="mermaid">
@@ -146,13 +146,14 @@ flowchart TD
 <li>不管結果如何都還原備份。中途斷掉時，下次執行會先還原上一場的板子。</li>
 <li>只做實測的 issue 沒有 MR：驗收條件都有實測紀錄、使用者看過結果同意後直接關閉。</li>
 </ul>
+<p>第一場是 2026-12-24 的 bootloader #74：一塊 controller 板，兩條實機條件都通過，flash 與 option bytes 還原後讀回不符 0。這一場沒有遇到測試失敗，也只有一張 issue，「沒過」的處理和多張排同一場還沒有實際跑過。</p>
 
 <h2>範例：bootloader <code>AB_Bank</code> 的 8 張</h2>
 <p>2026-12-24 用第 1 段整理的實際結果，8 張都已寫回 GitLab 並讀回核對。</p>
 <div class="wrap"><table>
 <tr><th>issue</th><th>結果</th><th>接下來</th></tr>
 <tr><td>#71、#72、#79、#80、#83</td><td><code>ready</code></td><td>已合併（!86、!87），issue 已關</td></tr>
-<tr><td>#74</td><td><code>ready</code>＋<code>needs-hardware</code></td><td>MR !88 等實測，已加 <code>bench</code></td></tr>
+<tr><td>#74</td><td><code>ready</code>＋<code>needs-hardware</code></td><td>實測通過，已合併（!88），issue 已關</td></tr>
 <tr><td>#73</td><td>已決定原廠標頭加例外</td><td>先讓檢查工具支援這種例外</td></tr>
 <tr><td>#82</td><td><code>external</code></td><td>等 PC 工具負責人回覆</td></tr>
 </table></div>
