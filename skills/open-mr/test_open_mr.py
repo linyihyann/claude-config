@@ -22,6 +22,16 @@ CHECKLIST = """# 開 MR 前的前置檢查
 """
 
 
+PATH_CHECKLIST = """| 檢查 | 指令 | 什麼時候跑 |
+|---|---|---|
+| hook | `python -m unittest discover -s hooks` | 改路徑 `hooks/` |
+| 工具 | `python -m unittest discover -s tools` | 改路徑 `tools/`、`install.ps1` |
+"""
+HOOKS_COMMAND = "python -m unittest discover -s hooks"
+TOOLS_COMMAND = "python -m unittest discover -s tools"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
 def run(repo, *args):
     done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr
@@ -454,12 +464,96 @@ class ChecklistLocationTest(Base):
         self.assertIn(os.path.join(os.path.basename(self.repo), "main", "pr-checklist.md"), info[0])
 
 
+class PathConditionTest(Base):
+    """claude-config #2：清單的條件寫「改路徑 `資料夾/`、`檔案`」時，分支改到列出的路徑才要求那一項。
+    只改 .md 不要求任何測試（issue 的驗收條件）。"""
+
+    def setUp(self):
+        super().setUp()
+        commit(self.repo, "docs/agents/pr-checklist.md", PATH_CHECKLIST, "docs: 清單")
+
+    def results_of(self, evidence="輸出：OK"):
+        return open_mr.run_checks(self.repo, "main", body(evidence=evidence))[0]
+
+    def required(self):
+        """Evidence 沒有任何指令時，被要求的指令。"""
+        fails = [d for lv, n, d in self.results_of() if n == "前置檢查" and lv == "FAIL"]
+        return [command for command in (HOOKS_COMMAND, TOOLS_COMMAND) if any(command in d for d in fails)]
+
+    def commit_on_main(self, path):
+        run(self.repo, "checkout", "-q", "main")
+        commit(self.repo, path, "x = 1\n", "chore: 既有檔案")
+        run(self.repo, "checkout", "-q", "feat/x")
+        run(self.repo, "merge", "-q", "--no-edit", "main")
+
+    def test_change_in_a_listed_folder_requires_only_that_item(self):
+        commit(self.repo, "hooks/sub/a.py", "x = 1\n", "feat: a")
+        self.assertEqual(self.required(), [HOOKS_COMMAND])
+
+    def test_change_of_a_listed_file_requires_its_item(self):
+        commit(self.repo, "install.ps1", "x\n", "feat: a")
+        self.assertEqual(self.required(), [TOOLS_COMMAND])
+
+    def test_lookalike_paths_require_nothing(self):
+        commit(self.repo, "hooksx/a.py", "x = 1\n", "feat: a")
+        commit(self.repo, "docs/install.ps1", "x\n", "feat: b")
+        self.assertEqual(self.required(), [])
+
+    def test_markdown_only_change_requires_nothing_and_no_stamp(self):
+        commit(self.repo, "hooks/README.md", "x\n", "docs: a")
+        results = self.results_of()
+        self.assertEqual(levels(results, "前置檢查"), [])
+        self.assertEqual(levels(results, "前置檢查的版本"), [])
+
+    def test_file_moved_out_of_a_listed_folder_still_requires_the_item(self):
+        self.commit_on_main("hooks/a.py")
+        os.makedirs(os.path.join(self.repo, "other"))
+        run(self.repo, "mv", "hooks/a.py", "other/a.py")
+        run(self.repo, "commit", "-q", "-m", "refactor: 搬走")
+        self.assertEqual(self.required(), [HOOKS_COMMAND])
+
+    def test_non_ascii_file_name_requires_the_item(self):
+        commit(self.repo, "hooks/檢查.py", "x = 1\n", "feat: a")
+        self.assertEqual(self.required(), [HOOKS_COMMAND])
+
+    def test_output_for_the_required_item_passes_and_asks_for_the_stamp(self):
+        commit(self.repo, "hooks/a.py", "x = 1\n", "feat: a")
+        results = self.results_of(f"`{HOOKS_COMMAND}` 輸出：Ran 3 tests OK")
+        self.assertEqual(levels(results, "前置檢查"), ["PASS"])
+        self.assertEqual(levels(results, "前置檢查的版本"), ["FAIL"])
+
+
+class RepoChecklistTest(unittest.TestCase):
+    """claude-config #2：repos/claude-config/main/pr-checklist.md 要讓每個有測試的資料夾都被要求到。"""
+
+    def setUp(self):
+        path = os.path.join(REPO_ROOT, "repos", "claude-config", "main", "pr-checklist.md")
+        with open(path, encoding="utf-8") as f:
+            self.items = open_mr.checklist_items(f.read())
+        tracked = run(REPO_ROOT, "ls-files", "-z").split("\0")
+        self.tests = [p for p in tracked if os.path.basename(p).startswith("test_") and p.endswith(".py")]
+
+    def commands_for(self, path):
+        return [command for command, when in self.items if open_mr.applies(when, False, [path])]
+
+    def test_every_test_file_is_run_by_the_item_it_triggers(self):
+        missed = [p for p in self.tests
+                  if not any(f"-s {os.path.dirname(p)} " in command for command in self.commands_for(p))]
+        self.assertEqual((len(self.tests) > 0, missed), (True, []))
+
+    def test_markdown_change_triggers_nothing(self):
+        self.assertEqual(self.commands_for("hooks/README.md"), [])
+
+
 class ParsingTest(unittest.TestCase):
     def test_applies(self):
         self.assertTrue(open_mr.applies("每個 MR", False))
         self.assertTrue(open_mr.applies("改 `.c`／`.h`", True))
         self.assertFalse(open_mr.applies("改 `.c`／`.h`", False))
         self.assertIsNone(open_mr.applies("新增或改測試、mutant", True))
+
+    def test_path_condition_without_a_path_cannot_be_judged(self):
+        self.assertIsNone(open_mr.applies("改路徑 hooks", False, ["hooks/a.py"]))
 
     def test_checklist_items(self):
         self.assertEqual(open_mr.checklist_items(CHECKLIST)[0],

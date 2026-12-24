@@ -31,6 +31,9 @@ BUILTIN_TEMPLATE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "fw-review", "mr-template.md")
 
 FIRMWARE_FILE = re.compile(r"\.(c|h)$")
+# pr-checklist.md「什麼時候跑」欄依改到的路徑判斷的寫法
+PATH_CONDITION = "改路徑"
+BACKTICKED = re.compile(r"`([^`]+)`")
 # 使用者 2026-11-10 要求：commit 訊息、MR 描述不寫 Claude、AI 這類字眼。大小寫要一致，
 # 前後不是英數字才算（「用AI做」「claude-config」「CLAUDE.md」都不誤判）
 FORBIDDEN_WORDS = re.compile(r"(?<![A-Za-z0-9_])(Claude|Anthropic|AI)(?![A-Za-z0-9_])")
@@ -112,8 +115,21 @@ def checklist_items(text):
     return items
 
 
-def applies(when, firmware_changed):
-    """回傳 True（要跑）、False（不用跑）、None（腳本判斷不了，要人確認）。"""
+def path_matches(path, listed):
+    """listed 以 / 結尾是資料夾（含底下所有檔案），否則是一個檔案。"""
+    return path.startswith(listed) if listed.endswith("/") else path == listed
+
+
+def applies(when, firmware_changed, changed_paths=()):
+    """回傳 True（要跑）、False（不用跑）、None（腳本判斷不了，要人確認）。
+
+    條件寫「改路徑 `資料夾/`、`檔案`」時，看分支有沒有改到列出的路徑；只改 .md 不算。"""
+    if when.startswith(PATH_CONDITION):
+        listed = BACKTICKED.findall(when)
+        if not listed:
+            return None
+        return any(path_matches(path, entry)
+                   for path in changed_paths if not path.endswith(".md") for entry in listed)
     if when.startswith("每個"):
         return True
     if re.search(r"改\s*`?\.c`?[／/]`?\.h", when) and "測試" not in when:
@@ -234,7 +250,7 @@ def find_checklist(repo, target):
     return checklist_in_claude_config(repo, target)
 
 
-def check_checklist(repo, target, body, firmware_changed, results):
+def check_checklist(repo, target, body, firmware_changed, changed_paths, results):
     path = find_checklist(repo, target)
     if not os.path.isfile(path):
         results.append((INFO, "前置檢查", f"找不到清單（repo 的 {CHECKLIST_PATH}，也沒有 {os.path.normpath(path)}）："
@@ -250,7 +266,7 @@ def check_checklist(repo, target, body, firmware_changed, results):
             positions[cmd] = i
     ran_any = False
     for cmd, when in items:
-        need = applies(when, firmware_changed)
+        need = applies(when, firmware_changed, changed_paths)
         if cmd not in positions:
             if need:
                 results.append((FAIL, "前置檢查", f"`{cmd}`（{when}）在 Evidence 沒有輸出：跑完貼摘要行；跑不了的寫「未跑」與原因"))
@@ -439,7 +455,9 @@ def run_checks(repo, target, body, project=":id"):
     check_placeholders(body, templates, results)
     check_forbidden(body, results)
     check_closes(body, firmware, results, project)
-    ran = check_checklist(repo, target, body, firmware, results)
+    # 路徑條件要看得到搬走前的路徑；-z 讓中文檔名維持原樣，不加引號跳脫
+    touched = git(repo, "diff", "--name-only", "--no-renames", "-z", f"{ref}...HEAD").stdout.split("\0")
+    ran = check_checklist(repo, target, body, firmware, [p for p in touched if p], results)
     if ran:
         check_stamp(repo, body, results)
     reasons = []
