@@ -17,6 +17,7 @@ cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppch
 的修改、push 的不是目前的分支），擋下並列出這些檔案，不用和送出內容不同的檔案算出結果。
 另外只警告、不擋：改動的行新增了 #define，值（整數，0 和 1 除外）和既有標頭的 #define 相同、名稱不同、
 名稱又有共同的字詞（以 _ 分隔）時，列出兩邊，提醒改用既有的名稱或搬到共用標頭。
+只改空白（縮排、行內空格）的舊行不算改動的行；斷行或併行（例如把大括號移到下一行）仍然算。
 移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
 和 git status 顯示 R 的判斷相同。
 
@@ -232,7 +233,9 @@ def changed_lines(repo_root, diff_range, relative_path, old_path):
     """diff_range：commit 前是 ("--cached", 基準)，push 前是 (基準, 要 push 的 commit)。"""
     # 改名的檔案要把舊路徑一起交給 -M 配對；只給新路徑時，基準版本沒有這個檔案，整個檔案都會算成新加入的行
     pathspecs = [relative_path] if old_path is None else [old_path, relative_path]
-    diff = run_git(repo_root, "diff", "-M", "-U0", "--no-color", "--no-ext-diff", *diff_range, "--", *pathspecs)
+    # --ignore-all-space：改縮排、行內空格的舊行不算改動行，不然排版會迫使作者順手修無關的舊違規
+    diff = run_git(repo_root, "diff", "-M", "-U0", "--ignore-all-space", "--no-color", "--no-ext-diff",
+                   *diff_range, "--", *pathspecs)
     lines = set()
     for header in HUNK_HEADER_PATTERN.finditer(diff or ""):
         first_line = int(header.group(1))

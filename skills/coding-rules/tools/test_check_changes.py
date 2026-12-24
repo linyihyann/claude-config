@@ -601,5 +601,74 @@ class CmakePresetTest(unittest.TestCase):
             check_changes.compiler_settings(self.repo, self.project, run)
 
 
+REINDENTED_CODE = "void legacy(char *out)\n{\n\tsprintf(out, \"x\");\n}\n"
+RESPACED_CODE = "void legacy(char *out)\n{\n    sprintf( out,\"x\" );\n}\n"
+REINDENTED_AND_CHANGED_CODE = "void legacy(char *out)\n{\n\tsprintf(out, \"z\");\n}\n"
+
+
+class WhitespaceOnlyLineTest(unittest.TestCase):
+    """只改空白（縮排、行內空格）的舊行不算改動行；內容有改的照舊回報。
+    依據：使用者 2026-12-24 決定（controller #73 改縮排時，舊行的違規被迫一起修，diff 混進無關改動）。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp_dir.name)
+        git(self.repo, "init", "-q")
+        git(self.repo, "config", "user.name", "test")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "core.autocrlf", "false")
+        git(self.repo, "config", "codingrules.cppcheck", str(self.repo / "no-cppcheck.exe"))
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (self.repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+        (self.repo / OLD_PATH).parent.mkdir(parents=True)
+        (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "legacy code")
+        self.base_sha = git(self.repo, "rev-parse", "HEAD")
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def write_and_stage(self, code):
+        (self.repo / OLD_PATH).write_text(code, encoding="utf-8")
+        git(self.repo, "add", OLD_PATH)
+
+    def test_pre_commit_passes_a_reindented_line(self):
+        self.write_and_stage(REINDENTED_CODE)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_pre_commit_passes_a_line_with_only_inner_spacing_changed(self):
+        self.write_and_stage(RESPACED_CODE)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_working_tree_passes_a_reindented_line(self):
+        (self.repo / OLD_PATH).write_text(REINDENTED_CODE, encoding="utf-8")
+        result = run_hook(self.repo, WORKING_TREE)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_pre_push_passes_a_reindented_line(self):
+        self.write_and_stage(REINDENTED_CODE)
+        git(self.repo, "commit", "-q", "-m", "reindent")
+        local_sha = git(self.repo, "rev-parse", "HEAD")
+        push_line = f"refs/heads/main {local_sha} refs/heads/main {self.base_sha}\n"
+        result = run_hook(self.repo, "pre-push", "origin", stdin_text=push_line)
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+
+    def test_pre_commit_reports_a_reindented_line_whose_content_changed(self):
+        self.write_and_stage(REINDENTED_AND_CHANGED_CODE)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+    def test_pre_commit_reports_only_the_added_line_next_to_a_reindented_line(self):
+        self.write_and_stage(REINDENTED_CODE + ADDED_LINE)
+        result = run_hook(self.repo, "pre-commit")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertNotIn(f"{OLD_PATH}:{LEGACY_SPRINTF_LINE_NUMBER}", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
