@@ -476,7 +476,8 @@ def is_header_to_check(relative_path, config):
         return False
     if not check_changes.is_checked_path(relative_path, config):
         return False
-    skipped = config.get("test_dirs", []) + config.get("generated_headers", [])
+    skipped = (config.get("test_dirs", []) + config.get("generated_headers", [])
+               + config.get("vendor_headers", []))
     return not any(fnmatch.fnmatchcase(relative_path, pattern) for pattern in skipped)
 
 
