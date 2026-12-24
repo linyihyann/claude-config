@@ -2,6 +2,24 @@
 
 Run every item before opening a merge request into `LoRa_Security`. Each one mirrors a job in `.gitlab-ci.yml`, so a local failure is the pipeline failure you would otherwise see after the push. How to report the results is in `D:\claude-config\rules\auto-commit-push-mr.md` ("PR 的時機").
 
+## 檢查表
+
+`open_mr.py` 只讀這張表。各項的完整指令、完成條件與原因在下面的編號說明。
+
+| 檢查 | 指令 | 什麼時候跑 |
+|---|---|---|
+| 1 Commit messages | `python tools/ci/lint_commit_msg.py --range origin/AB_Bank..HEAD` | 每個 MR |
+| 2 Copies stay untouched | `git diff --name-only origin/LoRa_Security...HEAD -- tools/test/engine` | 改路徑 `tools/test/engine/`、`tools/ci/check_requirements.py`、`tools/ci/check_toolchain.py`、`tools/ci/crap.py`、`tools/ci/gitlab_junit.py`、`tools/ci/toolchain.json`、`tools/ci/changelog_section.py`、`tools/ci/fw_version.py`、`tools/ci/lint_commit_msg.py`、`tools/ci/hooks/commit-msg`、`V3_nonTrustZone/cmake/stm32_firmware.cmake`、`V3_nonTrustZone/cmake/stm32cubeide-gcc.cmake` |
+| 3 New top-level entries | `git diff --name-only origin/LoRa_Security...HEAD \| cut -d/ -f1 \| sort -u` | 改路徑 `*` |
+| 4 Host tests | `ctest --preset host-test` | 改路徑 `*.c`、`*.h`、`tools/test/` |
+| 4 Host tests | `python ../ci/check_requirements.py` | 改路徑 `*.c`、`*.h`、`tools/test/` |
+| 5 CRAP | `python ../ci/crap.py` | 改路徑 `*.c` |
+| 6 Mutant catalog | `python engine/mutate.py --coverage` | 改路徑 `*.c`、`*.h`、`tools/test/` |
+| 7 Image packer | `python -m unittest discover -s tools -p "test_image_pack.py"` | 改路徑 `tools/image_pack.py`、`tools/test_image_pack.py`、`tools/keys/` |
+| 8 Headers | `python D:/claude-config/skills/coding-rules/tools/check_headers.py` | 改路徑 `*.h` |
+
+## 說明
+
 1. **Commit messages** (`commit-msg:lint`): `python tools/ci/lint_commit_msg.py --range origin/AB_Bank..HEAD`. The job's `COMMIT_LINT_BASE` in `.gitlab-ci.yml` is `AB_Bank`, so the range starts there, not at `origin/LoRa_Security`. Done when it exits 0.
 2. **Copies stay untouched** (`toolkit:host-test`, `toolkit:cmake`, `toolkit:drift`): these paths are copies of ci-common `toolkit/`, compared by sha256. Run `git diff --name-only origin/LoRa_Security...HEAD -- tools/test/engine tools/ci/check_requirements.py tools/ci/check_toolchain.py tools/ci/crap.py tools/ci/gitlab_junit.py tools/ci/toolchain.json tools/ci/changelog_section.py tools/ci/fw_version.py tools/ci/lint_commit_msg.py tools/ci/hooks/commit-msg V3_nonTrustZone/cmake/stm32_firmware.cmake V3_nonTrustZone/cmake/stm32cubeide-gcc.cmake`. Done when it prints nothing; a changed copy goes to ci-common first and returns as a whole-file copy.
 3. **New top-level entries** (`.rules:skip-docs-only`): `git diff --name-only origin/LoRa_Security...HEAD | cut -d/ -f1 | sort -u`. Done when every name is either listed under `changes:` in `.gitlab-ci.yml` or a docs-only path; a missing one is added to that list in the same MR, otherwise its merge builds nothing.

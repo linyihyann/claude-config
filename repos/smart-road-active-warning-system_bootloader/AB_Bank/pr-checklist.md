@@ -4,6 +4,26 @@ Run every item before opening a merge request into `AB_Bank`. Each one mirrors a
 
 Run from the repo root unless the item says otherwise. Items 4-6 need `HOSTCC` set (D182: `C:\MinGW\bin\gcc.exe`) and that folder on PATH (`tools/test/README.md`).
 
+## 檢查表
+
+`open_mr.py` 只讀這張表。各項的完整指令、完成條件與原因在下面的編號說明。
+
+| 檢查 | 指令 | 什麼時候跑 |
+|---|---|---|
+| 1 Commit messages | `python tools/ci/lint_commit_msg.py --range origin/AB_Bank..HEAD` | 每個 MR |
+| 2 Copies stay untouched | `git diff --name-only origin/AB_Bank...HEAD -- tools/test/engine` | 改路徑 `tools/test/engine/`、`tools/ci/check_requirements.py`、`tools/ci/check_toolchain.py`、`tools/ci/crap.py`、`tools/ci/gitlab_junit.py`、`tools/ci/toolchain.json`、`tools/ci/changelog_section.py`、`tools/ci/fw_version.py`、`tools/ci/lint_commit_msg.py`、`tools/ci/hooks/commit-msg`、`V3_nonTrustZone_changegroup/cmake/stm32_firmware.cmake`、`V3_nonTrustZone_changegroup/cmake/stm32cubeide-gcc.cmake` |
+| 3 Host toolchain | `python tools/ci/check_toolchain.py` | 改路徑 `*` |
+| 4 Host tests | `ctest --preset host-test` | 改路徑 `*.c`、`*.h`、`tools/test/` |
+| 5 CRAP | `python ../ci/crap.py` | 改路徑 `*.c` |
+| 6 Mutant catalog | `python engine/mutate.py --coverage` | 改路徑 `*.c`、`*.h`、`tools/test/` |
+| 7 Firmware builds | `cmake --build --preset Debug` | 改路徑 `V3_nonTrustZone_changegroup/` |
+| 7 Firmware builds | `cmake --build --preset BASE` | 改路徑 `V3_nonTrustZone_changegroup/` |
+| 8 Copies in other repos | `Copies in other repos` | 改路徑 `V3_nonTrustZone_changegroup/` |
+| 10 Data shared with interrupts | `python tools/check_shared_data.py` | 改路徑 `*.c`、`*.h`、`tools/check_shared_data.py` |
+| 10 Data shared with interrupts | `python -m unittest discover -s tools -p "test_check_shared_data.py"` | 改路徑 `tools/check_shared_data.py`、`tools/test_check_shared_data.py` |
+
+## 說明
+
 1. **Commit messages** (`commit-msg:lint`): `python tools/ci/lint_commit_msg.py --range origin/AB_Bank..HEAD`. Done when it exits 0.
 2. **Copies stay untouched** (`toolkit:drift`, `toolkit:host-test`, `toolkit:cmake`): these paths are copies of ci-common `toolkit/`, compared by sha256. Run `git diff --name-only origin/AB_Bank...HEAD -- tools/test/engine tools/ci/check_requirements.py tools/ci/check_toolchain.py tools/ci/crap.py tools/ci/gitlab_junit.py tools/ci/toolchain.json tools/ci/changelog_section.py tools/ci/fw_version.py tools/ci/lint_commit_msg.py tools/ci/hooks/commit-msg V3_nonTrustZone_changegroup/cmake/stm32_firmware.cmake V3_nonTrustZone_changegroup/cmake/stm32cubeide-gcc.cmake`. Done when it prints nothing; a changed copy goes to ci-common first and returns as a whole-file copy.
 3. **Host toolchain** (`toolchain:host-test`): `python tools/ci/check_toolchain.py`. Done when it exits 0 (host gcc, lizard and ruby match `tools/ci/toolchain.json`).
