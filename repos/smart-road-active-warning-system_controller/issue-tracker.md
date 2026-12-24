@@ -27,7 +27,7 @@ Open the issue in the project whose code the work changes. Work that spans proje
 - `no-hardware`: build, host tests, and static checks are enough to verify the whole ticket; no hardware needed.
 - `needs-hardware`: verifying the ticket needs a person at the hardware: flashing a board, a HIL run, a bench measurement.
 - `P1` / `P2` / `P3`: priority, `P1` first. `weekly-report` plans next week from these.
-- `integrated`: the ticket's branch is merged into its spec's integration branch, which is not merged yet. Added when the ticket merges in; removed when the integration MR merges and the ticket closes. Not a review result.
+- `integrated`: the ticket's branch is merged into the integration branch of its spec or batch, which is not merged yet. Added when the ticket merges in; removed when the integration MR merges and the ticket closes. Not a review result.
 - `ready`: triaged; the approach and acceptance criteria are complete, so code work can start. With `needs-hardware`, the MR merges only after the hardware check passes.
 - `bench`: only the hardware check is left.
 - `external`: waiting for data or an action from outside.
