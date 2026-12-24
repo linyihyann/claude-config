@@ -21,13 +21,16 @@ cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppch
 移動或改名的檔案和舊路徑比較，只算真的改動的行；是不是改名依 git 預設的改名偵測（內容相似度 50% 以上），
 和 git status 顯示 R 的判斷相同。
 
-手動檢查還沒 commit 的改動：在 repo 內任何目錄執行 python check_changes.py working-tree。改動的行是工作目錄
+手動檢查還沒 commit 的改動：python check_changes.py working-tree [--repo <路徑>]。--repo 是要檢查的 repo
+裡的任何資料夾（檢查整個 repo），沒給時用目前目錄；給了但不是 git repo 裡的資料夾時結束碼不是 0。改動的行是工作目錄
 （含已暫存與未暫存的修改）和 HEAD 的差異，加上沒有被 .gitignore 忽略的未追蹤檔案（整個檔案都算新的行）；
 這個模式讀的就是工作目錄，所以不擋工作目錄和暫存區不同的檔案。
-結束碼 0 時在 stdout 印一行結果（通過、沒有要檢查的變更、或沒有設定檔而沒檢查）；hook 模式通過時不輸出。
+結束碼 0 時在 stdout 印一行結果（通過、沒有要檢查的變更、或沒有設定檔而沒檢查），結果行寫出檢查的 repo 根目錄；
+hook 模式通過時不輸出。
 
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
+import argparse
 import fnmatch
 import json
 import os
@@ -45,6 +48,7 @@ GUARDED_EXTENSIONS = (".c", ".h")
 HOOK_PRE_COMMIT = "pre-commit"
 HOOK_PRE_PUSH = "pre-push"
 MODE_WORKING_TREE = "working-tree"
+REPO_OPTION = "--repo"
 CPPCHECK_GIT_CONFIG_KEY = "codingrules.cppcheck"
 ZERO_SHA = "0" * 40
 # git 的空樹物件：沒有基準版本（第一個 commit）時拿來比較，所有行都算新的
@@ -149,6 +153,7 @@ BLOCK_FOOTER = (
     "不要用 --no-verify 略過檢查。"
 )
 INTERNAL_ERROR_MESSAGE = "{hook}：檢查程式出錯，這次沒有檢查：{error}"
+BAD_REPO_MESSAGE = "{hook}：" + REPO_OPTION + " 指到的不是 git repo 裡的資料夾，這次沒有檢查：{path!r}"
 NO_CONFIG_MESSAGE = "找不到 " + CONFIG_FILE_NAME + "，沒有檢查"
 NO_CHANGES_MESSAGE = "沒有要檢查的 .c／.h 變更"
 PASS_MESSAGE = "沒有要擋下的項目（改動的 .c／.h 共 {count} 個檔案）"
@@ -630,34 +635,59 @@ def collect_changes(hook_name, repo_root, config, hook_arguments):
     return pre_push_changes(repo_root, config, remote_name, sys.stdin.read().splitlines())
 
 
-def print_manual_result(hook_name, message):
+def print_manual_result(hook_name, label, message):
     """只有手動執行的 working-tree 模式印結果，讓人分得出檢查過和沒檢查；git hook 通過時不輸出。"""
     if hook_name == MODE_WORKING_TREE:
-        print(f"{hook_name}：{message}")
+        print(f"{label}：{message}")
+
+
+def requested_repo(arguments):
+    """回傳 working-tree 模式的 --repo 值；沒給時是 None。其他引數、缺值都由 argparse 結束程式（結束碼 2）：
+    打錯的選項被忽略時，檢查的會是目前目錄。"""
+    parser = argparse.ArgumentParser(prog=f"check_changes.py {MODE_WORKING_TREE}", allow_abbrev=False)
+    parser.add_argument(REPO_OPTION)
+    return parser.parse_args(arguments).repo
+
+
+def find_repo_root(requested):
+    """requested 是 None 時從目前目錄找。不在 git repo 裡、或 requested 不是資料夾時回傳 None。"""
+    # Path("") 就是目前目錄，空字串要先擋掉
+    if requested is not None and (not requested or not Path(requested).is_dir()):
+        return None
+    folder = Path.cwd() if requested is None else Path(requested)
+    top_level = run_git(folder, "rev-parse", "--show-toplevel")
+    return Path(top_level.strip()) if top_level else None
 
 
 def main(argv):
     hook_name = argv[1]
-    repo_root = Path((run_git(Path.cwd(), "rev-parse", "--show-toplevel") or "").strip())
+    is_manual = hook_name == MODE_WORKING_TREE
+    requested = requested_repo(argv[2:]) if is_manual else None
+    found_root = find_repo_root(requested)
+    if requested is not None and found_root is None:
+        print(BAD_REPO_MESSAGE.format(hook=hook_name, path=requested), file=sys.stderr)
+        return EXIT_BLOCK
+    repo_root = found_root or Path()
+    label = f"{hook_name}（{found_root.as_posix()}）" if is_manual and found_root else hook_name
     config = load_config(repo_root)
     if config is None:
-        print_manual_result(hook_name, NO_CONFIG_MESSAGE)
+        print_manual_result(hook_name, label, NO_CONFIG_MESSAGE)
         return EXIT_PASS
     changes, differing_paths = collect_changes(hook_name, repo_root, config, argv[2:])
     if differing_paths:
         return report_differing_paths(hook_name, differing_paths)
     if not changes:
-        print_manual_result(hook_name, NO_CHANGES_MESSAGE)
+        print_manual_result(hook_name, label, NO_CHANGES_MESSAGE)
         return EXIT_PASS
     findings = []
     for relative_path, lines in changes.items():
         findings += banned_findings(repo_root, relative_path, lines)
-    for warning_line in duplicate_define_lines(repo_root, config, changes, hook_name):
+    for warning_line in duplicate_define_lines(repo_root, config, changes, label):
         print(warning_line, file=sys.stderr)
-    found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, hook_name)
-    exit_code = report(hook_name, findings + found_by_cppcheck, incomplete)
+    found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, label)
+    exit_code = report(label, findings + found_by_cppcheck, incomplete)
     if exit_code == EXIT_PASS:
-        print_manual_result(hook_name, PASS_MESSAGE.format(count=len(changes)))
+        print_manual_result(hook_name, label, PASS_MESSAGE.format(count=len(changes)))
     return exit_code
 
 

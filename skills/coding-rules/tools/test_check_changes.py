@@ -35,6 +35,11 @@ def git(repo, *arguments, stdin_text=None):
                           text=True, check=True).stdout.strip()
 
 
+def result_line(repo, message):
+    """working-tree 的結果行：寫出檢查的 repo 根目錄（claude-config #1）。根目錄的寫法以 git 回報的為準。"""
+    return f"working-tree（{git(repo, 'rev-parse', '--show-toplevel')}）：{message}"
+
+
 def run_hook(repo, hook_name, *hook_arguments, stdin_text=""):
     return subprocess.run([sys.executable, str(CHECK_CHANGES), hook_name, *hook_arguments], cwd=repo,
                           input=stdin_text, capture_output=True, text=True, encoding="utf-8", check=False)
@@ -294,7 +299,7 @@ class WorkingTreeModeTest(unittest.TestCase):
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         ["working-tree：沒有要擋下的項目（改動的 .c／.h 共 1 個檔案）"])
+                         [result_line(self.repo, "沒有要擋下的項目（改動的 .c／.h 共 1 個檔案）")])
 
     def test_counts_a_modified_source_and_an_untracked_header_in_the_pass_summary(self):
         self.commit_legacy_code()
@@ -303,27 +308,27 @@ class WorkingTreeModeTest(unittest.TestCase):
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         ["working-tree：沒有要擋下的項目（改動的 .c／.h 共 2 個檔案）"])
+                         [result_line(self.repo, "沒有要擋下的項目（改動的 .c／.h 共 2 個檔案）")])
 
     def test_says_there_is_nothing_to_check_without_changes(self):
         self.commit_legacy_code()
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["working-tree：沒有要檢查的 .c／.h 變更"])
+        self.assertEqual(result.stdout.splitlines(), [result_line(self.repo, "沒有要檢查的 .c／.h 變更")])
 
     def test_says_there_is_nothing_to_check_when_only_another_file_type_changed(self):
         self.commit_legacy_code()
         (self.repo / "fw/notes.txt").write_text("notes\n", encoding="utf-8")
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["working-tree：沒有要檢查的 .c／.h 變更"])
+        self.assertEqual(result.stdout.splitlines(), [result_line(self.repo, "沒有要檢查的 .c／.h 變更")])
 
     def test_says_nothing_was_checked_without_coding_rules_config(self):
         (self.repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         ["working-tree：找不到 .coding-rules.json，沒有檢查"])
+                         [result_line(self.repo, "找不到 .coding-rules.json，沒有檢查")])
 
     def test_does_not_print_the_pass_summary_when_blocked(self):
         self.commit_legacy_code()
@@ -331,6 +336,95 @@ class WorkingTreeModeTest(unittest.TestCase):
         result = run_hook(self.repo, WORKING_TREE)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertNotIn("沒有要擋下的項目", result.stdout)
+
+
+class RepoOptionTest(unittest.TestCase):
+    """claude-config #1：working-tree 在錯的目錄執行時印「沒有要檢查的變更」，看起來像通過；用 --repo 指定
+    要檢查的 repo。self.elsewhere 是另一個沒有任何改動的 repo，指令都從那裡執行。"""
+
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="has space ")
+        root = Path(self.temp_dir.name)
+        self.repo = self.make_repo(root / "work tree")
+        self.elsewhere = self.make_repo(root / "elsewhere")
+        self.plain_folder = root / "plain"
+        self.plain_folder.mkdir()
+        self.missing_folder = root / "missing"
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def make_repo(self, repo):
+        (repo / OLD_PATH).parent.mkdir(parents=True)
+        git(repo, "init", "-q")
+        git(repo, "config", "user.name", "test")
+        git(repo, "config", "user.email", "test@example.com")
+        git(repo, "config", "core.autocrlf", "false")
+        git(repo, "config", "codingrules.cppcheck", str(repo / "no-cppcheck.exe"))
+        config = {"cppcheck_projects": [{"project_dir": PROJECT_DIR, "build_configuration": "Debug"}]}
+        (repo / ".coding-rules.json").write_text(json.dumps(config), encoding="utf-8")
+        (repo / OLD_PATH).write_text(LEGACY_CODE, encoding="utf-8")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "legacy code")
+        return repo
+
+    def append(self, line):
+        with (self.repo / OLD_PATH).open("a", encoding="utf-8") as source:
+            source.write(line)
+
+    def check(self, *arguments):
+        return run_hook(self.elsewhere, WORKING_TREE, *arguments)
+
+    def assert_refused(self, result):
+        self.assertNotEqual(result.returncode, EXIT_PASS, result.stdout)
+        self.assertEqual(result.stdout, "", result.stderr)
+        self.assertIn("--repo", result.stderr)
+        self.assertNotIn("沒有要檢查的", result.stderr)
+
+    def test_checks_the_given_repo_and_names_its_root_when_passing(self):
+        self.append(CLEAN_LINE)
+        result = self.check("--repo", str(self.repo))
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [result_line(self.repo, "沒有要擋下的項目（改動的 .c／.h 共 1 個檔案）")])
+
+    def test_reports_the_violation_of_the_given_repo_and_names_its_root(self):
+        self.append(ADDED_LINE)
+        result = self.check("--repo", str(self.repo))
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+        self.assertIn(git(self.repo, "rev-parse", "--show-toplevel"), result.stderr)
+
+    def test_accepts_the_option_written_with_an_equals_sign(self):
+        self.append(ADDED_LINE)
+        result = self.check(f"--repo={self.repo}")
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+
+    def test_checks_the_whole_repo_when_given_a_subfolder(self):
+        self.append(ADDED_LINE)
+        (self.repo / "docs").mkdir()
+        result = self.check("--repo", str(self.repo / "docs"))
+        self.assertEqual(result.returncode, EXIT_BLOCK, result.stderr)
+        self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
+
+    def test_refuses_a_path_that_does_not_exist(self):
+        self.assert_refused(self.check("--repo", str(self.missing_folder)))
+
+    def test_refuses_a_folder_that_is_not_in_a_git_repo(self):
+        self.assert_refused(self.check("--repo", str(self.plain_folder)))
+
+    def test_refuses_a_file(self):
+        self.assert_refused(self.check("--repo", str(self.repo / OLD_PATH)))
+
+    def test_refuses_an_empty_value(self):
+        self.assert_refused(self.check("--repo", ""))
+
+    def test_refuses_the_option_without_a_value(self):
+        self.assert_refused(self.check("--repo"))
+
+    def test_refuses_a_misspelled_option(self):
+        self.assert_refused(self.check("--rep", str(self.repo)))
 
 
 class HookModeSilentPassTest(unittest.TestCase):
