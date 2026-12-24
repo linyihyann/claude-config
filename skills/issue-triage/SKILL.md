@@ -54,7 +54,7 @@ disable-model-invocation: true
 
 - 補充的驗收條件與使用者的決定寫進 issue 內文，用 `tools/put_description.py`；決定寫明日期
 - `可以做`、`先改再實測` 加 `ready`；`只要實測` 加 `bench`；`等外部` 加 `external`。`needs-hardware`／`no-hardware` 和判斷不同時改正。label 不存在時先建
-- 使用者沒回答的題目，那張 issue 不加 `ready`
+- 使用者沒回答的題目，那張 issue 不加 `ready`；決定要先做別的工作（例如先改檢查工具）才能開始的也不加，在內文寫明前置
 - `已過時`：使用者在這次確認裡同意關閉的才關，先留言寫出證據
 - issue 的文字照 `rules/auto-commit-push-mr.md` 的「Issue」
 
