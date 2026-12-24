@@ -23,6 +23,7 @@ CONFIG = {
     "exclude": ["fw/Drivers/*"],
     "test_dirs": ["fw/test/*"],
     "generated_headers": ["fw/Core/Inc/main.h"],
+    "vendor_headers": ["fw/Core/radio/inc/radio.h"],
 }
 CLEAN_HEADER = "#ifndef X_H\n#define X_H\nvoid f(int a);\n#endif\n"
 TYPEDEF_HEADER = "#ifndef X_H\n#define X_H\ntypedef uint8_t byte_t;\nvoid f(int a);\n#endif\n"
@@ -412,6 +413,22 @@ class SelectionTest(CliTestCase):
         result = self.check()
         self.assertEqual([SUMMARY_NO_HEADERS], result.stdout.splitlines())
         self.assertEqual(EXIT_PASS, result.returncode)
+
+    def test_vendor_header_is_not_checked(self):
+        self.write("fw/Core/radio/inc/radio.h", TYPEDEF_HEADER)
+        self.commit()
+        result = self.check()
+        self.assertEqual([SUMMARY_NO_HEADERS], result.stdout.splitlines())
+        self.assertEqual(EXIT_PASS, result.returncode)
+
+    def test_team_header_beside_vendor_header_is_checked(self):
+        self.write("fw/Core/radio/inc/radio.h", TYPEDEF_HEADER)
+        self.write("fw/Core/radio/inc/lora_app.h", TYPEDEF_HEADER)
+        self.commit()
+        result = self.check()
+        self.assertEqual(["FAIL fw/Core/radio/inc/lora_app.h:3: 型別定義: byte_t",
+                          "check_headers: 檢查 1 個 .h，FAIL 1，CHECK 0"], result.stdout.splitlines())
+        self.assertEqual(EXIT_FOUND, result.returncode)
 
     def test_header_outside_project_dir_is_not_checked(self):
         self.write("other/out.h", TYPEDEF_HEADER)
