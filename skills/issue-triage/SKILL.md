@@ -1,0 +1,63 @@
+---
+name: issue-triage
+description: 整理 GitLab 上零散的 issue：對照程式碼分類、補驗收條件，一次問完要決定的事，確認後加上 label 交給後面的流程。
+disable-model-invocation: true
+---
+
+# Issue Triage
+
+輸入：`/issue-triage <目標分支>`，或 `/issue-triage #N #M …`。只處理目前這個 repo。目標：讓通過的 issue 之後能自動做完，中途不用再問使用者，所以要使用者決定的事都在這裡問完。
+
+使用者確認（第 4 步）之前不寫 GitLab。使用者說「試跑」時做到第 3 步為止。
+
+## Label
+
+- `ready`：整理過、可以開始改程式。同時有 `needs-hardware` 時，MR 要等實測通過才合併
+- `bench`：只剩實測
+- `external`：等外部的資料或動作
+
+## 1. 取 issue
+
+讀 `D:\claude-config\references\glab.md`，用 `glab api --paginate` 取開著的 issue，每張的內文與留言（`issues/<iid>/notes`，略過 `system`）存成一個檔案放 scratchpad；要決定的事常寫在留言裡。
+
+- 指定目標分支時，取 label 和分支名稱相同的；label 名稱和分支名稱寫法不同（例如 `Auto Update` 與 `Auto_Update`）時也取，並在清單指出
+- 略過並列出原因：已有 `integrated`、`ready`、`bench`、`external`；本身是 spec；`## Parent` 指向 spec 的 ticket（由 `/implement-spec` 做）
+- 指名的 issue 沒有分支 label 時，先問使用者目標分支，附上建議，一次問完
+
+做完的條件：每張開著、在範圍內的 issue 都歸為「要整理」或「略過」。
+
+## 2. 交 `issue-triager`
+
+1. 開唯讀用的 worktree：`git worktree add --detach <scratchpad>/triage-<分支> origin/<目標分支>`（先 `git fetch`）。主工作樹可能落後或停在別的分支
+2. 依改到的模組分組，每組 3～5 張（推測值，還沒有量測依據）；看不出模組的自成一組
+3. 每組開一個 `issue-triager`，同一則訊息平行開。prompt 只寫：worktree 路徑、目標分支、GitLab 專案、這組的 issue 編號與內文檔路徑、同一批其他 issue 的編號與標題（用來找重複）
+
+做完的條件：每張要整理的 issue 都有一份格式完整的回報。
+
+## 3. 彙整成清單
+
+- 抽查：分類是 `已過時` 的每一張，和其他類各至少一張，主對話自己讀證據的那一行。不符時整組重派
+- 跨組比對：重複、先後順序、改到同一個檔案
+- 同一個決定影響好幾張 issue 時，合併成一題
+
+在回覆列出：
+
+1. 每張一列的表：編號、標題、分類、一句理由；略過的寫張數與原因
+2. 要使用者決定的題目，編號；每題附選項、好處與代價、建議與原因
+3. 確認後會寫進 GitLab 的內容：補充的驗收條件（完整文字）、要加的 label、建議關閉的 issue 與證據
+
+做完的條件：表上的張數等於第 1 步「要整理」的張數。
+
+## 4. 確認後寫回
+
+使用者確認整份清單後：
+
+- 補充的驗收條件與使用者的決定寫進 issue 內文，用 `tools/put_description.py`；決定寫明日期
+- `可以做`、`先改再實測` 加 `ready`；`只要實測` 加 `bench`；`等外部` 加 `external`。`needs-hardware`／`no-hardware` 和判斷不同時改正。label 不存在時先建
+- 使用者沒回答的題目，那張 issue 不加 `ready`
+- `已過時`：使用者在這次確認裡同意關閉的才關，先留言寫出證據
+- issue 的文字照 `rules/auto-commit-push-mr.md` 的「Issue」
+
+做完的條件：重新讀回每張改過的 issue，內文與 label 和確認的清單一致。最後回報各分類的張數。
+
+第 2 步的 worktree 在流程結束時刪掉，試跑停在第 3 步時也一樣。
