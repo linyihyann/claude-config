@@ -28,7 +28,7 @@
 | 8. PR | Sonnet | medium | 主對話 |
 | 5～8. `/implement-spec` 的主對話 | Sonnet | high | 主對話 |
 | `/issue-triage` 的主對話 | Opus | medium | 主對話，用 `/model` 切 |
-| `/issue-implement` 的主對話（skill 還沒建立） | Sonnet | high | 主對話，用 `/model` 切 |
+| `/issue-implement` 的主對話 | Sonnet | high | 主對話，用 `/model` 切 |
 | `/issue-bench` 的主對話（skill 還沒建立） | Opus | medium | 主對話，用 `/model` 切 |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
@@ -47,6 +47,7 @@
 - 沒改 `.c`／`.h` 的工作（文件、設定、rules）：不走第 5～7 步，改完直接到第 8 步
 - 做 ticket 之前先看它的 Parent：有 Parent spec 的 ticket，和同一個 repo 裡同一份 spec 的其他 ticket 算同一件工作，第 7 步審查與第 8 步 MR 等這些 ticket 都做完才做一次，不論是不是用 `/implement-spec`；交接文件寫的時機與這條不同時，以這條為準。spec 的 ticket 分散在幾個 repo 時，每個 repo 各自一個 MR，跨 repo 的 ticket 不互相等；要在某張 ticket 紅綠完成後先審，要使用者明說
 - spec 底下的 ticket 都開好了，要一次做完：使用者輸入 `/implement-spec #<spec>`，由 skill 依依賴圖一張一張做第 5、6 步，合進同一條整合分支，第 7 步只在全部做完後對整條分支做一次，第 8 步開一個 MR。主對話的 model／effort 照表上「`/implement-spec` 的主對話」；依據：主對話要列每張 ticket 的情境清單，漏列的代價和第 4 步漏寫邊界一樣，所以 effort 用 high（推測，跑過幾份 spec 再依審查退回的次數調整）
+- 零散的 issue 由 `/issue-triage` 整理、加上 `ready` 後，使用者輸入 `/issue-implement <目標分支>` 分批做第 5～8 步。一批算一件工作：審查一次、開一個 MR，不等別的 repo（使用者 2026-12-24 決定）。各份規則裡 `/implement-spec` 的例外（mutant 的時機、ticket 分支的刪除、一個 MR），對 `/issue-implement` 的一批同樣適用
 
 開始一件工作時，在回覆裡用一行寫出從哪一步開始、跳過哪幾步與原因；使用者指定從哪一步開始時照使用者的。
 
