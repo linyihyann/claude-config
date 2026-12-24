@@ -49,11 +49,12 @@ description: "寫、改正式程式（不在 .coding-rules.json 的 test_dirs �
 - include guard
 - `#include`：取得別的標頭已經定義的型別（HAL 的 `UART_HandleTypeDef`、其他模組的型別），不重新定義
 
-例外只有三種：
+例外只有四種：
 
 - 對外函式的參數超過 4 個時，依「函式的參數與行為」改傳 `const` 結構指標，這個結構型別定義在該模組的 `.h`。只限輸入用的 `const` 結構；輸出參數不包進結構
 - 要共用的常數在 `main.h` 這類主機測試看不到的標頭時，搬到只含 `#define` 的小標頭（見「常數用 #define 表示」）
 - CubeMX 產生的標頭（如 `main.h` 的腳位定義），由 `.coding-rules.json` 的 `generated_headers` 列出
+- 原廠移植、不改介面的標頭（例如 bootloader `Core/sx126x` 裡的 Semtech 標頭），由 `.coding-rules.json` 的 `vendor_headers` 逐檔列出，不用萬用字元：同一個目錄裡也有團隊寫的標頭，要照常檢查。列入的依據（例如檔頭的原廠版權聲明）寫在 `note`。代價是之後在這些檔案新增的違規也不會列出（使用者 2026-12-24 決定，bootloader #73）
 
 所以下面這些都放 `.c`，不因為呼叫端要用就放進 `.h`：
 
