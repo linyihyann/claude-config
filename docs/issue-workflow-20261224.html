@@ -34,7 +34,7 @@ li{margin:5px 0;max-width:46em}
 <div class="wrap"><table>
 <tr><th>指令</th><th>做什麼</th><th>使用者</th><th>模型／深度</th><th>狀態</th></tr>
 <tr><td><code>/issue-triage</code></td><td>對照程式碼分類、補驗收條件、加 label</td><td>確認一次清單</td><td>Opus／medium</td><td><span class="tag done">可以使用</span></td></tr>
-<tr><td><code>/issue-implement</code></td><td>分批寫測試、改程式、審查、開 MR</td><td>不用在場</td><td>Sonnet／high</td><td><span class="tag plan">設計中，未建立</span></td></tr>
+<tr><td><code>/issue-implement</code></td><td>分批寫測試、改程式、審查、開 MR</td><td>不用在場</td><td>Sonnet／high</td><td><span class="tag done">可以使用，尚未試跑</span></td></tr>
 <tr><td><code>/issue-bench</code></td><td>備份、燒錄、實測、還原、記錄結果</td><td>接線、斷電</td><td>Opus／medium</td><td><span class="tag plan">設計中，未建立</span></td></tr>
 </table></div>
 
@@ -96,8 +96,9 @@ sequenceDiagram
 </table></div>
 <p>已有 <code>integrated</code>、<code>ready</code>、<code>bench</code>、<code>external</code> 的 issue 會略過。spec 底下的 ticket 仍由 <code>/implement-spec</code> 做。</p>
 
-<h2>第 2 段：<code>/issue-implement</code> 自動做 <span class="tag plan">設計中</span></h2>
-<p>取有 <code>ready</code> 的 issue，依 repo 與目標分支分批。每批先訂 5～8 張，這是推測值，試跑後再調整。</p>
+<h2>第 2 段：<code>/issue-implement</code> 自動做 <span class="tag done">可以使用，尚未試跑</span></h2>
+<p>輸入 <code>/issue-implement AB_Bank</code>，或指定編號。取有 <code>ready</code> 的 issue，依序分成程式、文件、實機三類，每批最多 8 張。8 張是推測值，試跑後再調整。</p>
+<p>每批審查一次、開一個 MR，不等別的 repo。</p>
 <p>下圖是一批 issue 的做法，後半段沿用 <code>/implement-spec</code>。</p>
 <div class="fig"><pre class="mermaid">
 flowchart TD
@@ -106,7 +107,7 @@ flowchart TD
   C --> D["改程式<br/>fw-code-writer"]
   D --> E{符合合併條件}
   E -->|是| F[合進整合分支]
-  E -->|否| G[標成卡住並記原因]
+  E -->|否| G[拿掉 ready<br/>在 issue 寫原因]
   F --> H{這批還有嗎}
   G --> H
   H -->|有| C
@@ -117,7 +118,9 @@ flowchart TD
 </pre></div>
 <ul>
 <li>只改註解、文件的 issue 另成一批，不用寫 mutant。</li>
-<li>要實測的 issue 單獨一批，以免整批都要等台架。</li>
+<li>要實測的 issue 單獨一批，以免整批都要等台架。CI 通過後不合併，加上 <code>bench</code> 等第 3 段。</li>
+<li>不改行為的 issue（例如常數後綴、沒用到的欄位）寫不出會失敗的測試，改用驗收條件列的建置、搜尋與既有測試確認。</li>
+<li>做不下去的 issue 拿掉 <code>ready</code>，在 issue 寫原因並保留分支，下次整理時再處理。</li>
 <li>審查時新開的 issue 不自動加 <code>ready</code>，等下次整理。</li>
 </ul>
 
@@ -155,6 +158,7 @@ flowchart TD
 <h2>相關檔案</h2>
 <ul>
 <li><code>skills/issue-triage/SKILL.md</code>：第 1 段的步驟</li>
+<li><code>skills/issue-implement/SKILL.md</code>：第 2 段的分批方式，以及和 <code>/implement-spec</code> 不同的地方</li>
 <li><code>agents/issue-triager.md</code>：分類標準與回報格式，只讀不改，Opus／high</li>
 <li><code>rules/dev-workflow.md</code>：三個指令的模型與深度</li>
 <li><code>repos/*/issue-tracker.md</code>：label 的意思</li>
