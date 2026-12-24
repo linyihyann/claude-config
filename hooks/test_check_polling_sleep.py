@@ -47,6 +47,16 @@ class BlockedTest(unittest.TestCase):
     def test_powershell_start_sleep_without_parameter_name_is_blocked(self):
         self.assert_blocked("Start-Sleep 5", tool="PowerShell")
 
+    def test_powershell_wait_process_is_blocked(self):
+        self.assert_blocked("Wait-Process -Id 64408 -Timeout 590", tool="PowerShell")
+
+    def test_wait_process_wrapped_in_powershell_command_is_blocked(self):
+        # 2026-12-22 實際的指令形式：從 Bash 用 powershell -Command 包起來等背景程序
+        self.assert_blocked('powershell -NoProfile -Command "Wait-Process -Id 64408 -Timeout 590; date"')
+
+    def test_start_sleep_wrapped_in_pwsh_short_option_is_blocked(self):
+        self.assert_blocked("pwsh -c 'Start-Sleep 5'")
+
     def test_every_listed_agent_is_covered(self):
         for agent in ("fw-code-writer", "fw-test-writer", "fw-mutant-writer"):
             self.assert_blocked("sleep 5", agent_type=agent)
@@ -65,6 +75,12 @@ class AllowedTest(unittest.TestCase):
 
     def test_word_sleep_in_echo_is_allowed(self):
         self.assert_allowed('echo "no sleep here"')
+
+    def test_wait_process_as_an_argument_is_allowed(self):
+        self.assert_allowed("grep -n Wait-Process agents/fw-code-writer.md")
+
+    def test_other_command_wrapped_in_powershell_command_is_allowed(self):
+        self.assert_allowed('powershell -NoProfile -Command "Get-Process python"')
 
     def test_foreground_test_run_is_allowed(self):
         self.assert_allowed("ctest --preset host-test -j8 --output-junit out/host-test-junit.xml")
