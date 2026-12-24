@@ -34,6 +34,8 @@ FIRMWARE_FILE = re.compile(r"\.(c|h)$")
 # pr-checklist.md「什麼時候跑」欄依改到的路徑判斷的寫法
 PATH_CONDITION = "改路徑"
 BACKTICKED = re.compile(r"`([^`]+)`")
+# 欄位裡的 \| 是指令本身的管線，不是欄位分隔
+CELL_BORDER = re.compile(r"(?<!\\)\|")
 # 使用者 2026-11-10 要求：commit 訊息、MR 描述不寫 Claude、AI 這類字眼。大小寫要一致，
 # 前後不是英數字才算（「用AI做」「claude-config」「CLAUDE.md」都不誤判）
 FORBIDDEN_WORDS = re.compile(r"(?<![A-Za-z0-9_])(Claude|Anthropic|AI)(?![A-Za-z0-9_])")
@@ -93,7 +95,7 @@ def table_rows(text):
     """回傳表格的資料列（略過表頭與分隔線），每列是去掉空白的欄位清單。"""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("|")]
     lines = [ln for ln in lines if not re.fullmatch(r"\|[\s\-:|]+\|", ln)]
-    return [[c.strip() for c in ln.strip("|").split("|")] for ln in lines[1:]]
+    return [[c.strip().replace("\\|", "|") for c in CELL_BORDER.split(ln.strip("|"))] for ln in lines[1:]]
 
 
 def template_placeholders(*template_texts):
@@ -116,14 +118,16 @@ def checklist_items(text):
 
 
 def path_matches(path, listed):
-    """listed 以 / 結尾是資料夾（含底下所有檔案），否則是一個檔案。"""
+    """listed 是 `*`（任何檔案）、`*.副檔名`、以 / 結尾的資料夾（含底下所有檔案），或一個檔案。"""
+    if listed.startswith("*"):
+        return path.endswith(listed[1:])
     return path.startswith(listed) if listed.endswith("/") else path == listed
 
 
 def applies(when, firmware_changed, changed_paths=()):
     """回傳 True（要跑）、False（不用跑）、None（腳本判斷不了，要人確認）。
 
-    條件寫「改路徑 `資料夾/`、`檔案`」時，看分支有沒有改到列出的路徑；只改 .md 不算。"""
+    條件寫「改路徑 `資料夾/`、`檔案`、`*.c`」時，看分支有沒有改到列出的路徑；只改 .md 不算。"""
     if when.startswith(PATH_CONDITION):
         listed = BACKTICKED.findall(when)
         if not listed:
@@ -258,12 +262,17 @@ def check_checklist(repo, target, body, firmware_changed, changed_paths, results
         return
     with open(path, encoding="utf-8") as f:
         items = checklist_items(f.read())
+    if not items:
+        results.append((FAIL, "前置檢查", f"清單 {os.path.normpath(path)} 讀到 0 項：腳本只讀表格"
+                        "「| 檢查 | 指令（用反引號包住） | 什麼時候跑 |」，改成這個格式"))
+        return
     evidence = section(body, "Evidence") or ""
     positions = {}
     for cmd, _ in items:
-        i = evidence.find(cmd)
-        if i >= 0:
-            positions[cmd] = i
+        # 後面緊接字母、數字或 - 的是另一個指令（host-test 與 host-test-coverage）
+        found = re.search(re.escape(cmd) + r"(?![A-Za-z0-9_-])", evidence)
+        if found:
+            positions[cmd] = found.start()
     ran_any = False
     for cmd, when in items:
         need = applies(when, firmware_changed, changed_paths)

@@ -3,6 +3,7 @@
 用真的 git repo（暫存資料夾）測，不連 GitLab。
 """
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -523,6 +524,43 @@ class PathConditionTest(Base):
         self.assertEqual(levels(results, "前置檢查的版本"), ["FAIL"])
 
 
+class ChecklistFormatTest(Base):
+    """claude-config #3：清單寫成編號清單時讀到 0 項，原本沒有任何訊息。找得到清單卻讀不到項目要 FAIL。"""
+
+    def results_of(self, checklist, evidence="輸出：OK"):
+        commit(self.repo, "docs/agents/pr-checklist.md", checklist, "docs: 清單")
+        head = commit(self.repo, "src/a.c", "int a;\n", "feat: 新增 a")
+        text = body(evidence=evidence, extra=review_block(head))
+        return open_mr.run_checks(self.repo, "main", text)[0]
+
+    def details(self, results, level):
+        return [d for lv, n, d in results if n == "前置檢查" and lv == level]
+
+    def test_numbered_list_fails_and_names_the_file(self):
+        results = self.results_of("# PR checklist\n\n1. **Tests**: `python t.py`\n")
+        fails = self.details(results, "FAIL")
+        self.assertEqual(len(fails), 1)
+        self.assertIn(os.path.join("docs", "agents", "pr-checklist.md"), fails[0])
+
+    def test_table_with_header_only_fails(self):
+        results = self.results_of("| 檢查 | 指令 | 什麼時候跑 |\n|---|---|---|\n")
+        self.assertEqual(len(self.details(results, "FAIL")), 1)
+
+    def test_longer_command_does_not_count_for_its_prefix(self):
+        checklist = ("| 檢查 | 指令 | 什麼時候跑 |\n|---|---|---|\n"
+                     "| 測試 | `ctest --preset host-test` | 每個 MR |\n")
+        results = self.results_of(checklist, "`ctest --preset host-test-coverage` 輸出：100% tests passed")
+        self.assertEqual(len(self.details(results, "FAIL")), 1)
+
+    def test_shorter_command_after_the_longer_one_counts(self):
+        checklist = ("| 檢查 | 指令 | 什麼時候跑 |\n|---|---|---|\n"
+                     "| 測試 | `ctest --preset host-test` | 每個 MR |\n")
+        evidence = ("`ctest --preset host-test-coverage` 輸出：100% tests passed\n"
+                    "`ctest --preset host-test` 輸出：100% tests passed")
+        results = self.results_of(checklist, evidence)
+        self.assertEqual(len(self.details(results, "PASS")), 1)
+
+
 class RepoChecklistTest(unittest.TestCase):
     """claude-config #2：repos/claude-config/main/pr-checklist.md 要讓每個有測試的資料夾都被要求到。"""
 
@@ -545,6 +583,48 @@ class RepoChecklistTest(unittest.TestCase):
         self.assertEqual(self.commands_for("hooks/README.md"), [])
 
 
+class AllRepoChecklistsTest(unittest.TestCase):
+    """claude-config #3：repos/ 底下每一份清單，編號列出的每一項都要在表格裡（只由排程跑的 Mutants 除外），
+    條件要是腳本判斷得了的寫法。"""
+
+    def setUp(self):
+        self.lists = {}
+        for folder, _, names in os.walk(os.path.join(REPO_ROOT, "repos")):
+            if "pr-checklist.md" in names:
+                with open(os.path.join(folder, "pr-checklist.md"), encoding="utf-8") as f:
+                    self.lists[os.path.relpath(folder, REPO_ROOT).replace(os.sep, "/")] = f.read()
+
+    def numbered(self, text):
+        found = re.findall(r"^(\d+)\. \*\*(.+?)\*\*", text, re.M)
+        return {number for number, title in found if title != "Mutants"}
+
+    def in_table(self, text):
+        return {m.group(1) for m in (re.match(r"(\d+) ", cells[0]) for cells in open_mr.table_rows(text)) if m}
+
+    def test_every_numbered_item_has_a_table_row(self):
+        missing = {name: sorted(self.numbered(text) - self.in_table(text))
+                   for name, text in self.lists.items() if self.numbered(text) - self.in_table(text)}
+        self.assertEqual((len(self.lists) > 1, missing), (True, {}))
+
+    def test_every_condition_can_be_judged(self):
+        unknown = [(name, when) for name, text in self.lists.items()
+                   for _, when in open_mr.checklist_items(text)
+                   if open_mr.applies(when, True, ["a.c"]) is None]
+        self.assertEqual(unknown, [])
+
+    def test_firmware_lists_require_tests_for_c_change_only(self):
+        for name, text in self.lists.items():
+            if not name.startswith("repos/smart-road"):
+                continue
+            with self.subTest(name):
+                items = open_mr.checklist_items(text)
+                for_c = [c for c, when in items if open_mr.applies(when, True, ["a/b.c"])]
+                for_md = [c for c, when in items if open_mr.applies(when, False, ["a/b.md"])]
+                self.assertTrue(any(c.startswith("ctest --preset host-test") for c in for_c), for_c)
+                self.assertTrue(any("crap.py" in c for c in for_c), for_c)
+                self.assertFalse(any("ctest" in c or "crap.py" in c for c in for_md), for_md)
+
+
 class ParsingTest(unittest.TestCase):
     def test_applies(self):
         self.assertTrue(open_mr.applies("每個 MR", False))
@@ -554,6 +634,19 @@ class ParsingTest(unittest.TestCase):
 
     def test_path_condition_without_a_path_cannot_be_judged(self):
         self.assertIsNone(open_mr.applies("改路徑 hooks", False, ["hooks/a.py"]))
+
+    def test_star_means_any_change_except_markdown(self):
+        self.assertTrue(open_mr.applies("改路徑 `*`", False, ["a/b.py"]))
+        self.assertFalse(open_mr.applies("改路徑 `*`", False, ["a/b.md"]))
+
+    def test_extension_entry(self):
+        self.assertTrue(open_mr.applies("改路徑 `*.c`、`tools/test/`", False, ["a/b.c"]))
+        self.assertTrue(open_mr.applies("改路徑 `*.c`、`tools/test/`", False, ["tools/test/m.json"]))
+        self.assertFalse(open_mr.applies("改路徑 `*.c`、`tools/test/`", False, ["a/b.h"]))
+
+    def test_escaped_pipe_stays_in_the_command(self):
+        text = "| 檢查 | 指令 | 什麼時候跑 |\n|---|---|---|\n| 目錄 | `git diff \\| sort -u` | 每個 MR |\n"
+        self.assertEqual(open_mr.checklist_items(text), [("git diff | sort -u", "每個 MR")])
 
     def test_checklist_items(self):
         self.assertEqual(open_mr.checklist_items(CHECKLIST)[0],
