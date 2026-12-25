@@ -11,6 +11,7 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 
 - MR iid、目標分支、head sha
 - 這個 MR 通過後可不可以合併：審查留下人工項目時不合併（`fw-review/after-review.md` 的「自動執行時要不要合併」），這些項目寫在 MR 描述的 Merge Danger。接手別人開的 MR 時讀那一段；有人工項目就只監看、回報，不合併
+- MR 的全部改動只有文件（定義見 `auto-commit-push-mr.md`）時：不做第 1～5 步，第 6 步只看第 2～4 項
 - 已修輪數：`glab api "projects/:id/merge_requests/<iid>/pipelines"` 中 `status` 為 `failed` 的條數減 1
 
 ## 1. 背景監看
@@ -87,7 +88,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 ## 6. 確認都通過，再合併
 
-五項都成立才合併，任何一項不成立就不合併，回報原因：
+五項都成立才合併，任何一項不成立就不合併，回報原因。只改文件的例外照 `auto-commit-push-mr.md`：第 1 項在 MR 全部是文件、或通過後只再推了文件時不檢查；第 5 項在目標分支只多了文件時不檢查。
 
 1. 這個 head sha 的 pipeline `status` 是 `success`，且 `failed_jobs` 沒有 `allow_failure` 為 `false` 的 job（`allow_failure` 為 `true` 而失敗的 job，寫進回覆）
 2. `glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status` 是 `can_be_merged`
