@@ -37,16 +37,21 @@ effort: high
    - 先在 `tools/test` 執行 `cmake --preset host-test` 與 `cmake --build --preset host-test`（增量建置，綠之後通常沒有要重編的；讓名單包含這次的新測試）
    - 再執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage.txt`；輸出出現 `building the unmutated tree` 代表沒用到工作樹的建置，在回報寫出來
    - 不通過時改完 mutant 檔再跑一次 `--coverage` 就好，不用重新建置（只改 json，名單不變）
+   - `--coverage` 通過後、回報前，執行下面兩支檢查（不跑 mutant、不寫檔案、不建置）；之後又改了 mutant 檔就重跑。`<基準>` 用 `origin/<目標分支>`
+     - `python D:/claude-config/skills/coding-rules/tools/check_mutant_build.py "<repo 路徑>" --base <基準>`：編譯每個新增或改過的 mutant。編不過的修到通過；列為「沒檢查」的（標頭檔、主機測試沒編到的 `.c`）自己推演編不編得過，並在回報列出。編譯的數量多時會超過 180 秒被轉到背景，等完成通知
+     - `python D:/claude-config/skills/coding-rules/tools/check_mutant_kills.py "<repo 路徑>" --base <基準>`：列出 `kills` 裡從沒跑過被改那一行的測試。列出的是候選：逐一推演，打不死的移除（移除前照步驟 4 先查它是不是只剩這一個 mutant 點名），改壞後真的會失敗的留著（`replace` 把程式搬到分支外面、加上 `else if` 時會這樣）並在回報寫原因。印「沒檢查」（結束碼 2，沒有可用的 map）時照實回報，不為了它重建 `--reach`
+     - 兩支都對整條分支檢查，會列到別的正式程式檔的 mutant：不是這次指定的那個檔的，只回報、不改
    - `--reach` 與 `--coverage` 依序執行，不同時跑（同時跑會互相拖慢，controller #131 的紀錄）
    - 除了步驟 3 的 `--reach`（不跑 mutant），不跑 `--changed`、`--filter`、完整的 mutation，也不為了確認 `kills` 而實際執行 mutant：`KILLED`、`SURVIVED`、`COLLATERAL`、`TIMEOUT` 一律由排程的 `test:mutation` 判定（使用者 2026-11-26 決定，mutation 不占開發時間）
    - 所以 `kills` 只能照規格填，寫好之後沒有本機的結果可以修正；寫的時候就要把步驟 2～4 做完整
    - 不啟動、也不停止任何 `mutate.py` 的程序：`--reach` 在前景執行到結束
 6. 依據不清楚、規格沒寫到的行為，不自己訂；回報缺什麼
 7. 一次只做 prompt 寫的那一個 issue（`/implement-spec` 全部 ticket 做完後呼叫時，prompt 會列改到這個檔案的好幾張 ticket，這些都算同一次），而且只做 prompt 指定的那一個正式程式檔的 mutant；prompt 列了好幾個正式程式檔時，只做第一個，回報其餘沒做，由主對話另開新的呼叫；不 commit
-8. 回報只送一次：所有指令（`--reach`、`--coverage`）都執行完、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份中間回報（它只收第一次，之後的完整回報會被拒，controller #157）
+8. 回報只送一次：所有指令（`--reach`、`--coverage`、步驟 5 的兩支檢查）都執行完、結果已在手上、回報寫完整之後，才呼叫 SubagentHandback；不先送一份中間回報（它只收第一次，之後的完整回報會被拒，controller #157）
 
 回報（主對話會把回報留在對話裡，越短越好）：
 - 新增或修改的 mutant：每個一行，寫「id → 規格章節 → kills」
 - `--coverage` 的摘要行；有跑 `--reach` 時，寫「`--reach` 已跑」與判斷不了的項目（`undecided`、`unreadable`、`none (undecided: ...)`），沒跑寫原因（沒有 `--reach`、逾時）
+- 步驟 5 兩支檢查各自的摘要行、沒檢查的 mutant、留著的候選與原因
 - 沒有 mutant 的新測試與原因；缺的依據；沒做的正式程式檔
 - 這次自己犯的錯（`--coverage` 不通過重來、`find` 對不到、漏了既有 mutant 的 `kills`）：每項一行，寫原因（設計有問題／沒想清楚／忘了執行）與怎樣做才不會再發生；沒有寫「無」。主對話負責記錄
