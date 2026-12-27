@@ -129,6 +129,8 @@ git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 
 `tools/open_mutation_issues.py` 依 `test:mutation` 的報告（job 的 artifact `mutation-report.json`）替不符合的 mutant 開 issue（firmware-workflow #18、ADR-0001）：`python tools/open_mutation_issues.py <basestation|bootloader|controller> [--job <id>] [--dry-run]`。`SURVIVED`、`COLLATERAL`、`TIMEOUT` 各開一張，標題帶 `[<mutant id>]`；同 id 已有開著的 issue 不重開，只有已關閉的就開新的並引用舊的。報告讀不到或缺欄位時結束碼是 2，有 issue 開失敗時是 1。需要手動執行，開工時的排程檢查看到 `test:mutation` 失敗，就執行這支。測試在 `tools/test_open_mutation_issues.py`。
 
+`tools/issue_status.py` 列出 repo 每一張開著的 issue 能不能開工、缺什麼（分支 label、`ready`、前置），只讀 GitLab：在 repo 裡執行 `python tools/issue_status.py [--branch <目標分支>]`。`/issue-implement`、`/issue-triage` 開始時先執行它。GitLab 讀不到時結束碼是 2，不印表。測試在 `tools/test_issue_status.py`。
+
 ## 第一次安裝（新機器）
 
 前提：這台機器已經登入過 Claude Code 一次（`~/.claude` 要存在）。
