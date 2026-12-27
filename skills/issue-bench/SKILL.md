@@ -27,7 +27,7 @@ disable-model-invocation: true
 
 ## 2. 測試計畫
 
-接線與受測映像相同的排同一場。先讀 `D:\handoff\lora-security-bootloader-bench\README.md` 的「工具與環境」「要注意」，和 repo 內現成的台架工具（例如 `tools/board_test/`），優先用現成的。
+接線與受測映像相同的排同一場。先讀 `D:\handoff\lora-security-bootloader-bench\README.md` 的「工具與環境」「要注意」，和 repo 內現成的台架工具（例如 `tools/board_test/`），優先用現成的。每條要實機的驗收條件都做成 HIL 測試，做不成的照 `rules/hil-tests.md` 處理。
 
 在回覆列出，每場一段：
 
