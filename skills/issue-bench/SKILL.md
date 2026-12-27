@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 1. 取 issue、決定受測版本
 
-讀 `D:\claude-config\references\glab.md`，用 `glab api --paginate` 取開著、有 `bench` 的 issue，讀內文與留言。指定目標分支時取 label 和分支名稱相同的；`## Blocked by` 還有 issue 沒關的略過。每張屬於其中一種：
+讀 `D:\claude-config\references\glab.md`，用 `glab api` 逐頁取開著、有 `bench` 的 issue，讀內文與留言。指定目標分支時取 label 和分支名稱相同的；`## Blocked by` 還有 issue 沒關的略過。每張屬於其中一種：
 
 - **等 MR**：有開著的 MR 在描述寫 `Closes #N`。受測版本是 MR 的 head。`origin/<目標分支>` 不是它的祖先時，先照 `ci-fix` 第 6 步把目標分支合進來、等 pipeline 通過，再用新的 head；順序反過來的話，合併的就不是測過的那一版
 - **只要實測**：沒有 MR。受測版本是 `origin/<目標分支>` 的 HEAD

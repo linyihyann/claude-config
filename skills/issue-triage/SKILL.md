@@ -18,9 +18,11 @@ disable-model-invocation: true
 
 ## 1. 取 issue
 
-讀 `D:\claude-config\references\glab.md`，用 `glab api --paginate` 取開著的 issue，每張的內文與留言（`issues/<iid>/notes`，略過 `system`）存成一個檔案放 scratchpad；要決定的事常寫在留言裡。
+先在 repo 裡執行 `python D:/claude-config/tools/issue_status.py --branch <目標分支>`（指名 issue 時不帶 `--branch`），取得範圍與每張缺什麼。再讀 `D:\claude-config\references\glab.md`，每張要整理的 issue 的內文與留言（`issues/<iid>/notes`，略過 `system`）存成一個檔案放 scratchpad；要決定的事常寫在留言裡。
 
 - 指定目標分支時，取 label 和分支名稱相同的；label 名稱和分支名稱寫法不同（例如 `Auto Update` 與 `Auto_Update`）時也取，並在清單指出
+- 沒有分支 label 的一併整理：從內文與要改的檔案在哪條分支存在，建議目標分支，在第 3 步請使用者決定；確認後在第 4 步加上分支 label。建議的不是這次的目標分支時只決定分支，不加 `ready`
+- 標「前置都已完成」的優先整理：它等的條件已經成立
 - 略過並列出原因：已有 `integrated`、`ready`、`bench`、`external`；本身是 spec；`## Parent` 指向 spec 的 ticket（由 `/implement-spec` 做）
 - 指名的 issue 沒有分支 label 時，先問使用者目標分支，附上建議，一次問完
 

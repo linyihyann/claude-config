@@ -19,6 +19,9 @@
 
 - 用 Python 處理 glab 輸出的 JSON 時，前面加 `PYTHONIOENCODING=utf-8`（例如 `PYTHONIOENCODING=utf-8 python -c ...`）：Windows 預設 cp950，中文會變亂碼（2026-11-24 實測）
 
+- `glab api --paginate` 只取得到第 1 頁（最多 100 筆）：第 2 頁起連到 `rdgitlab.com`，這台電腦解析不到，報 `no such host`（2026-12-27 實測，controller 開著的 issue 有 119 張，少了 19 張）。超過 100 筆時自己帶 `per_page=100&page=N`，取到少於 100 筆為止
+- 開著的 issue 能不能開工、缺什麼 label、前置完成沒：在 repo 裡執行 `python D:/claude-config/tools/issue_status.py --branch <目標分支>`
+
 ## MR
 
 - 開 MR：用 `skills/open-mr/open_mr.py create`（先檢查，再 push、`glab api -X POST projects/:id/merge_requests` 開出），不直接下 `glab mr create`；它帶 `source_branch`、`target_branch`、`title`、`description`，不設定自動合併

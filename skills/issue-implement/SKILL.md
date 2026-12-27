@@ -12,7 +12,9 @@ disable-model-invocation: true
 
 ## 1. 取 issue、分批
 
-代替 `implement-spec` 第 1 步。讀 `D:\claude-config\references\glab.md`，用 `glab api --paginate` 取開著、有 `ready` 的 issue，每張讀內文與留言。
+代替 `implement-spec` 第 1 步。先在 repo 裡執行 `python D:/claude-config/tools/issue_status.py --branch <目標分支>`（指名 issue 時不帶 `--branch`），取得開著的 issue 的分類與缺什麼。再讀 `D:\claude-config\references\glab.md`，有 `ready` 的每張（包括前置未完成的，前置可能在同一批）都讀內文與留言。
+
+**可開工 0 張**時不分批，回報整張表後結束：「要整理」裡每張標「前置都已完成」或「要讀內文」的，先讀內文、對照目標分支的程式碼，寫出實際還差什麼；只差 label 的明說「現在就能做，差 `/issue-triage`」。
 
 - 指定目標分支時，取 label 和分支名稱完全相同的。指名 issue 時，目標分支看它的分支 label；沒有 `ready` 的不做，回報要先跑 `/issue-triage`
 - 略過並列出原因：已有 `integrated` 或 `bench`；`## Parent` 指向 spec；有兩個以上的分支 label（一個 MR 合併就會關掉 issue，另一條分支會漏做）；`## Blocked by` 的 issue 還沒關，也不在這次要做的範圍
