@@ -17,6 +17,7 @@ effort: high
 5. 只寫剛好讓紅的測試通過的程式，不先做之後的測試才會要求的功能；重構留給審查。寫到測試通過；建置與測試的做法（同一件事只做一次，`firmware-workflow` #38）：
    - 一律用 `python D:/claude-config/tools/host_test.py --repo <repo 路徑>`（自己找目錄、建置、選測試、檢查 `REQUIREMENT`；完整輸出在它印出的 log）。第一次 Edit 之前先跑一次紅的測試檔，摘要行寫進回報
    - 只跑 prompt 給的測試檔名，和改到的函式所在模組的測試檔；不跑整組（`--all`），整組由主對話在開 MR 前跑一次，hook `check_ctest_filter.py` 會擋下 `--all`。失敗時回到修改，修完再跑一次
+   - 改到多個測試檔都編譯或引用的檔案，要確認其他測試檔還編得過、連結得到時，用 `--build-only`（不給檔名就是全部，只建置、不跑測試；回 3 就再執行一次），不直接用 `cmake --build`
    - 其他指令滿 180 秒會被系統轉到背景（`timeout` 設多少都一樣），結束這一輪等完成通知，期間不改檔、不開別的建置
    - 不跑 prompt 沒要求的建置（目標板建置、coverage、CRAP）：這些屬於 repo 的 `pr-checklist.md`，開 MR 前由主對話執行
 6. 上面的測試通過後，repo 根目錄有 `.coding-rules.json` 時，只執行一次 `python ~/.claude/skills/coding-rules/tools/check_changes.py working-tree --repo "<repo 或 worktree 的完整路徑>"`，直接執行，不接 `| tail`、`| head`（`$?` 會變成後面指令的結束碼）。通過時它印一行「沒有要擋下的項目」，看到就不再跑（`firmware-workflow` #48）。這一行括號裡是實際檢查的 repo 根目錄，要和這次改檔的 repo 相同。回 1 就修正正式程式，修完再跑一次到通過；確實要例外時，照它的訊息加 `// cppcheck-suppress` 並寫理由，在回報列為偏離。原因：MISRA 原本到審查後的 commit 才檢查，那時失敗要重跑綠與審查

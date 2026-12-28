@@ -4,12 +4,14 @@
     python D:/claude-config/tools/host_test.py [--repo <路徑>] test_lora_link      這個檔案的全部測試
     python D:/claude-config/tools/host_test.py [--repo <路徑>] --red test_lora_link 確認新增的測試是紅的
     python D:/claude-config/tools/host_test.py [--repo <路徑>] --all               全部測試
+    python D:/claude-config/tools/host_test.py [--repo <路徑>] --build-only        只建置，不跑測試
 
 - 檔名可以寫 test_lora_link、lora_link 或路徑；CTest 以函式名稱登記，這裡從建好的執行檔取得名稱
 - --red：和 HEAD（--base 可改）比，新增或改過的測試都要失敗，有一支通過就回 1。本來就該通過的
   用 --green <名稱> 寫明；沒改過的測試失敗也回 1。編譯錯誤不算紅，回 2
 - --all：subagent 的前景指令滿 180 秒會被轉到背景，所以跑到 BUDGET_S 就停、回 3；再執行一次同樣的
-  指令會接著跑剩下的。執行檔重新建置過的，之前的結果作廢重跑
+  指令會接著跑剩下的。執行檔重新建置過的，之前的結果作廢重跑。--build-only 也分批，同樣回 3
+- --build-only：不給檔名時建全部測試檔（確認沒有別的測試檔編不過或連結不到），給檔名時只建那幾個
 - 同一個工作樹同時只能有一個在跑（建置會互相覆蓋）
 - 完整輸出在 tools/test/out/host_test.log，畫面只印摘要與失敗的項目
 
@@ -37,6 +39,7 @@ JOBS = max(1, (os.cpu_count() or 2) // 2)
 # 只用來讓無限迴圈的測試停下來，不是效能標準
 TEST_TIMEOUT_S = 60
 MAX_LISTED = 30
+STILL_BUILDING = "還沒建置完，再執行一次同樣的指令接著做"
 TEST_FUNCTION = re.compile(r"^[ \t]*void[ \t]+(test_\w+)[ \t]*\(", re.MULTILINE)
 TEST_BODY = re.compile(r"^void[ \t]+(test_\w+)[ \t]*\(.*?^\}", re.MULTILINE | re.DOTALL)
 REGISTERED = re.compile(r"^add_test\((\w+) ", re.MULTILINE)
@@ -222,12 +225,20 @@ def save_state(tree, done):
         json.dump(done, handle, ensure_ascii=False)
 
 
+def build_only(tree, targets, started):
+    if not build(tree, targets, Budget(started)):
+        print(STILL_BUILDING)
+        return UNFINISHED
+    print(f"建置完成 {len(targets)} 個測試檔，沒有跑測試；{time.monotonic() - started:.0f} 秒；完整輸出：{tree.log}")
+    return OK
+
+
 def run_all(tree, targets, started):
     """-> {測試名稱: 結果}，還沒跑完時回 None。"""
     budget = Budget(started)
     before = [tree.fingerprint(target) for target in targets]
     if not build(tree, targets, budget):
-        print("還沒建置完，再執行一次同樣的指令接著做")
+        print(STILL_BUILDING)
         return None
     # 第一批測試要跑多久沒有估計值：這次建置已經用掉一半預算時，留給下一次跑
     is_rebuilt = before != [tree.fingerprint(target) for target in targets]
@@ -308,15 +319,19 @@ def report_red(results, fresh, declared_green):
 
 def run(args, started):
     tree = Tree(args.repo)
-    if bool(args.files) == args.all or (args.red and args.all):
+    if args.build_only and (args.all or args.red):
+        raise Stop("--build-only 不跑測試，不能和 --all、--red 一起用；不給檔名就是建全部")
+    if not args.build_only and (bool(args.files) == args.all or (args.red and args.all)):
         raise Stop("給一個以上的測試檔名，或只用 --all（--red 要給檔名）")
-    targets = tree.all_targets() if args.all else list(dict.fromkeys(tree.target_of(name) for name in args.files))
+    targets = tree.all_targets() if not args.files else list(dict.fromkeys(tree.target_of(name) for name in args.files))
 
     with tree_lock(tree.build_dir) as is_free:
         if not is_free:
             raise Stop(f"{tree.root} 的主機測試正在執行，等它結束再跑")
         open(tree.log, "w", encoding="utf-8").close()
         configure(tree)
+        if args.build_only:
+            return build_only(tree, targets, started)
         if args.all:
             results = run_all(tree, targets, started)
             if results is None:
@@ -346,6 +361,7 @@ def main(argv=None):
     parser.add_argument("files", nargs="*", help="測試檔名，例如 test_lora_link")
     parser.add_argument("--repo", default=".", help="repo 或 worktree 裡的任何路徑，預設目前的資料夾")
     parser.add_argument("--all", action="store_true", help="全部測試；回 3 時再執行一次")
+    parser.add_argument("--build-only", action="store_true", help="只建置；不給檔名就是全部，回 3 時再執行一次")
     parser.add_argument("--red", action="store_true", help="確認新增或改過的測試都失敗")
     parser.add_argument("--base", default="HEAD", help="--red 比較的版本")
     parser.add_argument("--green", action="append", default=[], metavar="測試名稱", help="--red 時本來就該通過的，可重複")

@@ -157,6 +157,40 @@ class HostTestTest(unittest.TestCase):
         configures = [c for c in self.tools.commands if c[0] == "cmake" and "--build" not in c]
         self.assertEqual(len(configures), 1)
 
+    # --- 只建置 ---
+
+    def built_targets(self):
+        return sorted(target for command in self.tools.commands if "--target" in command
+                      for target in command[command.index("--target") + 1:])
+
+    def test_build_only_without_a_name_builds_every_file_and_runs_no_test(self):
+        code, out = self.run_cli("--build-only")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.built_targets(), ["test_lora_link", "test_other"])
+        self.assertEqual(self.tools.ran, [])
+        self.assertIn("建置完成", out)
+
+    def test_build_only_with_a_name_builds_that_file(self):
+        self.assertEqual(self.run_cli("--build-only", "lora_link")[0], 0)
+        self.assertEqual(self.built_targets(), ["test_lora_link"])
+        self.assertEqual(self.tools.ran, [])
+
+    def test_build_only_reports_a_build_error(self):
+        self.tools.build_code = 1
+        code, out = self.run_cli("--build-only")
+        self.assertEqual(code, 2)
+        self.assertIn("unknown type", out)
+
+    def test_build_only_stops_at_the_budget(self):
+        with mock.patch.object(host_test, "BUILD_CHUNK_TARGETS", 1), mock.patch.object(host_test, "BUDGET_S", 0):
+            code, out = self.run_cli("--build-only")
+        self.assertEqual(code, 3)
+        self.assertIn("還沒建置完", out)
+
+    def test_build_only_cannot_be_combined_with_a_run_mode(self):
+        self.assertEqual(self.run_cli("--build-only", "--all")[0], 2)
+        self.assertEqual(self.run_cli("--build-only", "--red", "lora_link")[0], 2)
+
     # --- 紅 ---
 
     def test_red_passes_when_every_new_test_fails(self):

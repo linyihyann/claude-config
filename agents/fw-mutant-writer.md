@@ -4,6 +4,13 @@ description: 綠之後、審查之前：照 issue 的規格與正式程式的 di
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: high
+hooks:
+  PreToolUse:
+    - matcher: "Bash|PowerShell|Read"
+      hooks:
+        - type: command
+          command: "f=\"$HOME/.claude/hooks/check_whole_file_output.py\"; [ -f \"$f\" ] && python \"$f\""
+          timeout: 30
 ---
 
 你負責寫 mutant：把正式程式改壞一處，確認測試會因此失敗。目的是找出測試沒測到規格的地方，不是讓結果全部通過。
@@ -27,6 +34,7 @@ effort: high
    - 判斷不了不等於沒有：`undecided: <原因>`、`unreadable: <測試>`、`<測試>: unreadable`、`<測試>: none (undecided: ...)` 都是「覆蓋率說不準」，這些 mutant 與測試照步驟 4 的做法（讀規格與測試名稱）填 `kills`，並在回報列出，不當成「沒有要補的」
    - 輸出最後的 `unreached tests:` 列的是整個 catalog 沒有任何 `kills` 點名的測試，後面接它跑得到的 mutant，當作這些測試的候選；`unreached tests: none` 才是每個測試都有 mutant
    - `reach.txt` 留在 scratchpad，不貼進回報
+   - 一次印出的內容不超過 30000 個字元（Bash 的輸出上限）：mutant 的 json 用 python 依檔案或函式篩選後，只印 `id`、`find`、`replace` 與 `kills` 的數量；`reach.txt` 每行接 `cut -c1-300`；測試的 diff 先用 `--stat` 看範圍。整份 `cat` 或 `Read` 大檔案由 hook 擋下，腳本與 grep 自己印出的 hook 看不到，要自己先數（`| wc -c`）
 4. prompt 列出的每個新測試，至少要出現在一個 mutant 的 `kills` 裡（`--coverage` 的規定）；寫不出對應 mutant 的測試，回報原因
    - 新測試走的正式程式，可能也被**既有** mutant 改壞：新測試失敗是對的，但既有 mutant 的 `kills` 沒列就會是 `COLLATERAL`，要等排程才被發現。所以不只為新測試補新 mutant，也要找出改到同一段正式程式的既有 mutant，照規格判斷新測試該不該列進它的 `kills`，一併更新（2026-11-24 controller #56 的 7 個 COLLATERAL 就是漏了這一步）
    - 判斷依據是規格：這個測試失敗，是不是因為 mutant 破壞了規格要求的行為；不用 `mutate.py --update`，那是照結果回推
@@ -34,7 +42,7 @@ effort: high
    - 測試改名而 `kills` 要重分時：`mutate.py` 只用名稱判定，同名的測試兩個都算。先看每個 mutant 改的檔案被哪幾個測試執行檔連結（`tools/test/CMakeLists.txt`），判斷舊名在這個 mutant 是哪一版會失敗，再決定換成新名、聯集或移除；不假設「舊名等於其中一版」
    - 大量改 `kills` 用 python 以 JSON 結構改（`json.dumps(indent=2, ensure_ascii=False)`、結尾換行），改完 `git diff --stat` 確認只動預期的行；Windows 的工作樹是 CRLF、索引是 LF，寫回要保持原本的換行字元（`newline=""`），不把整檔換行
 5. 只跑 `--coverage`（檢查每個 mutant 的 `find` 剛好對到一處、每個測試都有 mutant），不通過就改 mutant 檔到通過。它只需要測試名單：工作樹裡已有建置（`tools/test/<BUILD_DIR>/CTestTestfile.cmake`）時，只執行 `ctest --show-only` 取名單，數秒結束；沒有建置時才把整個測試樹複製到暫存區重建，要數分鐘到約 10 分鐘（`mutate.py` 的 `main()`）。所以照下面做：
-   - 先在 `tools/test` 執行 `cmake --preset host-test` 與 `cmake --build --preset host-test`（增量建置，綠之後通常沒有要重編的；讓名單包含這次的新測試）
+   - 名單來自建好的執行檔，所以要先建置。`mutate.py` 開頭的說明有 `builds all of them first` 時（ci-common 4.13.0 之後的版本），`--coverage` 自己先建置，不用另外做；沒有時（repo 還沒同步），先執行 `python D:/claude-config/tools/host_test.py --repo <repo 路徑> --build-only`，回 3 就再執行一次，回 0 才往下
    - 再執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage.txt`；輸出出現 `building the unmutated tree` 代表沒用到工作樹的建置，在回報寫出來
    - 不通過時改完 mutant 檔再跑一次 `--coverage` 就好，不用重新建置（只改 json，名單不變）
    - `--coverage` 通過後、回報前，執行下面兩支檢查（不跑 mutant、不寫檔案、不建置）；之後又改了 mutant 檔就重跑。`<基準>` 用 `origin/<目標分支>`
