@@ -7,6 +7,7 @@
 結束碼：0 沒有候選；1 有候選；2 沒檢查。
 """
 import argparse
+import inspect
 import sys
 from pathlib import Path
 
@@ -29,11 +30,18 @@ def load_engine(repo):
     return mutate
 
 
+def map_inputs(mutate, repo):
+    """較新的引擎要帶 repo 根目錄，還沒同步的分支（例如 LoRa_Security）不帶參數。"""
+    if inspect.signature(mutate.reach_inputs).parameters:
+        return mutate.reach_inputs(str(repo))
+    return mutate.reach_inputs()
+
+
 def check(repo, base):
     """-> (檢查的數量, 候選清單, 判斷不了的清單)。"""
     selected = changed_mutants(repo, base, ("file", "find", "replace", "kills"))
     mutate = load_engine(repo)
-    stored = mutate.read_reach_map(mutate.reach_inputs())
+    stored = mutate.read_reach_map(map_inputs(mutate, repo))
     if stored is None:
         raise CannotCheck("沒有可用的 coverage map（沒跑過 --reach，或之後改了程式、測試、CMake）")
     names, coverage = stored
