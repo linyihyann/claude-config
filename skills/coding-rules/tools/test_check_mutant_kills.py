@@ -15,7 +15,7 @@ import os
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 NAMES = ["test_first", "test_second", "test_lost"]
 RAN = {1: {"test_first"}, 2: {"test_second"}}
-def reach_inputs():
+def reach_inputs(root):
     return "same"
 def read_reach_map(inputs):
     with open(os.path.join(REPO, "map.txt")) as handle:
@@ -67,6 +67,11 @@ class CheckMutantKillsTest(unittest.TestCase):
     def run_tool(self, base="base"):
         return subprocess.run([sys.executable, TOOL, self.repo, "--base", base], capture_output=True, text=True,
                               encoding="utf-8", check=False)
+
+    def test_engine_whose_reach_inputs_takes_no_root(self):
+        self.write("tools/test/engine/mutate.py", ENGINE.replace("def reach_inputs(root):", "def reach_inputs():"))
+        self.catalog(OLD_WRONG, mutant("new-wrong", "one", ["test_second"]))
+        self.assertIn("new-wrong: test_second", self.run_tool().stdout)
 
     def test_kills_that_ran_the_line_pass(self):
         self.catalog(OLD_WRONG, mutant("right", "two", ["test_second"]))
