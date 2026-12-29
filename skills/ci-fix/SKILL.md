@@ -108,7 +108,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 2. `git fetch`，把本機的目標分支快轉到 remote（做法見 `worktree-cleanup.md`），再確認三件事：`git status` 沒有未 commit 的變更、`git cherry <目標分支> HEAD` 沒有 `+`、目標分支已在 remote
 3. 都成立：`git worktree remove <路徑>`，再 `git branch -d <分支>`（不用 `-D`）。remote 的來源分支由 MR 合併時移除（`should_remove_source_branch`），用 `git ls-remote --heads origin <分支>` 確認已不在；還在而且 `git cherry` 沒有 `+` 時才用 `git push origin --delete <分支>`（`claude-config` 例外：照 `claude-config-github-mirror.md`，不用這個指令）
 4. 任何一項不成立：不刪，回覆寫出還剩什麼沒做
-5. MR 的目標不是預設分支（`AB_Bank`、`LoRa_Collision`）時：關掉 MR 描述裡每個 `Closes` 的 issue，並拿掉 `integrated` label
+5. MR 的目標不是預設分支（例如 `AB_Bank`、`LoRa_Collision`、`LoRa_Security`、`Auto_Update`）時：關掉 MR 描述裡每個 `Closes` 的 issue，並拿掉 `integrated` label
 6. 回覆寫出：這個 MR 失敗過幾次、每次的原因類別與判斷依據；MR 已合併、刪了哪些 worktree 與分支（本機、remote），以及「合併後目標分支與 tag 的 pipeline 沒有在這個對話監看（`release:version`、發行映像只在合併後才跑），下次對話開始時查」
 
 ## 停下回報

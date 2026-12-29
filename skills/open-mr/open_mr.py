@@ -20,7 +20,8 @@ import subprocess
 import sys
 
 GLAB_FALLBACK = r"C:\Users\02172\AppData\Local\Programs\glab\glab.exe"
-PROTECTED_BRANCHES = {"main", "master", "AB_Bank", "LoRa_Collision"}
+PROTECTED_BRANCHES = {"main", "master", "AB_Bank", "LoRa_Collision",
+                      "LoRa_Security", "Auto_Update"}
 CHECKLIST_PATH = os.path.join("docs", "agents", "pr-checklist.md")
 # 四個韌體 repo 的清單不進版控（2026-11-10 使用者決定本機工具設定檔不放進 repo），放在 claude-config 的
 # repos/<repo>/<目標分支>/pr-checklist.md：新的 worktree 才讀得到。環境變數只給測試改位置用
