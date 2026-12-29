@@ -90,4 +90,4 @@ hook：Edit／Write `.c`／`.h` 之後會檢查禁用函式並排版；有 `.cod
 
 ## 改完程式後跑哪些測試
 
-專案有主機端測試時，改完程式要跑全部主機測試加上 CI 的報告檢查，視情況再跑 `crap.py`；新增行為或改判斷邏輯時，綠之後交 `fw-mutant-writer` 寫 mutant，只跑 `--coverage`；mutant 一律不在本機跑，只由排程跑。跑之前讀 [testing.md](testing.md)：要跑什麼、指令、哪些交給排程。
+專案有主機端測試時，全部主機測試加上 CI 的報告檢查由主對話在審查之後、最後一次程式修改之後跑一次，視情況再跑 `crap.py`；`fw-test-writer`、`fw-code-writer` 只跑定義檔指定的測試檔，不跑整組。新增行為或改判斷邏輯時，綠之後交 `fw-mutant-writer` 寫 mutant，只跑 `--coverage`；mutant 一律不在本機跑，只由排程跑。跑之前讀 [testing.md](testing.md)：要跑什麼、指令、哪些交給排程。

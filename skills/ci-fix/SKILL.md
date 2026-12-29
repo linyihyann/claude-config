@@ -19,12 +19,15 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 用 Bash 的 `run_in_background` 執行（等待期間不占對話 token，結束時 Claude 被喚醒）：
 
 ```
-python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project 130]
+python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project <專案 id>] [--max-wait <分鐘>]
 ```
 
-它在 pipeline 到終態、或 MR 被關閉（`mr_state` 是 `closed`）時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+- `--project`：目前資料夾不在那個 MR 的 repo 裡時要帶，不帶會查到目前資料夾的專案而回 404；ci-common 一律帶 `--project 130`
+- `--max-wait`：預設 90 分鐘。repo 的 `.gitlab-ci.yml` 有 job 的 `timeout` 超過 90 分鐘時要帶，值不小於最長的那個 `timeout`（例如 controller 的 `Auto_Update` 有 `timeout: 2h`，帶 `--max-wait 120` 以上），否則正常的 pipeline 會被當成逾時
 
-90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
+它在 pipeline 到終態、或 MR 被關閉（`mr_state` 是 `closed`）時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 `--max-wait` 還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+
+預設 90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
 
 ## 2. 依結果分流
 

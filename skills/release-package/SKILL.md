@@ -129,7 +129,7 @@ Useful flags:
 - `--verify-against FILE` — byte-compare the generated `.04` with a known-good
   one; use this after any change to the packing code, and before overwriting a
   release that has already been delivered — it aborts before writing anything
-- `--no-manifest` — skip the `manifest.json` release record
+- `--no-manifest` — skip the `manifest_*.json` release record
 - `--no-notes` — skip `RELEASE_NOTES.md` and `CHANGELOG.md`
 - `--no-tag` — do not create the `v<app_ver>` tag
 - `--notes-from REV` — start the notes range here instead of at the previous tag
@@ -137,7 +137,7 @@ Useful flags:
 
 ## The release record
 
-Each release folder gets a `manifest.json`, produced by the repo's own
+Each release folder gets a `manifest_[a]<app_ver>[b]<bl_ver>.json`, produced by the repo's own
 `tools/ci/checks.py manifest` and then augmented. Reusing that script rather
 than reimplementing it matters: it is the file the rest of CI trusts to read the
 bootloader fields, toolchain version and image segments.
@@ -312,7 +312,7 @@ assured instead is provenance:
 - the config is written by this script, so the algorithm, the source S-record
   and the image description are never hand-picked,
 - the result must be newer than the `.srec` it was built from,
-- `manifest.json` records the recipe under `release.sap`, including
+- the `manifest_*.json` records the recipe under `release.sap`, including
   `generated_by_release_flow`, which distinguishes an image this flow made from
   one someone dropped in.
 

@@ -133,7 +133,7 @@ ctest --preset host-test
 
 ### 5. 照需求寫其他測試
 
-把需求文件逐節翻成測試，每寫一個測試就在 `mutants/<模組>.json` 加對應的 mutant（第三節）。
+把需求文件逐節翻成測試；對應的 mutant 在測試通過之後由 `fw-mutant-writer` 寫進 `mutants/<模組>.json`（第三節）。
 
 ### 6. CI
 
@@ -201,7 +201,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
    - 參數順序是**期望值在前、實際值在後**
    - `_MESSAGE` 的訊息只能是固定字串，不能帶 `%u`；比對數值時 Unity 自己會印出期望值和實際值
    - 期望值來自需求文件，不從韌體抄常數，並在註解寫明依據。從韌體抄的話，韌體的值錯了測試也會通過
-4. 在 `mutants/<模組>.json` 加 mutant（bootloader 的實際例子，放在 `mutants/bank.json` 的 `{"mutants": [...]}` 裡）：
+4. 測試通過之後，由 `fw-mutant-writer` 在 `mutants/<模組>.json` 加 mutant（bootloader 的實際例子，放在 `mutants/bank.json` 的 `{"mutants": [...]}` 裡）：
 
    - 檔名用 mutant 改到的韌體模組名稱（改 `bank.c` 放 `bank.json`）；只是慣例，`mutate.py` 只看 `file` 欄位
    - id 在所有 `.json` 裡只能出現一次，重複時 `mutate.py` 停止並寫出兩個檔名
@@ -291,7 +291,7 @@ flowchart LR
   改寫時拿掉這種 `if`；前面沒有斷言的 `if` 是測試本身的邏輯，保留
 - 確認方式（〈13〉）：
   1. 測試數量不變，名稱只多 `test_` 前綴
-  2. 改寫前先用舊引擎跑一次全部 mutant，記下每個的結論；新引擎跑出來每一個都要一樣，不一樣的逐筆說明原因。
+  2. 改寫前後各由排程的 pipeline 跑一次全部 mutant（不在本機跑，見第三節）：先用舊引擎跑，記下每個的結論；新引擎跑出來每一個都要一樣，不一樣的逐筆說明原因。
      這一項證明改寫斷言沒有讓測試變得不嚴格
   3. 拿掉一個 `REQUIREMENT`，CI 要 FAIL
 
