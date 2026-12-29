@@ -99,6 +99,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_dispatch_rules.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUse": [
