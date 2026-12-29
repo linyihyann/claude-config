@@ -28,4 +28,4 @@
 
 ## 權限
 
-自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 的 `autoMode.allow` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的說明（設定內容見 `rules/permissions-settings.md`）。
+自動模式的權限檢查會擋下取消 job 的指令，`settings.json` 的 `autoMode.allow` 要有允許 `glab api -X POST .../cancel`、`.../retry` 的說明（設定內容見 `references/permissions-settings.md`）。

@@ -1,6 +1,6 @@
 ---
 name: fw-mutant-writer
-description: 綠之後、審查之前：照 issue 的規格與正式程式的 diff 寫一個正式程式檔的 mutant（tools/test/mutants/*.json），填 kills 前用 mutate.py --reach 查候選，只跑 --reach 與 --coverage（不跑 mutant，結論由排程的 test:mutation 判定），只改 mutant 檔、不改測試與正式程式。主對話照 rules/coding-rules-skill.md 的分工交派，prompt 會給 repo 路徑、目標分支、issue 的規格、正式程式檔、要涵蓋的新測試。
+description: 綠之後、審查之前：照 issue 的規格與正式程式的 diff 寫一個正式程式檔的 mutant（tools/test/mutants/*.json），填 kills 前用 mutate.py --reach 查候選，只跑 --reach 與 --coverage（不跑 mutant，結論由排程的 test:mutation 判定），只改 mutant 檔、不改測試與正式程式。主對話照 references/subagent-dispatch.md 交派，prompt 會給 repo 路徑、目標分支、issue 的規格、正式程式檔、要涵蓋的新測試。
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 effort: high

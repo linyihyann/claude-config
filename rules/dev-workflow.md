@@ -7,11 +7,11 @@
 3. spec：請使用者輸入 `/to-spec`（只有使用者能啟動，Claude 用 Skill 呼叫不到），草稿給使用者確認後開 issue
 4. ticket：請使用者輸入 `/to-tickets`（同上，只有使用者能啟動），草稿給使用者確認後開 issue（開 issue 的規定見 `auto-commit-push-mr.md` 的「Issue」）。做完的條件包括每張 ticket 的驗收條件都寫了邊界與失敗路徑（見 `to-tickets` 的「Firmware repos」）
 5. 紅：`fw-test-writer`（小的由主對話做，標準見 `coding-rules-skill.md`）。prompt 的預期結果與依據引用 issue 的內容；寫 prompt 前先照 `references/scenario-checklist.md` 列情境清單，並執行 `python D:/claude-config/skills/ci-fix/log_failure.py lessons --stage fw-test-writer --type scenario-missed`，過去漏列的情境適用這次工作的，加進清單（同一個錯誤不可以出現兩次，見 `errors-once.md`）。做完的條件：回報的「情境 → 測試」對照表涵蓋清單上每一項
-6. 綠：`fw-code-writer`（小的由主對話做，標準同第 5 步）。綠之後、審查之前，新增行為或改了判斷邏輯時，交 `fw-mutant-writer` 寫這次的 mutant（`/implement-spec` 例外：每張 ticket 只做紅、綠，mutant 等全部 ticket 做完、審查之前，對整合分支每個正式程式檔各做一次，見 `skills/implement-spec/SKILL.md` 第 4a 步；主對話先在背景預熱 `--reach` 的 map；填 `kills` 前跑 `--reach` 查候選、再跑 `--coverage`，不跑 mutant；一個正式程式檔一次呼叫，見 `coding-rules-skill.md`），有沒有 mutant 的測試先處理，再進審查；mutant 的結論由排程發現，不在這一步等；只改常數、註解、重構（不改行為），或 repo 沒有 `mutate.py` 時跳過，直接進審查
+6. 綠：`fw-code-writer`（小的由主對話做，標準同第 5 步）。綠之後、審查之前，新增行為或改了判斷邏輯時，交 `fw-mutant-writer` 寫這次的 mutant（`/implement-spec` 例外：每張 ticket 只做紅、綠，mutant 等全部 ticket 做完、審查之前，對整合分支每個正式程式檔各做一次，見 `skills/implement-spec/SKILL.md` 第 4a 步；主對話先在背景預熱 `--reach` 的 map；填 `kills` 前跑 `--reach` 查候選、再跑 `--coverage`，不跑 mutant；一個正式程式檔一次呼叫，見 `references/subagent-dispatch.md`），有沒有 mutant 的測試先處理，再進審查；mutant 的結論由排程發現，不在這一步等；只改常數、註解、重構（不改行為），或 repo 沒有 `mutate.py` 時跳過，直接進審查
 7. 審查：`fw-reviewer`。有必須修正的項目時，小的由主對話先紅再綠修；其餘開新的 `fw-test-writer`（缺測試，先紅）或 `fw-code-writer`（再綠），不用 SendMessage 接回原本的，修完請審查再看修正的 diff；沒有必須修正才往下。收到審查回報後，先讀 `fw-review/after-review.md` 再處理。建議修正：初審有必須修正要修時，小的（只動已改到的檔案、不改變行為）一起修，只補審一次；其他情況每一項另開 issue（一項一張，同一個檔案可併成一張），MR 描述「建議修正」表的處理欄寫「另開 #N」；issue 在開 MR 之前開好，使用者在對話裡指定要修的才在這個 MR 修
 8. PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，描述寫 `Closes #N`；開 MR 前用 `open-mr` skill 的 `open_mr.py check` 檢查，沒有 FAIL 才用 `open_mr.py create` 開
 
-第 5～8 步的分工見 `coding-rules-skill.md`。
+第 5～8 步的分工見 `coding-rules-skill.md`；交派 `fw-*` 之前先讀 `D:\claude-config\references\subagent-dispatch.md`。
 
 ## 每一步的 model 與 effort
 
@@ -37,7 +37,6 @@
 - 三個 `/issue-*` 指令的主對話設定由使用者 2026-12-24 指定；開始時比對，不一樣就照第 1～4 步的做法停下來請使用者切。`issue-triager` 的設定寫在 `agents/issue-triager.md`
 - 第 1～4 步看不出目前的 effort 時，照實說明看不出來，請使用者確認，不當作一樣
 - 第 1 步做完、決定已經交接後，用 /clear 開新對話，再依表上的設定做第 2～4 步（都是 Opus）：避免後面每一步都重送很長的追問對話。第 4 步做完、/clear 之後才切到 Sonnet（第 5～8 步的主對話），不在同一個對話來回切換
-- 依據：錯誤越上游影響越大，所以追問用 Opus／high；spec 是第 5 步預期結果的唯一依據，轉寫漏掉細節的代價大，所以用 Opus／high；第 4 步的驗收條件要推出邊界與失敗路徑，漏一條就要重開 `fw-test-writer`，所以用 Opus／high（第 3、4 步的 model 是使用者 2026-12-24 要求）；第 5 步要測什麼由主對話的情境清單決定，測試寫弱時排程的 `test:mutation` 會出現 `SURVIVED`、審查用不同的 model 再看一次，已有把關，所以用 Sonnet；effort 用 high，少重試幾輪比每輪少想一些省；第 6 步已有紅的測試擋著，做錯會被發現，所以 model 用 Sonnet；effort 用 high（2026-11-19 使用者要求）；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效；effort 用 high（使用者 2026-12-24 要求）
 
 ## 從哪一步開始
 
@@ -56,12 +55,4 @@
 
 第 4 步做完、要進第 5 步時，對話已經很長就提醒可以先交接再 /clear（照 `keep-context-small.md` 的「交接」）：決定都已經寫進 issue，新對話讀 issue 就能接著做。
 
-原因（只寫現行規則的理由；model、effort 歷次調整的經過見 git log）：
-
-- 順序：使用者 2026-11-17 確認。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行
-- model 或 effort 和表上不同時停下來，不只提醒（使用者 2026-11-18）：只提醒的話會直接往下做，等於沒切；第 5～7 步由定義檔自動切換，不用提醒。第 8 步只提醒不停（使用者 2026-12-22 決定）：到這一步時判斷都已做完，停下來會讓工作停在一半，也和 `auto-commit-push-mr.md` 的直接執行相反
-- 第 4 步寫邊界與失敗路徑、第 5 步先列情境清單、沒有必須修正時建議修正另開 issue（使用者要求減少紅、綠、審查之間的來回）：審查退回多半是因為 issue 沒寫邊界與失敗路徑、測試只涵蓋 prompt 寫到的情境、建議修正也在同一個 MR 修而多一次再審。有必須修正時本來就要補審，所以小的建議修正改成一起修（使用者 2026-12-24 決定，數字見 `after-review.md` 第 7 步）。第 4 步的 effort 用 high 也是為了不漏邊界與失敗路徑
-- 第 5 步用 Sonnet：`fw-test-writer` 是最花 token 的一步（大任務一次 10～23M cache read），換 Sonnet 省最多；測試寫弱時還有情境清單、Opus 審查、排程的 mutation 把關。改回 Opus 的條件：審查常退回缺測試、情境沒涵蓋，或排程常出現 `SURVIVED`
-- 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口，不補要等排程才發現。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。除了 `--reach`（見 `coding-rules-skill.md`）只跑 `--coverage`（使用者要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model／effort 用 Sonnet／high：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
-- 第 1 步要留紀錄時改用 `/grill-with-docs`：使用者決定採用 ADR（`docs/adr/`）與術語表（`GLOSSARY.md`），讓團隊看得到專案層級的決定；只用 `grilling` 不會產生 ADR
-- 有 Parent spec 的 ticket 做完再審：同一份 spec 的其他 ticket 可能還要改同一個檔案，先審的結果會過時，審查等於白做。交接文件由舊對話寫，時機寫死時接手的對話不會回頭對照規則，所以這裡規定以本檔為準，`keep-context-small.md` 的交接也要求寫出 spec 與其他 ticket 的狀態
+每一條規則的理由、各步驟選這個 model 與 effort 的依據、改回去的條件，寫在 `D:\claude-config\references\dev-workflow-reasons.md`；要改這份的規則、或有人質疑某一步時才讀。
