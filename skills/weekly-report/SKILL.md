@@ -135,9 +135,9 @@ python -c "import datetime; print(datetime.date.today().isocalendar())"   # 取 
 > 每次掃之前先 `git -C <兩份> log --oneline -1` 確認哪一份比較新，別照抄這張表。
 
 > ⚠️ **判斷「是不是重複 clone」要比五項，不能只看資料夾長得像。**
-> 2026-08-28 把 `02. Hino 500 Heavy` 判成 clone 是**錯的**，而且方向危險——照那個建議做
-> 會刪掉一個真的專案。它跟 CMC 是**不同 remote、不同歷史**，只是兩邊的 S32DS 專案內部
-> 名稱都叫 `S32DS_VS_94G002_1u03`。**remote／root commit／HEAD／commit 總數／檔案數
+> `02. Hino 500 Heavy` 與 CMC 是**不同 remote、不同歷史**，只是兩邊的 S32DS 專案內部
+> 名稱都叫 `S32DS_VS_94G002_1u03`；把它當成重複 clone 刪掉，
+> 會刪掉一個真的專案。**remote／root commit／HEAD／commit 總數／檔案數
 > 五項全同才算重複。**
 
 新專案會出現，所以每次仍要跑一次

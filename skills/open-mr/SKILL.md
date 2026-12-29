@@ -5,7 +5,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 
 # 開 MR
 
-規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉：2026-11-19 漏更新校驗碼表、「輸出之後又改了程式沒重跑」是 `ci-fix` 的 `skipped-step`。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、審查之後沒改過程式」，不判斷內容對不對。
+規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉，例如漏更新校驗碼表、輸出之後又改了程式卻沒重跑。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、審查之後沒改過程式」，不判斷內容對不對。
 
 ## 順序
 

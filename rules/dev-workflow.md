@@ -64,4 +64,4 @@
 - 第 5 步用 Sonnet：`fw-test-writer` 是最花 token 的一步（大任務一次 10～23M cache read），換 Sonnet 省最多；測試寫弱時還有情境清單、Opus 審查、排程的 mutation 把關。改回 Opus 的條件：審查常退回缺測試、情境沒涵蓋，或排程常出現 `SURVIVED`
 - 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口，不補要等排程才發現。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。除了 `--reach`（見 `coding-rules-skill.md`）只跑 `--coverage`（使用者要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model／effort 用 Sonnet／high：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
 - 第 1 步要留紀錄時改用 `/grill-with-docs`：使用者決定採用 ADR（`docs/adr/`）與術語表（`GLOSSARY.md`），讓團隊看得到專案層級的決定；只用 `grilling` 不會產生 ADR
-- 有 Parent spec 的 ticket 做完再審（使用者 2026-11-30 糾正）：firmware-workflow #19 紅綠完成後，主對話照交接文件「之後的步驟」把 #19 當單張 ticket 交 `fw-reviewer`，沒有確認 #16 是同一件工作；#20 還要改同一支 `mutate.py`，那次審查約 15 萬 tokens，之後會過時。交接文件由舊對話寫，時機寫死時接手的對話不會回頭對照規則，所以這裡規定以本檔為準，`keep-context-small.md` 的交接也要求寫出 spec 與其他 ticket 的狀態
+- 有 Parent spec 的 ticket 做完再審：同一份 spec 的其他 ticket 可能還要改同一個檔案，先審的結果會過時，審查等於白做。交接文件由舊對話寫，時機寫死時接手的對話不會回頭對照規則，所以這裡規定以本檔為準，`keep-context-small.md` 的交接也要求寫出 spec 與其他 ticket 的狀態
