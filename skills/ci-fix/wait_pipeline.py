@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """等一個 MR 的 pipeline 跑完，印出結果 JSON 後結束。
 
-用法（在 repo 裡執行；ci-common 加 --project 130）：
+用法（不在那個 MR 的 repo 裡執行時要加 --project <專案 id>；ci-common 一律加 --project 130）：
     python wait_pipeline.py <MR iid> [--sha <推上去的 head sha>] [--project :id]
                             [--interval 60] [--max-wait 90]
 

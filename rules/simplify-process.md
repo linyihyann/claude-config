@@ -14,7 +14,7 @@
 - 誰還引用它：Grep `D:\claude-config` 全部的 rules、skills、agents、hooks、references，引用的地方一起改，不留下指向不存在步驟的文字
 - 腳本或 hook 的步驟：刪除後跑它自己的測試；沒有測試的，寫出刪除前後同一個輸入的輸出
 
-為了某次錯誤而加的步驟（原因段寫了日期與事件），刪除前先把上面的評估給使用者確認：`errors-once.md` 規定同一個錯誤不可以出現兩次，刪掉擋住它的步驟要使用者知道。其他步驟評估完直接刪，照 `auto-commit-push-mr.md` 開 MR。
+為了某次錯誤而加的步驟（從原因段、`git log -S` 或 `log_failure.py summary` 看得出來；原因段不一定寫日期與事件），刪除前先把上面的評估給使用者確認：`errors-once.md` 規定同一個錯誤不可以出現兩次，刪掉擋住它的步驟要使用者知道。其他步驟評估完直接刪，照 `auto-commit-push-mr.md` 開 MR。
 
 刪除和其他改動分開 commit，commit 訊息寫出這一步原本防的錯誤與現在由什麼擋住。
 

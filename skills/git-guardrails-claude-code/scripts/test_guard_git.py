@@ -40,7 +40,8 @@ class ForcePush(unittest.TestCase):
 
 class PushToProtectedBranch(unittest.TestCase):
     def test_explicit_protected_branch_asks(self):
-        for branch in ("main", "master", "AB_Bank", "LoRa_Collision"):
+        for branch in ("main", "master", "AB_Bank", "LoRa_Collision",
+                       "LoRa_Security", "Auto_Update"):
             self.assertIsNotNone(risk(f"git push origin {branch}"), branch)
 
     def test_refspec_destination_protected_asks(self):

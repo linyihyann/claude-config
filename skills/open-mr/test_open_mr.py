@@ -124,6 +124,18 @@ class BranchAndCommitTest(Base):
         results, _ = self.check(body())
         self.assertEqual(levels(results, "分支"), ["FAIL"])
 
+    def test_on_security_branch_fails(self):
+        run(self.repo, "checkout", "-q", "-b", "LoRa_Security")
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "分支"), ["FAIL"])
+
+    def test_on_auto_update_branch_fails(self):
+        run(self.repo, "checkout", "-q", "-b", "Auto_Update")
+        commit(self.repo, "docs/a.md", "a\n", "docs: 補說明")
+        results, _ = self.check(body())
+        self.assertEqual(levels(results, "分支"), ["FAIL"])
+
     def test_no_commits_fails(self):
         results, _ = self.check(body())
         self.assertEqual(levels(results, "commit"), ["FAIL"])

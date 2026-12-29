@@ -1,8 +1,8 @@
 # 改完程式後跑哪些測試
 
-專案有主機端測試與 mutant（`tools/test/mutants/*.json`，ci-common 3.x 與 Makefile 版是 `tools/test/mutants.json`）時，改完程式依序：
+專案有主機端測試與 mutant（`tools/test/mutants/*.json`，ci-common 3.x 與 Makefile 版是 `tools/test/mutants.json`）時，改完程式依序做下面各項。全部主機測試由主對話在審查之後、最後一次程式修改之後跑一次；`fw-test-writer`、`fw-code-writer` 只跑定義檔指定的測試檔：
 
-1. **每次改程式**：建置並跑全部的主機測試，輸出 JUnit 報告（`ctest --preset host-test --output-junit <報告>`），再跑報告的檢查與 `mutate.py --coverage`
+1. **改完程式**：建置並跑全部的主機測試，輸出 JUnit 報告（`ctest --preset host-test --output-junit <報告>`），再跑報告的檢查與 `mutate.py --coverage`
    - repo 有 `tools/ci/check_requirements.py` 時執行 `python tools/ci/check_requirements.py <報告>`（每個測試的第一行要是 `REQUIREMENT("§<章節>: <說明>")`），不通過先改好再 commit。這是 CI 在 `ctest` 之後執行的同一支程式
    - `--coverage` 不跑 mutant、沿用剛建好的測試，幾秒完成；它檢查每個 mutant 的 `find` 在檔案裡剛好出現一次（改到的程式讓 mutant 對不上時會報錯），以及每個測試都有 mutant
 2. **改到 crap 範圍內的 `.c`**（repo 的 `tools/ci/project.json` 有 `crap` 段落，改到它 `include` 範圍內、扣掉 `exclude` 的 `.c`）：在 `tools/test` 依序執行 `cmake --preset host-test-coverage`、`cmake --build --preset host-test-coverage`、`ctest --preset host-test-coverage`，再執行 `python ../ci/crap.py`。有 `FAIL` 就先加主機測試或把函式改簡單（抽成函式、減少判斷），通過再 commit。這是 CI `test:crap` 用的同一支程式和設定

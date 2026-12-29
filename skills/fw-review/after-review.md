@@ -24,7 +24,7 @@
 |---|---|---|
 | 工具 | `skills/coding-rules/tools/check_changes.py`（或 cppcheck 的 MISRA 規則），附測試 | 錯誤是固定的程式樣式，可以只看改動的行判斷 |
 | 寫法規則 | `coding-rules-production` 或 `coding-rules-test` | 工具查不到，但可以寫成不限這個 repo、不限這段程式的規則 |
-| 情境 | `to-tickets` 的「Firmware repos」，或 `rules/coding-rules-skill.md` 的情境清單寫法 | 漏測、漏做的情境、邊界或失敗路徑，issue 或情境清單本來就該列出 |
+| 情境 | `to-tickets` 的「Firmware repos」，或 `references/scenario-checklist.md` | 漏測、漏做的情境、邊界或失敗路徑，issue 或情境清單本來就該列出 |
 | 專案知識 | repo 的 `docs/`、`GLOSSARY.md`、ADR | 只有這個專案才成立的事實（封包格式、硬體接法、已決定的設計） |
 | 一次性 | 不加，第 7 步的重現測試就是防護 | 沒辦法寫成通用規則的邏輯錯誤 |
 

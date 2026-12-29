@@ -13,7 +13,8 @@ import shlex
 import subprocess
 import sys
 
-PROTECTED_BRANCHES = {"main", "master", "AB_Bank", "LoRa_Collision"}
+PROTECTED_BRANCHES = {"main", "master", "AB_Bank", "LoRa_Collision",
+                      "LoRa_Security", "Auto_Update"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 PUSH_OPTIONS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 PUSH_FORCE_OPTIONS = {"--force", "--force-with-lease"}

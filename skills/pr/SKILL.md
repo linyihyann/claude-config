@@ -18,8 +18,8 @@ Use this template for writing the PR body:
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+- **Before:** <output/failing test run>
+  **After:** <output/passing test run>
 
 ## Merge Danger
 
@@ -60,15 +60,6 @@ submitForm
   navigateToSession
 ```
 
-- Show UI structure as a component tree, including state and module boundaries that matter:
-
-```text
-<SessionPage> (apps/example/src/routes/session.tsx)
-  useSessionEvents()
-  <SessionToolbar>
-    <RunSkillButton> (packages/ui)
-```
-
 - Show file responsibility or a broad refactor as a shallow file tree:
 
 ```text
@@ -91,17 +82,6 @@ sequenceDiagram
 ```
 
 - Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
-
-For a component change:
-
-```diff
- <SessionPage>
-   useSessionEvents()
-   <SessionToolbar>
-+    <RunSkillButton />
-   <SessionTimeline>
-+    <SkillResultCard />
-```
 
 For a file-layout change:
 
@@ -151,7 +131,7 @@ function expandSkill(command: string): string {
 
 #### Guidance
 
-Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+Place each visual next to the short text it supports. Keep only the calls, files, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
 
 You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
 
@@ -159,19 +139,17 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 Concrete evidence that the change works. Show a before and after.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
-
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+Use execution-based evidence: test results, console output. Show the exact test that now fails and passes, using pseudocode.
 
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. For example, breakages for consumers.
 
 ## 韌體專案的補充（本地加的，不是原文）
 
-韌體專案的 merge request 描述照下面做。上面的 UI 範例（元件樹、React、截圖）用不到，Summary 用 pseudocode、call tree、file tree 或 Mermaid 其中最小的一種。
+韌體專案的 merge request 描述照下面做。原文的 UI 範例（元件樹、截圖）已拿掉。Summary 用 pseudocode、call tree、file tree 或 Mermaid 其中最小的一種。
 
 - 結構：`## 改動說明`（對應上面的 Summary）、`## Evidence`、`## Merge Danger`；改到 `.c`／`.h` 的分支，後面接 `<!-- fw-review:start -->` 到 `<!-- fw-review:end -->` 的審查紀錄。完整範本是 `skills/fw-review/mr-template.md`，repo 有自己的 `.gitlab/merge_request_templates/fw-review.md` 時以 repo 的為準
 - 改動說明：寫改了什麼、為什麼；每個要完成的 issue 一行 `Closes #N`（MR 合併時由 GitLab 關掉 issue，不直接關）；不寫 Claude、AI 這類字眼

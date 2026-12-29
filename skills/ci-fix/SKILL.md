@@ -19,12 +19,15 @@ description: MR 開出後監看它的 pipeline，失敗時讀失敗 job 的 log�
 用 Bash 的 `run_in_background` 執行（等待期間不占對話 token，結束時 Claude 被喚醒）：
 
 ```
-python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project 130]
+python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [--project <專案 id>] [--max-wait <分鐘>]
 ```
 
-它在 pipeline 到終態、或 MR 被關閉（`mr_state` 是 `closed`）時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 90 分鐘還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+- `--project`：目前資料夾不在那個 MR 的 repo 裡時要帶，不帶會查到目前資料夾的專案而回 404；ci-common 一律帶 `--project 130`
+- `--max-wait`：預設 90 分鐘。repo 的 `.gitlab-ci.yml` 有 job 的 `timeout` 超過 90 分鐘時要帶，值不小於最長的那個 `timeout`（例如 controller 的 `Auto_Update` 有 `timeout: 2h`，帶 `--max-wait 120` 以上），否則正常的 pipeline 會被當成逾時
 
-90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
+它在 pipeline 到終態、或 MR 被關閉（`mr_state` 是 `closed`）時印出 JSON：`status`、`failed_jobs`（`id`、`name`、`failure_reason`）、`mr_state`、`merge_status`。結束碼 2（超過 `--max-wait` 還在跑）→ 照 `stuck-ci-jobs.md` 判斷是不是卡住；結束碼 3（glab 連續失敗）→ 停下回報。
+
+預設 90 分鐘的依據：一個 MR 合併到發行三條 pipeline 約 70 分鐘（`auto-commit-push-mr.md`），MR 的那一條只是其中一段；這是推測的上限，不是量測值。
 
 ## 2. 依結果分流
 
@@ -108,7 +111,7 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 2. `git fetch`，把本機的目標分支快轉到 remote（做法見 `worktree-cleanup.md`），再確認三件事：`git status` 沒有未 commit 的變更、`git cherry <目標分支> HEAD` 沒有 `+`、目標分支已在 remote
 3. 都成立：`git worktree remove <路徑>`，再 `git branch -d <分支>`（不用 `-D`）。remote 的來源分支由 MR 合併時移除（`should_remove_source_branch`），用 `git ls-remote --heads origin <分支>` 確認已不在；還在而且 `git cherry` 沒有 `+` 時才用 `git push origin --delete <分支>`（`claude-config` 例外：照 `claude-config-github-mirror.md`，不用這個指令）
 4. 任何一項不成立：不刪，回覆寫出還剩什麼沒做
-5. MR 的目標不是預設分支（`AB_Bank`、`LoRa_Collision`）時：關掉 MR 描述裡每個 `Closes` 的 issue，並拿掉 `integrated` label
+5. MR 的目標不是預設分支（例如 `AB_Bank`、`LoRa_Collision`、`LoRa_Security`、`Auto_Update`）時：關掉 MR 描述裡每個 `Closes` 的 issue，並拿掉 `integrated` label
 6. 回覆寫出：這個 MR 失敗過幾次、每次的原因類別與判斷依據；MR 已合併、刪了哪些 worktree 與分支（本機、remote），以及「合併後目標分支與 tag 的 pipeline 沒有在這個對話監看（`release:version`、發行映像只在合併後才跑），下次對話開始時查」
 
 ## 停下回報

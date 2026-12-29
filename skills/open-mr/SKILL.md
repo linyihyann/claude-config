@@ -5,7 +5,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 
 # 開 MR
 
-規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉：2026-11-19 漏更新校驗碼表、「輸出之後又改了程式沒重跑」是 `ci-fix` 的 `skipped-step`。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、審查之後沒改過程式」，不判斷內容對不對。
+規則文字（`auto-commit-push-mr.md` 的「PR 的時機」）會被漏掉，例如漏更新校驗碼表、輸出之後又改了程式卻沒重跑。能機械判斷的項目交給腳本（`errors-once.md`：忘了執行優先用腳本）；腳本只確認「紀錄有寫、審查之後沒改過程式」，不判斷內容對不對。
 
 ## 順序
 
@@ -20,7 +20,7 @@ description: 開 MR 的最後一步：用腳本檢查 rules/auto-commit-push-mr.
 
 | 結果 | 項目 |
 |---|---|
-| FAIL | 目前在 `main`、`master`、`AB_Bank`、`LoRa_Collision`、目標分支或 detached HEAD；沒有 commit |
+| FAIL | 目前在 `main`、`master`、`AB_Bank`、`LoRa_Collision`、`LoRa_Security`、`Auto_Update`、目標分支或 detached HEAD；沒有 commit |
 | FAIL | commit 訊息或 MR 描述含 `Claude`、`Anthropic`、`AI`（使用者 2026-11-10 要求） |
 | FAIL | 描述缺 `## 改動說明`、`## Evidence`、`## Merge Danger`；或留著 `mr-template.md`、repo 範本的佔位文字（例如 `<完整 SHA>`） |
 | FAIL | 改到 `.c`／`.h`：沒有審查紀錄；「審查到的 commit」不是 40 碼、不是 HEAD 的祖先，或之後改了註解與 `.md` 以外的內容（`.c`／`.h` 去掉註解後比對；新增、刪除檔案與動到 `cppcheck-suppress` 註解都算改到）；「必須修正」的處理或防止再犯沒填、寫「未處理」；「建議修正」的處理不是「另開 #N」「已修正」「不修：原因」 |

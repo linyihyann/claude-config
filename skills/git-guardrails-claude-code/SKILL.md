@@ -10,7 +10,7 @@ Sets up a PreToolUse hook that intercepts risky git commands before Claude execu
 ## What Gets Asked
 
 - Force push: `--force`, `-f`, `--force-with-lease`, a `+` refspec
-- A push that updates or deletes a protected branch (`main`, `master`, `AB_Bank`, `LoRa_Collision`), including a bare `git push` while one is checked out, and `--all` / `--mirror`
+- A push that updates or deletes a protected branch (`main`, `master`, `AB_Bank`, `LoRa_Collision`, `LoRa_Security`, `Auto_Update`), including a bare `git push` while one is checked out, and `--all` / `--mirror`
 - `git reset --hard`
 - `git branch -D` (and `--delete --force`)
 
