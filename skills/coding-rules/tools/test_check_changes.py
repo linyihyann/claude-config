@@ -395,6 +395,17 @@ class RepoOptionTest(unittest.TestCase):
         self.assertIn(f"{OLD_PATH}:{ADDED_LINE_NUMBER}", result.stderr)
         self.assertIn(git(self.repo, "rev-parse", "--show-toplevel"), result.stderr)
 
+    def test_nothing_to_check_without_the_option_hints_that_the_folder_may_be_wrong(self):
+        self.append(ADDED_LINE)
+        result = self.check()
+        self.assertEqual(result.returncode, EXIT_PASS, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [result_line(self.elsewhere, "沒有要檢查的 .c／.h 變更")])
+        self.assertIn("--repo", result.stderr)
+
+    def test_nothing_to_check_in_the_given_repo_prints_no_hint(self):
+        result = self.check("--repo", str(self.repo))
+        self.assertEqual((result.returncode, result.stderr), (EXIT_PASS, ""))
+
     def test_accepts_the_option_written_with_an_equals_sign(self):
         self.append(ADDED_LINE)
         result = self.check(f"--repo={self.repo}")

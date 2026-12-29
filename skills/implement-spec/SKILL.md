@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 輸入：`/implement-spec #<spec>`。目標：spec 的每張 ticket 都做在同一條**整合分支**上，最後只開一個 MR。從開始到開 MR 中間不停下來問使用者；唯一的例外是第 1 步的停止條件。
 
-每張 ticket 的紅、綠，以及全部 ticket 做完後的 mutant、審查，分別交給 subagent，PR 由主對話做，照 `rules/coding-rules-skill.md` 與 `rules/dev-workflow.md`；這份只寫多張 ticket 要怎麼串起來。主對話的 model／effort 見 `dev-workflow.md` 的表。
+每張 ticket 的紅、綠，以及全部 ticket 做完後的 mutant、審查，分別交給 subagent，PR 由主對話做，照 `rules/coding-rules-skill.md`、`references/subagent-dispatch.md`（交派前先讀整份）與 `rules/dev-workflow.md`；這份只寫多張 ticket 要怎麼串起來。主對話的 model／effort 見 `dev-workflow.md` 的表。
 
 ## 名詞
 
@@ -62,7 +62,7 @@ disable-model-invocation: true
 只在有新增行為或改了判斷邏輯的 ticket 做；整條分支只改常數、註解、重構，或 repo 沒有 `mutate.py` 時跳過，寫明原因。
 
 1. 用 `git diff origin/<目標分支> --stat` 列出整合分支改到的正式程式檔，對照每張 ticket 改了哪些檔案與新增的測試名稱
-2. 預熱：先在整合分支的 worktree 用 `run_in_background` 執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage-catalog.txt`，用 grep 讀「Catalog problems」，取得 `find` 對不到的完整清單，這份清單才是要改的 mutant 範圍（`--reach` 只列它查得到的，漏掉另有 `find` 對不到的 mutant）；再用 `run_in_background` 執行 `python tools/test/engine/mutate.py --reach > <scratchpad>/reach-warm.txt`，等完成通知，確認結束碼 0（做法同 `coding-rules-skill.md` 的「預熱」；repo 的 `mutate.py` 沒有 `reach-map` 時不預熱）。預熱之後不改正式程式、測試、CMake
+2. 預熱：先在整合分支的 worktree 用 `run_in_background` 執行 `python tools/test/engine/mutate.py --coverage > <scratchpad>/coverage-catalog.txt`，用 grep 讀「Catalog problems」，取得 `find` 對不到的完整清單，這份清單才是要改的 mutant 範圍（`--reach` 只列它查得到的，漏掉另有 `find` 對不到的 mutant）；再用 `run_in_background` 執行 `python tools/test/engine/mutate.py --reach > <scratchpad>/reach-warm.txt`，等完成通知，確認結束碼 0（做法同 `references/subagent-dispatch.md` 的「預熱」；repo 的 `mutate.py` 沒有 `reach-map` 時不預熱）。預熱之後不改正式程式、測試、CMake
 3. 每個改到的正式程式檔各開一次 `fw-mutant-writer`，依序做、不平行。prompt 寫 repo 路徑、目標分支、「map 已預熱」、這個檔案、改到這個檔案的**每一張** ticket 的規格（章節與條文）與它們新增的測試名稱；後面的 ticket 改到前面 ticket 的同一段程式時，在 prompt 點出來，讓它以最終的程式與測試為準
 4. 每次呼叫回報後，主對話對照 `--coverage` 的摘要行，在整合分支 commit（標題 `test(mutants): <正式程式檔名>`，只含 `tools/test/mutants/*.json`）
 5. 報出「新測試沒有 mutant」時，依測試所屬的 ticket 分組，從整合分支開新的 ticket 分支，交新的 `fw-test-writer` 補測試（先紅），合併後從第 2 點重新預熱，再重做受影響的檔案：map 的輸入變了，存檔已失效

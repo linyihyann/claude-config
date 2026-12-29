@@ -21,6 +21,7 @@ fw-reviewer，或其他自訂名稱。審查退回的必須修正，記在寫出
 import argparse
 import collections
 import datetime
+import fnmatch
 import json
 import os
 import re
@@ -299,6 +300,38 @@ def lesson_lines(entries):
     return lines + [f"- [{e['category']}] {lesson_text(e)}" for e in reversed(others)]
 
 
+def folders_of(files):
+    return "、".join(sorted({os.path.dirname(name) for name in files})) or "（沒有）"
+
+
+def repo_folder_lines(repo):
+    """-> 這個 repo 實際的資料夾，依 .coding-rules.json 的宣告分類；沒有設定檔時是空的。
+
+    subagent 常把 tools/test 猜成在韌體專案的資料夾底下，所以直接印出來。"""
+    config_path = os.path.join(repo, ".coding-rules.json")
+    if not os.path.isfile(config_path):
+        return []
+    with open(config_path, encoding="utf-8") as handle:
+        config = json.load(handle)
+    listed = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", "ls-files"], capture_output=True,
+                            text=True, encoding="utf-8", timeout=GIT_TIMEOUT_S, check=False).stdout.splitlines()
+
+    def matches(name, key):
+        return any(fnmatch.fnmatchcase(name, pattern) for pattern in config.get(key, []))
+
+    tests = [name for name in listed if matches(name, "test_dirs")]
+    projects = tuple(project["project_dir"] + "/" for project in config.get("cppcheck_projects", []))
+    sources = [name for name in listed if name.startswith(projects) and name.endswith((".c", ".h"))
+               and name not in tests and not matches(name, "exclude")]
+    return [
+        "這個 repo 的路徑（從 repo 根目錄起，不用猜）：",
+        "- 測試：" + folders_of(n for n in tests if re.search(r"/test_[^/]*\.c$", n)),
+        "- mutant：" + folders_of(n for n in tests if re.search(r"/mutants/[^/]*\.json$", n)),
+        "- 正式程式：" + folders_of(sources),
+        "- 文件：" + ("docs" if any(name.startswith("docs/") for name in listed) else "（沒有）"),
+    ]
+
+
 def lessons(args):
     """只列還要靠人記得的教訓。script、hook 層級的方案已經由機器擋住，不用再提醒。"""
     entries = [e for e in load(args.file)
@@ -318,7 +351,7 @@ def lessons(args):
         extra = lesson_lines(borrowed)[:MAX_LESSONS - len(lines)]
         if extra:
             lines += [f"其他專案的同階段教訓（{sources}）："] + extra
-    print("\n".join(lines) if lines else "沒有記錄")
+    print("\n".join((lines or ["沒有記錄"]) + (repo_folder_lines(args.repo) if args.repo else [])))
     return 0
 
 
