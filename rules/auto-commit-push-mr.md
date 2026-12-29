@@ -14,7 +14,7 @@
   - 目標分支在 MR 開出後只多了文件：不併入、不重跑，直接合併
   - pipeline 通過後來源分支只再推了文件：不等新的 pipeline，帶新的 head `sha` 合併
   - 下一條的不合併情況照舊；合併後目標分支自己觸發的 pipeline 不取消（發行在那一條）
-  - 原因：ci-common !98 只改 `pr-checklist.md`，引擎測試每段 13～60 分鐘、兩段逾時，等了數小時。代價：CI 若有檢查文件的 job，錯誤到合併後才發現
+  - 原因：引擎測試每段 13～60 分鐘，只改文件時等它沒有意義。代價：CI 若有檢查文件的 job，錯誤到合併後才發現
 - 不合併的情況：審查留下沒修、也沒另開 issue 追蹤的必須修正（處理欄寫「另開 #N」的不擋，使用者 2026-12-18 決定）、需人工對照手冊、要在硬體上確認的項目（條件以 `fw-review/after-review.md` 的「自動執行時要不要合併」為準）。這時仍照下面的時機開 MR、監看 pipeline，但通過後不合併，把這些項目寫進 MR 描述與回覆。原因：硬體相關的判斷 Claude 看不到電路圖，要人看（使用者 2026-11-16 授權）
 - 分支改到 `.c`／`.h` 時，開 MR 前先照 `fw-review` 的「自動執行」審查（整個審查交給新的 subagent；寫測試、寫正式程式、commit／push／開 MR 的分工見 `coding-rules-skill.md`）。原因：寫程式的對話已經認定自己的做法是對的，換一個沒看過對話的審查比較容易看出問題
 - PR 的時機：下面全部成立才 push、開 MR，一件工作只做一次。commit 在審查之前先做在 feature 分支（還不 push）：審查紀錄對的是 commit SHA，`check_headers.py` 也只看已 commit 的內容（使用者 2026-12-22 決定）
@@ -24,10 +24,10 @@
   - 同一件工作的其他改動（文件、設定）都做完：MR 開了再推會重跑 CI，合併到發行約 70 分鐘
   - 審查還沒跑完、或要修的還沒修完時不開 MR：MR 開了就會跑 CI，修正推上去又要重跑
   - 開 MR 前查記憶裡有沒有要寫進這個 repo 下一個 MR 的事項（例如 `Closes #N`）
-- 能機械判斷的項目由腳本檢查，開 MR 也走腳本：載入 `open-mr` skill，先用 `open_mr.py check` 檢查 MR 描述檔，沒有 FAIL 才用 `open_mr.py create` push 並開 MR，不直接用 `glab mr create` 或 `glab api` 開。腳本確認審查紀錄的 SHA 之後沒改過程式（註解與 `.md` 除外）、前置檢查每項都有輸出而且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹的狀態；不確認輸出的內容對不對，那一項仍看 subagent 回報的實際輸出。原因：上面的時機只是規則文字，2026-11-19 漏更新校驗碼表、`ci-fix` 記過「輸出之後又改了程式沒重跑」，`errors-once.md` 規定忘了執行優先用腳本
+- 能機械判斷的項目由腳本檢查，開 MR 也走腳本：載入 `open-mr` skill，先用 `open_mr.py check` 檢查 MR 描述檔，沒有 FAIL 才用 `open_mr.py create` push 並開 MR，不直接用 `glab mr create` 或 `glab api` 開。腳本確認審查紀錄的 SHA 之後沒改過程式（註解與 `.md` 除外）、前置檢查每項都有輸出而且之後沒改過程式、描述沒有範本佔位與 Claude／AI 字眼、工作樹的狀態；不確認輸出的內容對不對，那一項仍看 subagent 回報的實際輸出。原因：上面的時機只是規則文字，會忘了執行（例如漏更新校驗碼表、輸出之後又改了程式沒重跑），`errors-once.md` 規定忘了執行優先用腳本
 - 對話開始、或要在同一個 repo 開新工作時，先查自己之前開的 MR：已合併的，照 `worktree-cleanup.md` 刪本機的 worktree 和分支；目標不是預設分支時，關掉 MR 描述裡每一個 `Closes` 的 issue，並拿掉 `integrated` label（`/implement-spec` 開的 MR 會一次列好幾張 ticket，MR 合併時對話早已結束）；pipeline 失敗而沒合併的，照 `ci-fix` skill 處理（說明失敗的 job，修好再 push 同一條分支）；通過而沒合併的（對話在合併前結束），照 `ci-fix` 第 6 步確認後合併
 - 同時查已合併的 MR 之後，目標分支與最近 tag 的 pipeline（指令見 `glab.md` 的「合併後的 pipeline」）：`release:version` 與發行映像只在合併後才跑，MR 的 pipeline 測不到。失敗、被取消或卡住的，在回覆裡寫出失敗的 job；卡住的照 `stuck-ci-jobs.md`，失敗的另開 MR 修。原因：使用者 2026-11-27 決定不在對話裡等合併後的 pipeline（約 70 分鐘），改在下次對話開始時查
-- 同時看這個 repo 最近一次排程的 `test:mutation`：MR pipeline 不跑 mutation，結論只來自排程。basestation、bootloader、controller 由 `SessionStart` hook `check_mutation_schedules.py` 檢查，看對話開頭的輸出，標「需要處理」（包括沒檢查成功）時才用指令查（`glab.md` 的「排程的 mutation」）；其他 repo 直接用指令查。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：使用者 2026-11-20 把 `test:mutation-changed` 從 MR pipeline 拿掉，改由排程檢查；同一天發現三個專案的排程都停著，mutation 已經好幾天沒跑，沒有人察覺
+- 同時看這個 repo 最近一次排程的 `test:mutation`：MR pipeline 不跑 mutation，結論只來自排程。basestation、bootloader、controller 由 `SessionStart` hook `check_mutation_schedules.py` 檢查，看對話開頭的輸出，標「需要處理」（包括沒檢查成功）時才用指令查（`glab.md` 的「排程的 mutation」）；其他 repo 直接用指令查。排程沒有啟用、最近沒跑過、被取消或失敗時，在回覆裡寫出來；失敗時寫出哪幾個 mutant 不符合（`SURVIVED`、`COLLATERAL`、`TIMEOUT`），再開 MR 處理。原因：mutation 只由排程檢查（使用者決定），排程停了不會有人察覺
 - 合併後把用完的 worktree、本機分支、remote 分支都刪掉，沒有用的分支也直接刪，不用問（條件與做法見 `worktree-cleanup.md`）
 - 做完在回覆裡寫出：每筆 commit 的標題、包含的檔案、推到哪條分支、MR 的連結、pipeline 的結果、已合併或沒合併的原因
 - 不在授權範圍內、仍要先問使用者的：不經 MR 直接推到受保護的分支、force push、刪除還有用的分支。這些會改到別人在用的分支，或做了很難復原
@@ -47,6 +47,6 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 
 卡住的 CI job 或 pipeline，Claude 直接取消再 retry，不用問。怎麼判斷卡住、取消與 retry 的步驟、回覆要寫什麼，讀 `D:\claude-config\references\stuck-ci-jobs.md`；指令在 `glab.md` 的「Job 與 pipeline」。
 
-原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 後由背景監看（`ci-fix`），通過再合併（原本是開 MR 時設定通過後自動合併，使用者 2026-11-27 改成確認通過再合併）。2026-11-19 ci-common 改 `toolkit/` 後漏更新校驗碼表，MR 的 pipeline 才失敗；CI 的檢查多半本機跑得了，所以開 MR 前先照 repo 的前置檢查清單跑過。同一天整理這幾份文件：指令只放 `glab.md`、刪分支的條件只放 `worktree-cleanup.md`、卡住 CI 的步驟拆到 `stuck-ci-jobs.md`，同一件事不在兩處各寫一次。卡住的 job 占著 D182 上的 runner，後面的 pipeline 都要等，所以使用者要求卡住的 pipeline 直接取消、retry，不用問。
+原因：使用者授權 commit、push、開 MR、合併 MR、刪除沒有用的分支、上面「Issue」一段的操作都由 Claude 直接做，不用確認。一個 MR 合併到發行要跑分支、AB_Bank、tag 三條 pipeline（約 70 分鐘），每個 commit 開一個 MR、在對話裡等 CI 很浪費時間，所以一件工作一個 MR，開 MR 後由背景監看（`ci-fix`），通過再合併。CI 的檢查多半本機跑得了，所以開 MR 前先照 repo 的前置檢查清單跑過。指令只放 `glab.md`、刪分支的條件只放 `worktree-cleanup.md`、卡住 CI 的步驟拆到 `stuck-ci-jobs.md`，同一件事不在兩處各寫一次。卡住的 job 占著 D182 上的 runner，後面的 pipeline 都要等，所以使用者要求卡住的 pipeline 直接取消、retry，不用問。
 
-清單與 issue tracker 設定放 claude-config 的原因：使用者 2026-12-15 決定（只有使用者一個人使用）。basestation、bootloader、controller 的 `docs/agents/` 被 `.git/info/exclude` 排除（2026-11-10 `a204a6c` 把本機工具設定檔移出 repo），新 worktree 沒有這些檔案，`open_mr.py` 找不到清單就只給 INFO，前置檢查的機械檢查被跳過（2026-12-15 controller #71 的 MR）。`ci-common`、`firmware-workflow` 的清單進版控，維持在 repo 內。
+清單與 issue tracker 設定放 claude-config 的原因：使用者 2026-12-15 決定（只有使用者一個人使用）。basestation、bootloader、controller 的 `docs/agents/` 被 `.git/info/exclude` 排除，新 worktree 沒有這些檔案，`open_mr.py` 找不到清單就只給 INFO，前置檢查的機械檢查會被跳過。`ci-common`、`firmware-workflow` 的清單進版控，維持在 repo 內。

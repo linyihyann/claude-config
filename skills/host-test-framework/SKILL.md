@@ -175,8 +175,8 @@ flowchart TD
 ```
 
 用 CI 上印的值，不用本機的值：worst case 由單一測試的逾時算出，單一測試的逾時又由最慢的測試時間算出，
-要用真的會跑 job 的 runner 量到的時間。2026-11-02 basestation 本機印 `7870s`，CI 上印 `7929s`，用本機的值
-碰到最壞情況時 job 會在 mutate.py 跑完前被 GitLab 砍掉（使用者 2026-11-03 決定改用 CI 的值）。
+要用真的會跑 job 的 runner 量到的時間。本機的值可能比 CI 小，用本機的值
+碰到最壞情況時 job 會在 mutate.py 跑完前被 GitLab 砍掉。
 
 例子（2026-11-02 排程 pipeline）：basestation 印出 `worst case 7929s`，比 24 小時短，寫 `timeout: 7929s`；bootloader
 印出 `worst case 164135s`（約 45.6 小時），不寫。兩個都在註解寫實測的 mutant 數、測試數，mutant 數或測試數改變時重算。
@@ -186,7 +186,7 @@ push、merge request 的 pipeline 不會有 `test:mutation`；要立刻確認時
 
 建排程前先把 mutation runner 開放給專案（Settings → CI/CD → Runners，`build-pc-d182-mutation` 按 Enable，或
 `glab api -X POST "projects/<id>/runners" -f runner_id=6`）。它是 project 型的 runner，只會接已開放專案的 job；
-有 `d182-mutation` 標籤的只有它，沒開放時 `test:mutation` 會一直 pending（2026-11-10 controller pipeline 1116）。
+有 `d182-mutation` 標籤的只有它，沒開放時 `test:mutation` 會一直 pending。
 
 最後開 MR 確認 pipeline 通過。本機通過不代表 runner 通過：工具路徑、環境變數只有在 runner 上才驗證得到。
 
@@ -330,8 +330,7 @@ flowchart LR
 7. **SURVIVED 有兩種原因，先分清楚**：測試沒有能力發現（修測試），或 mutant 改的那行在這個測試裡根本沒執行到（修 mutant）
 8. **`--kills-only` 只跑 `kills` 裡的測試**，看不到 COLLATERAL，不能當作完整的結果
 9. **跑到一半停掉 `mutate.py`（TaskStop、/clear），之後的結論都不能用**：正在跑的 mutant（`--jobs` 個）的測試程序被結束，
-   記成 COLLATERAL（幾乎所有測試都「失敗」）；後面的全部記成 BUILD。2026-11-02 controller AB_Bank_Testing：
-   4 個 COLLATERAL 緊接 30 個 BUILD。log 最後沒有 `exit=` 或出現這種一整串時，從停掉的地方之後重跑
+   記成 COLLATERAL（幾乎所有測試都「失敗」）；後面的全部記成 BUILD。log 最後沒有 `exit=` 或出現這種一整串時，從停掉的地方之後重跑
 10. **測試檔名不要有 `update`、`install`、`setup`**：Windows 的 UAC 把檔名有這些字、沒有 manifest 的 32 位元程式當成安裝程式，
     執行時要求系統管理員權限。建置時 `discover_tests.cmake` 執行 `-l` 失敗，訊息是「The requested operation requires elevation」。
     basestation 的 `test_update.c` 因此改名為 `test_ab.c`（測試名稱不變，`mutants.json` 不受影響）
