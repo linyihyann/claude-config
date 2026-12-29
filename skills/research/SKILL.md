@@ -1,6 +1,6 @@
 ---
 name: research
-description: Investigate a question against high-trust primary sources and capture the cited findings in a file: an HTML report for a one-off question, Markdown for notes the repo keeps. Use when the user wants a topic researched, docs or API facts gathered, or reading legwork delegated to a background agent.
+description: Investigate a question against high-trust primary sources and capture the cited findings in a file, as an HTML report for a one-off question or Markdown for notes the repo keeps. Use when the user wants a topic researched, docs or API facts gathered, or reading legwork delegated to a background agent.
 ---
 
 When the question takes reading many sources, give it to a **background agent** with a fresh context window, so you keep working while it reads. When one or two sources can answer it, read them directly.
