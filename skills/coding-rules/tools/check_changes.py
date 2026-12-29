@@ -156,6 +156,7 @@ INTERNAL_ERROR_MESSAGE = "{hook}：檢查程式出錯，這次沒有檢查：{er
 BAD_REPO_MESSAGE = "{hook}：" + REPO_OPTION + " 指到的不是 git repo 裡的資料夾，這次沒有檢查：{path!r}"
 NO_CONFIG_MESSAGE = "找不到 " + CONFIG_FILE_NAME + "，沒有檢查"
 NO_CHANGES_MESSAGE = "沒有要檢查的 .c／.h 變更"
+WRONG_FOLDER_HINT = f"沒有給 {REPO_OPTION}，檢查的是目前目錄所在的 repo；要檢查的不是它時，用 {REPO_OPTION} <路徑> 重跑"
 PASS_MESSAGE = "沒有要擋下的項目（改動的 .c／.h 共 {count} 個檔案）"
 DIFFERS_HEADERS = {
     HOOK_PRE_COMMIT: (
@@ -678,6 +679,8 @@ def main(argv):
         return report_differing_paths(hook_name, differing_paths)
     if not changes:
         print_manual_result(hook_name, label, NO_CHANGES_MESSAGE)
+        if is_manual and requested is None:
+            print(WRONG_FOLDER_HINT, file=sys.stderr)
         return EXIT_PASS
     findings = []
     for relative_path, lines in changes.items():
