@@ -114,6 +114,45 @@ class LogFailureTest(unittest.TestCase):
         self.write_old(level="hook")
         self.assertIn("沒有記錄", self.run_cli("lessons", "--stage", "fw-test-writer")[1])
 
+    # --- repo 的路徑 ---
+
+    def make_firmware_repo(self):
+        """tools/test/tests 放測試、fw/Core 放正式程式的 repo；fw/Drivers 是 exclude 的廠商程式。"""
+        repo = self.make_worktree("firmware")
+        config = {"test_dirs": ["tools/test/**"], "exclude": ["**/Drivers/**"],
+                  "cppcheck_projects": [{"project_dir": "fw"}]}
+        files = {".coding-rules.json": json.dumps(config), "tools/test/tests/test_a.c": "", "tools/test/fake/uart.c": "",
+                 "tools/test/mutants/a.json": "{}", "fw/Core/Src/a.c": "", "fw/Core/Inc/a.h": "",
+                 "fw/Drivers/hal.c": "", "docs/spec.md": ""}
+        for name, text in files.items():
+            path = os.path.join(repo, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+        subprocess.run(["git", "-C", repo, "add", "."], check=True, capture_output=True)
+        return repo
+
+    def test_lessons_end_with_the_real_folders_of_the_repo(self):
+        self.write_old()
+        lines = self.run_cli("lessons", "--stage", "fw-test-writer", "--repo", self.make_firmware_repo())[1].splitlines()
+        self.assertIn("舊做法", lines[0])
+        self.assertEqual(lines[1:], [
+            "這個 repo 的路徑（從 repo 根目錄起，不用猜）：",
+            "- 測試：tools/test/tests",
+            "- mutant：tools/test/mutants",
+            "- 正式程式：fw/Core/Inc、fw/Core/Src",
+            "- 文件：docs",
+        ])
+
+    def test_folders_are_printed_even_without_any_lesson(self):
+        out = self.run_cli("lessons", "--stage", "fw-test-writer", "--repo", self.make_firmware_repo())[1]
+        self.assertIn("沒有記錄", out)
+        self.assertIn("- 測試：tools/test/tests", out)
+
+    def test_repo_without_coding_rules_config_prints_no_folders(self):
+        out = self.run_cli("lessons", "--stage", "fw-test-writer", "--repo", self.make_worktree("plain"))[1]
+        self.assertEqual(out.strip(), "沒有記錄")
+
     # --- 重複 ---
 
     def test_same_type_in_another_project_and_stage_is_a_repeat(self):
