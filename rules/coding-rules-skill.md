@@ -5,7 +5,7 @@
 - 寫程式或改程式之前（包括只改一行、在回覆裡提出程式碼修改），先載入 `coding-rules`，再依要改的檔案種類載入 `coding-rules-production`（正式程式）或 `coding-rules-test`（測試程式），照裡面的規則寫；哪些檔案是測試程式，由 repo 的 `.coding-rules.json` 的 `test_dirs` 宣告，缺少時先問使用者，不從檔名或目錄名稱推測
 - 新增或修改程式寫法的規則時，寫進這個 skill，不寫在這個檔案
 - 寫程式或改程式之前，也載入 `tdd`（寫正式程式的 `fw-code-writer` 例外：只改正式程式，用不到 tdd 的測試寫法，hook 只檢查 `coding-rules` 與 `coding-rules-production`），照 TDD 的順序做（先寫會失敗的測試，再寫程式讓它通過）；測試做不到的修改，照 `coding-rules` 的「修 bug 先寫能重現的測試」在回覆裡寫出重現步驟和預期結果
-- 寫測試、寫正式程式、寫 mutant、`fw-review` 各由一個獨立的 subagent 執行，主對話不自己做；PR（commit、push、開 MR、確認 pipeline 通過後合併）由主對話做。四個 subagent 用 `D:\claude-config\agents\`（`~/.claude/agents` 是指向它的 junction）的定義，`subagent_type` 指定名稱；載入哪些 skill、能改哪些檔案、回報格式、model、effort 都寫在定義檔（各步驟的設定見 `dev-workflow.md` 的「每一步的 model 與 effort」），prompt 不重寫，只寫這次的內容
+- 寫測試、寫正式程式：幾次工具呼叫就做得完的（讀幾段檔案、改幾處、一組測試），主對話直接做，照樣先紅再綠、先載入該載入的 skill；範圍大、可以獨立交付的才交 subagent，第一次就把 prompt 寫完整，回報後不重做它做過的事。寫 mutant 與 `fw-review` 一律各由一個獨立的 subagent 執行。PR（commit、push、開 MR、確認 pipeline 通過後合併）由主對話做。四個 subagent 用 `D:\claude-config\agents\`（`~/.claude/agents` 是指向它的 junction）的定義，`subagent_type` 指定名稱；載入哪些 skill、能改哪些檔案、回報格式、model、effort 都寫在定義檔（各步驟的設定見 `dev-workflow.md` 的「每一步的 model 與 effort」），prompt 不重寫，只寫這次的內容
   - 寫測試（TDD 的紅）：`fw-test-writer`。prompt 寫：
     - 要做的行為、預期結果與依據、相關檔案與行號、判斷用的規格原文（章節編號加用到的句子，不貼整章；`fw-test-writer` 不自己讀整份設計文件）
     - **情境清單**：主對話先 Grep 再列，一項一行。每一項都要有測試，測試做不到的寫原因。逐項問下面各點，適用的才列（括號是這一點的來源案例）：
@@ -43,7 +43,7 @@
   - 定義檔沒有用 frontmatter 的 `skills` 預先載入：那樣不一定在 transcript 留下 Skill 的呼叫，hook 會擋下 Edit；定義檔改寫成「先用 Skill 載入」
   - `fw-test-writer`、`fw-code-writer` 不跑整組（定義檔規定，`check_ctest_filter.py` 擋下 `host_test.py --all`），prompt 不用寫。整組由主對話在審查之後、最後一次程式修改之後只跑一次（`pr-checklist.md`；沒有清單的 repo 在開 MR 前用 `host_test.py --all`），MR 的 CI 會再跑一次。原因：原本定義檔預設「最後一次修改後跑全部」，大型 repo 的例外靠主對話寫在 prompt；ci-common #41 整組跑了三次，controller #208、#147（2026-12-23）又因 prompt 沒寫而發生（使用者 2026-12-23 決定改預設並用 hook 擋）。代價：改假周邊弄壞別的測試要到開 MR 前才發現
   - 一次呼叫只做一個 issue 的一組測試（或對應的一段正式程式）：同一個 subagent 連續做好幾件事，對話會從約 3.5 萬 tokens 長到 15～20 萬，每一輪都重送。mutant 交給 `fw-mutant-writer`，不交給寫測試或寫正式程式的 subagent；文件（`.md`、README）不交給這幾個 subagent，由主對話照 `docs-humanizer.md` 寫
-  - 審查要修或要補的項目、測試有錯的判斷，一律開新的 subagent，不用 SendMessage 接回原本的：prompt 寫審查回報的項目、前一輪改過的檔案路徑與行號、紅的輸出（缺測試時）。原因：重讀幾段檔案約 1.5～3 萬 tokens 一次，接回原本的 subagent 則讓後面每一輪都背著 10 萬以上的舊對話
+  - 審查要修或要補的項目、測試有錯的判斷，交給 subagent 時開新的，不用 SendMessage 接回原本的：prompt 寫審查回報的項目、前一輪改過的檔案路徑與行號、紅的輸出（缺測試時）。原因：重讀幾段檔案約 1.5～3 萬 tokens 一次，接回原本的 subagent 則讓後面每一輪都背著 10 萬以上的舊對話
   - PR：主對話照 `auto-commit-push-mr.md` 的「PR 的時機」做，PR 描述照 `pr` skill 寫
   - 同一個錯誤不可以出現兩次（`errors-once.md`）：四個 subagent 開工前都執行 `log_failure.py lessons --stage <自己的名稱>`（定義檔寫了，prompt 不重寫），回報最後有「這次自己犯的錯」一項。主對話對每個回報的錯，用 `log_failure.py add --stage <該 subagent 的名稱>` 記錄（欄位見 `errors-once.md`）；審查退回的必須修正照 `fw-review/after-review.md` 第 7.5 步記錄
   - 主對話負責拆工作、把需要的內容寫進每個 subagent 的 prompt、對照 subagent 回報的實際輸出、做 PR、轉述給使用者
@@ -55,8 +55,8 @@
 原因（只寫現行規則的理由；歷次調整的經過見 git log，model 與 effort 的設定和理由只寫在 `dev-workflow.md`）：
 
 - 規則放個人 skill：使用者 2026-11-05 要求 workflow 不放 skill，skill 都是個人使用（放置位置見 `rules-location.md`）。hook 也檢查 `tdd`，因為使用者 2026-11-06 要求每次寫程式前都走 TDD。hook 在 subagent 裡讀 subagent 自己的 transcript
-- 寫程式與審查各由獨立的 subagent 做：寫程式的對話會認定自己的做法是對的，換一個沒看過對話的 subagent 審查比較容易看出問題；主對話也不會被測試輸出和 diff 撐大
-- 測試與正式程式分開：同一個 subagent 寫測試又寫程式，容易把測試寫成配合自己的實作，或在程式寫不出來時改測試讓它通過；分開後，測試只照主對話給的行為與依據寫，正式程式只能靠通過測試證明做對
+- 審查由獨立的 subagent 做，範圍大的寫程式工作也交出去：寫程式的對話會認定自己的做法是對的，換一個沒看過對話的 subagent 審查比較容易看出問題；主對話也不會被測試輸出和 diff 撐大
+- 交給 subagent 時，測試與正式程式分開（主對話自己做時，確認紅之後不改測試來讓它通過）：同一個 subagent 寫測試又寫程式，容易把測試寫成配合自己的實作，或在程式寫不出來時改測試讓它通過；分開後，測試只照主對話給的行為與依據寫，正式程式只能靠通過測試證明做對
 - PR 留在主對話：commit、push、開 MR 照規則做，不需要沒看過對話的判斷，開 subagent 只多付一次載入 rules 與重新了解工作的 token；glab 的輸出短，主對話也最清楚 commit 該怎麼分
 - 角色寫成固定的定義檔：角色規則就不會漏寫（漏寫載入 skill 會被 hook 擋下重來）；審查拿掉 Edit／Write，讓「只回報」由工具保證；回報固定只給摘要
 - `coding-rules` 拆成正式程式與測試兩份（2026-11-18）：寫測試的 subagent 不用每一輪重送只和正式程式有關的規則。測試程式另訂兩條（預期值寫字面數字、測試函式內不放分支與迴圈），其餘正式程式規則不用在測試上
