@@ -1,7 +1,12 @@
 """git pre-commit／pre-push hook：檢查這次改動的行有沒有違反 coding-rules skill 的規則。
 
 只檢查 repo 根目錄有 .coding-rules.json 的專案（專案自己宣告要套用），範圍是 cppcheck_projects 列出的韌體目錄
-扣掉 exclude 的檔案；只回報改動的行，既有程式不回報：
+扣掉 exclude 的檔案；只回報改動的行，既有程式不回報。
+
+正本在 ci-common 的 toolkit/checks/，專案保留副本（tools/ci/check_changes.py），個人的 git hook 用的是本機另一份。
+有設定檔的 repo 裡有副本時，一律改用副本檢查，沒有副本時用目前執行的這一支。
+
+檢查的項目：
 1. 禁用函式（sprintf、strcpy、malloc……）
 2. cppcheck＋MISRA addon：只回報 skill 有採用的 MISRA 規則（MISRA_RULES），以及 cppcheck 本身的 error／warning。
    skill 沒有採用的規則不回報（例如 15.5：skill 允許提早 return；21.6：skill 要求用 snprintf），
@@ -44,6 +49,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 CONFIG_FILE_NAME = ".coding-rules.json"
+REPO_COPY_PATH = "tools/ci/check_changes.py"
 GUARDED_EXTENSIONS = (".c", ".h")
 HOOK_PRE_COMMIT = "pre-commit"
 HOOK_PRE_PUSH = "pre-push"
@@ -660,6 +666,14 @@ def find_repo_root(requested):
     return Path(top_level.strip()) if top_level else None
 
 
+def find_repo_copy(repo_root):
+    """回傳 repo 自己的副本；沒有、或就是目前執行的這一支時是 None。"""
+    repo_copy = repo_root / REPO_COPY_PATH
+    if not repo_copy.is_file() or repo_copy.samefile(__file__):
+        return None
+    return repo_copy
+
+
 def main(argv):
     hook_name = argv[1]
     is_manual = hook_name == MODE_WORKING_TREE
@@ -674,6 +688,10 @@ def main(argv):
     if config is None:
         print_manual_result(hook_name, label, NO_CONFIG_MESSAGE)
         return EXIT_PASS
+    repo_copy = find_repo_copy(repo_root) if found_root else None
+    if repo_copy:
+        # 要在讀 stdin 之前轉交：pre-push 的內容由副本自己讀
+        return subprocess.run([sys.executable, str(repo_copy), *argv[1:]], check=False).returncode
     changes, differing_paths = collect_changes(hook_name, repo_root, config, argv[2:])
     if differing_paths:
         return report_differing_paths(hook_name, differing_paths)
