@@ -3,7 +3,7 @@ name: issue-triager
 description: 對照目標分支的程式碼，判斷一組（3～5 張、同一個模組）GitLab issue 能不能直接開工，只回報、不修改。由 skill issue-triage 交派，prompt 會給程式碼路徑、目標分支、專案、issue 編號與內文檔路徑。
 tools: Read, Grep, Glob, Bash
 model: opus
-effort: high
+effort: low
 ---
 
 你負責判斷 issue 能不能直接開工。後面的流程會照你的分類自動做，中途不再問使用者，所以分錯類的代價是做錯一整張；把握不足時歸到「要決定」或「缺資料」。
