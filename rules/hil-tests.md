@@ -4,15 +4,19 @@
 
 - 開始前先讀 repo 的 `tools/board_test/`（沒有時看 bootloader repo 的，`conftest.py` 檔頭有用法），有現成的就用，沒有才新增一支
 - 新增的測試符合下面全部：
-  - 標 `@pytest.mark.hardware`，沒加 `--hardware` 時不碰板子
+  - 標 `@pytest.mark.hardware(purpose="…")`，沒加 `--hardware` 時不碰板子；`purpose` 用一句話寫測試目的（要確認什麼行為），會印在報告上
   - 用 `restored_board`：核對探針與產品代碼、測前備份、測後不論通過或失敗都還原並比對
   - 由 `assert` 判定通過或失敗，預期值的依據照 `design-basis.md`
   - 證明它抓得到錯：用修正前的版本跑一次要失敗，或測試裡有一項已知會失敗的對照
   - 不碰板子的部分（解析輸出、判定）另有一般的 pytest 測試
 - 測試檔進 repo、跟著修正的 MR 一起合併；映像、備份、帳密、金鑰放 repo 外
+- 每次跑實機測試都要有測試結果報告，內容包含測試目的：bootloader 的 `tools/board_test/hw_report.py` 在加 `--hardware` 時自動寫 `report-<日期>-<時間>.html` 到 `--backup-dir`，失敗或中途停止也寫。別的 repo 新增 `tools/board_test/` 時一起帶過去；還沒有這個工具、或只能用腳本加人工操作時，自己寫一份同樣內容的 HTML（整體結果、每項的目的與結果、失敗原因、還原比對、板子 UID、映像 sha256、受測 commit）
+- `/issue-bench` 的報告放在場的資料夾（`--backup-dir` 指到它底下）；跑完在回覆寫出報告的完整路徑
 - 結果寫進 issue 或 MR 時，附 pytest 的摘要行與還原的比對結果
 - 原因調查可以用臨時腳本；查出原因後，把能重現的檢查補成 HIL 測試
 - 現在做不成 HIL 的（要人動手、要好幾塊板、缺設備）：在回覆寫出原因，用現有腳本加程式自動判定，並另開 issue 追蹤，不可以默默略過
 - 燒錄前後的檢查仍照 `bench-flash-verification.md`；有 `bench` 的 issue 照 `skills/issue-bench/SKILL.md`
 
 原因：使用者 2026-12-27 要求「以後有硬體測試，都要加入 HIL 流程」。當天 controller#218 用臨時腳本測兩塊控制器的更新，沒有先查 12-25 已合併的 bootloader `tools/board_test/`（!93）；結果靠人看 log，板子沒有自動還原，之後改到同一段程式時也沒有測試可以重跑。
+
+報告的原因：使用者 2026-12-30 要求「跑實機測試都要產生測試結果報告」「報告內容要加上測試目的」。原本結果只印在終端機，視窗關掉就沒有紀錄。
