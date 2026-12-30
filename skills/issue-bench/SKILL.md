@@ -43,6 +43,8 @@ disable-model-invocation: true
 
 ## 3. 建置、認板、備份
 
+第 3～5 步交 `bench-runner` 執行（`rules/hil-tests.md`），prompt 照它的定義給；它回報需要使用者動手時，主對話問完再用 SendMessage 接著叫它。交 `bench-log-analyst` 與寫回 issue 仍由主對話做。
+
 1. 在受測 SHA 的 worktree 建置，照 `rules/bench-flash-verification.md` 檢查建置檔與映像
 2. `ListAgents` 確認沒有其他對話正在用這幾支探針
 3. 每支探針用 `sn=` 指定，重讀 product 與 UID，和計畫的板子相同才往下；接線常換，舊紀錄的 SN 對應不能用。不同就停下來請使用者看接線

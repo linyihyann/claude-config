@@ -2,6 +2,7 @@
 
 需要在板子上確認的測試，一律寫成 HIL 測試（pytest 實機測試），放在 repo 的 `tools/board_test/`，不用臨時腳本加人看 log 當作正式結果：
 
+- 實機測試交 `bench-runner`（Opus／low，`agents/bench-runner.md`）執行，主對話不自己碰板子：主對話排測試計畫、取得使用者確認、轉達要使用者動手的步驟、寫回結果（使用者 2026-12-30 指定）
 - 開始前先讀 repo 的 `tools/board_test/`（沒有時看 bootloader repo 的，`conftest.py` 檔頭有用法），有現成的就用，沒有才新增一支
 - 新增的測試符合下面全部：
   - 標 `@pytest.mark.hardware(purpose="…")`，沒加 `--hardware` 時不碰板子；`purpose` 用一句話寫測試目的（要確認什麼行為），會印在報告上
