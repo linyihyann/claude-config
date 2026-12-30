@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 主對話的 model／effort 見 `rules/dev-workflow.md` 的表，不一樣時先停下來請使用者切。
 
-一**場**：從備份到還原，接線不變的一段測試。每場一個資料夾 `D:\handoff\bench\<repo>-<YYYYMMDD>-<slug>\`，放備份、映像、原始 log 與 `session.md`。備份含 broker 帳密的韌體，所以只放這裡，不進 repo、不附到 GitLab。
+一**場**：從備份到還原，接線不變的一段測試。每場一個資料夾 `D:\handoff\bench\<repo>-<YYYYMMDD>-<slug>\`，放備份、映像與 `session.md`；測試報告與原始 log 放 `D:\04. Test Report\`（見 `rules/hil-tests.md`）。備份含 broker 帳密的韌體，所以只放這裡，不進 repo、不附到 GitLab。
 
 ## 0. 有沒有沒還原的場
 
@@ -53,7 +53,7 @@ disable-model-invocation: true
 
 ## 4. 燒錄、測試
 
-燒錄後讀回逐 byte 比對，不符 0 筆才開始測。照計畫逐條做，原始輸出存進場的資料夾。
+燒錄後讀回逐 byte 比對，不符 0 筆才開始測。照計畫逐條做，報告與原始輸出存到 `D:\04. Test Report\`。
 
 - 需要使用者動手時，一次只給一個動作，寫明做完會看到什麼，等回覆再繼續
 - 時間、比率這類數值，先用 `measurement-check` 確認再當作通過
