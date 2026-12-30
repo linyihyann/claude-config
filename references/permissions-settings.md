@@ -32,7 +32,7 @@
 - `PreToolUse` hook `hooks/check_whole_file_output.py`（matcher `Bash|PowerShell|Read`）：掛在 `agents/fw-mutant-writer.md` 的 frontmatter，不在 `settings.json`，只在這個 subagent 執行時觸發。`cat`、`Get-Content` 同一個指令整份印出的檔案合計超過 30000 個字元，或 `Read` 超過 30000 個字元的檔案而沒帶 `limit` 時擋下（結束碼 2），訊息說明改印哪些欄位；接管線、導到檔案、只取前後幾行時放行，hook 本身出錯時放行。30000 是 Bash 輸出的截斷上限。擋不到 python 腳本、grep、git diff 自己印出的大量內容，那一類仍靠定義檔的文字。掛在 frontmatter 是因為放在 `settings.json` 時，每個對話的每次 `Read` 都要多等一個行程
 - `PreToolUse` hook `hooks/check_dispatch_rules.py`（matcher `Agent`）：主對話交派 `fw-*` subagent 時，最後一次壓縮之後沒有用 Read 讀過整份 `references/subagent-dispatch.md` 就擋下（結束碼 2）；帶 `limit`、`offset` 的不算，其他 subagent 放行，hook 本身出錯時放行。原因：交派規則從 `rules/` 移到 `references/` 之後不會自動出現在對話裡，只靠文字提醒會漏讀（使用者 2026-12-29 同意）
 - `autoCompactWindow`：400000。視窗 400K 時約 367K tokens 自動壓縮（官方文件 model-config 的數字；subagent 推測也適用）。`modelSettings` 裡某個 model 另外寫了值時，以那個值為準，所以改這個設定時要連 `modelSettings` 一起改。原因：使用者 2026-12-30 指定全部改為 400K，取代 2026-12-29 選的 200000。代價：近 7 天主對話的 cache read 有 70% 花在 20 萬以上，這一段用量不會減少
-- `PostToolUse` hook `check_after_edit.py`（matcher `Edit|Write`）除了禁用函式與排版，改 `tools/test/mutants/*.json` 之後也檢查 `find` 剛好對到一處（`check_mutant_find.py`），不另外加一支 hook
+- `PostToolUse` hook `check_after_edit.py`（matcher `Edit|Write`）除了禁用函式與排版，改 `tools/test/mutants/*.json` 之後，以及改 `.c`／`.h` 之後（只查指向這個檔的 mutant），也檢查 `find` 剛好對到一處（`check_mutant_find.py`），不另外加一支 hook
 - 每支 hook 的 `timeout` 至少 30 秒（`check_after_edit.py` 是 90 秒；30 秒是使用者決定的，沒有規格可依）。原因：hook 逾時只會取消檢查或提醒，指令照常執行；在 D182 上跑一支 hook 要約 5 秒，每個 Bash／PowerShell 指令又同時跑好幾支，設 10 秒時常逾時
 - `git reset --hard`、force push、推到受保護的分支：由 `git-guardrails-claude-code` 的 hook 先詢問，不寫成 deny，因為有時候確實要用
 

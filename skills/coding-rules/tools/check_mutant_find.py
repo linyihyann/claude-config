@@ -3,8 +3,8 @@
     python check_mutant_find.py <repo 或 worktree 的路徑>
 
 `mutate.py --coverage` 也做這個檢查，但要先建置測試才有名單。寫錯的 find 在存檔後就能看出來，
-所以 hooks/check_after_edit.py 在 Edit／Write 改 tools/test/mutants/*.json 之後呼叫這支程式；
-用 python 腳本改 json 時 hook 看不到，改完自己執行一次。
+所以 hooks/check_after_edit.py 在 Edit／Write 改 tools/test/mutants/*.json 之後呼叫這支程式，
+改 .c／.h 之後也檢查指向那個檔的 mutant；用 python 腳本改檔時 hook 看不到，改完自己執行一次。
 結束碼：0 沒有問題；1 有問題（逐行列出）；2 找不到 mutant 目錄。
 """
 import json
@@ -16,6 +16,33 @@ CATALOG = Path("tools", "test", "mutants")
 
 def is_catalog_file(path):
     return path.suffix.lower() == ".json" and path.parent.parts[-len(CATALOG.parts):] == CATALOG.parts
+
+
+def find_problem(mutant_id, source, hits):
+    return f"{mutant_id}: find 在 {source} 出現 {hits} 處，要剛好 1 處"
+
+
+def mutants_of(catalog_file):
+    # 讀不出的目錄檔回空清單：改正式程式時不回報它，改那個 json 時 problems_in 會回報
+    try:
+        return json.loads(catalog_file.read_text(encoding="utf-8"))["mutants"]
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def problems_for_source(repo, source):
+    """-> 指向 source（相對 repo 的路徑）、find 沒有剛好出現一次的 mutant。"""
+    text = (repo / source).read_text(encoding="utf-8", errors="replace")
+    problems = []
+    for catalog_file in sorted((repo / CATALOG).glob("*.json")):
+        for mutant in mutants_of(catalog_file):
+            if mutant.get("file") != source or not mutant.get("find"):
+                continue
+
+            hits = text.count(mutant["find"])
+            if hits != 1:
+                problems.append(find_problem(mutant.get("id", "<沒有 id>"), source, hits))
+    return problems
 
 
 def problems_in(repo, catalog_files):
@@ -52,7 +79,7 @@ def problems_in(repo, catalog_files):
 
             hits = sources[source].count(mutant["find"])
             if hits != 1:
-                problems.append(f"{mutant_id}: find 在 {source} 出現 {hits} 處，要剛好 1 處")
+                problems.append(find_problem(mutant_id, source, hits))
             if mutant.get("replace") == mutant["find"]:
                 problems.append(f"{mutant_id}: replace 和 find 相同")
     return count, problems
