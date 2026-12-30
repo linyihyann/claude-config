@@ -4,7 +4,7 @@
 
 ## model 與 effort
 
-- effort：使用者 2026-12-30 指定各步驟的值（`dev-workflow.md` 的表）：第 1～4 步與 `/issue-triage`、`/issue-bench` 用 low，其餘（第 5～8 步、`/implement-spec`、`/issue-implement`）用 medium；`issue-triager`、`bench-log-analyst` 同一天指定 low
+- effort：使用者 2026-12-30 指定各步驟的值（`dev-workflow.md` 的表）：第 1～4 步與 `/issue-triage`、`/issue-bench` 用 low，第 7 步審查用 low，其餘（第 5、6、8 步、`/implement-spec`、`/issue-implement`）用 medium；`issue-triager`、`bench-log-analyst` 同一天指定 low
 - model：第 1～4 步用 Opus，因為錯誤越上游影響越大：spec 是第 5 步預期結果的唯一依據，第 4 步的驗收條件漏一條邊界或失敗路徑就要重開 `fw-test-writer`（第 3、4 步的 model 是使用者 2026-12-24 要求）；第 5 步要測什麼由主對話的情境清單決定，測試寫弱時排程的 `test:mutation` 會出現 `SURVIVED`、審查用不同的 model 再看一次，已有把關，所以用 Sonnet；第 6 步已有紅的測試擋著，做錯會被發現，所以用 Sonnet；第 7 步審查的 model 和寫程式的不同，盲點不同，找問題比較有效
 
 ## 流程

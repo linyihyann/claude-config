@@ -24,7 +24,7 @@
 | 5. 紅 | Sonnet | medium | `agents/fw-test-writer.md` |
 | 6. 綠 | Sonnet | medium | `agents/fw-code-writer.md` |
 | 6. 綠之後寫 mutant | Sonnet | medium | `agents/fw-mutant-writer.md` |
-| 7. 審查 | Opus | medium | `agents/fw-reviewer.md` |
+| 7. 審查 | Opus | low | `agents/fw-reviewer.md` |
 | 8. PR | Sonnet | medium | 主對話 |
 | 5～8. `/implement-spec` 的主對話 | Sonnet | medium | 主對話 |
 | `/issue-triage` 的主對話 | Opus | low | 主對話，用 `/model` 切 |
