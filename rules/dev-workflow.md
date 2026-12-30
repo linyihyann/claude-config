@@ -31,6 +31,7 @@
 | `/issue-implement` 的主對話 | Sonnet | medium | 主對話，用 `/model` 切 |
 | `/issue-bench` 的主對話 | Opus | low | 主對話，用 `/model` 切 |
 | 實機測試的執行 | Opus | low | `agents/bench-runner.md` |
+| 開 issue（任何一步） | Sonnet | medium | `agents/issue-writer.md` |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
 - 第 1～4 步在主對話，進入這一步時先比對目前的 model 與 effort 和表上的設定：不一樣就停下來，告知使用者用 `/model` 切到表上的設定，等使用者切好或明確說不切，才開始做這一步；一樣就不停、不提醒。第 8 步不一樣時只用一句話提醒，照常往下做

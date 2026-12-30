@@ -107,6 +107,11 @@
           },
           {
             "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_issue_create.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
             "command": "f=\"$HOME/.claude/hooks/check_bash_source_edit.py\"; [ -f \"$f\" ] && python \"$f\"",
             "timeout": 30
           },
