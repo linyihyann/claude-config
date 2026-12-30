@@ -33,6 +33,11 @@ cppcheck 的位置每台電腦不同，用 git config --global codingrules.cppch
 結束碼 0 時在 stdout 印一行結果（通過、沒有要檢查的變更、或沒有設定檔而沒檢查），結果行寫出檢查的 repo 根目錄；
 hook 模式通過時不輸出。
 
+CI 檢查整條分支：python check_changes.py branch。目標分支讀 .coding-rules.json 的 target_branch，先從 origin 取最新的
+目標分支，改動的行是它和 HEAD 的共同祖先到 HEAD 的差異（目標分支合併進來的內容不算）。這個模式是最後一關，
+做不成檢查就失敗、不放行：沒有設定檔或 target_branch、取不到目標分支或共同祖先、沒有 cppcheck、產生不出編譯設定、
+cppcheck 沒能完成分析或結束碼不是 0、檢查程式本身出錯。
+
 啟用（每個 repo 一次）：git config core.hooksPath ~/.claude/skills/coding-rules/githooks
 """
 import argparse
@@ -54,6 +59,10 @@ GUARDED_EXTENSIONS = (".c", ".h")
 HOOK_PRE_COMMIT = "pre-commit"
 HOOK_PRE_PUSH = "pre-push"
 MODE_WORKING_TREE = "working-tree"
+MODE_BRANCH = "branch"
+MANUAL_MODES = (MODE_WORKING_TREE, MODE_BRANCH)
+TARGET_BRANCH_KEY = "target_branch"
+REMOTE_NAME = "origin"
 REPO_OPTION = "--repo"
 CPPCHECK_GIT_CONFIG_KEY = "codingrules.cppcheck"
 ZERO_SHA = "0" * 40
@@ -173,7 +182,20 @@ DIFFERS_HEADERS = {
         "pre-push：下面的檔案在工作目錄和要 push 的 commit 不同（有還沒 commit 的修改，或 push 的不是目前的分支）。"
         "檢查讀的是工作目錄；先 commit 或用 git stash 收起修改、切到要 push 的分支，再重新 push："
     ),
+    MODE_BRANCH: (
+        "branch：下面的檔案在工作目錄和 HEAD 不同。檢查讀的是工作目錄，結果會和 HEAD 的內容不同；"
+        "先 commit 或用 git stash 收起修改，再重新執行："
+    ),
 }
+BRANCH_ERROR_HEADER = "{hook}：沒有做成檢查："
+BRANCH_BASE_MESSAGE = "和 {remote}/{target} 的共同祖先 {base} 比較"
+NO_BRANCH_CONFIG_MESSAGE = "找不到 " + CONFIG_FILE_NAME + "，不知道要檢查哪些檔案、和哪個分支比"
+NO_TARGET_BRANCH_MESSAGE = CONFIG_FILE_NAME + " 沒有寫 " + TARGET_BRANCH_KEY + "，不知道和哪個分支比"
+FETCH_FAILED_MESSAGE = "取不到 {remote} 上的目標分支 {target}（分支不存在，或連不到 {remote}）：{error}"
+NO_MERGE_BASE_MESSAGE = (
+    "取不到 HEAD 和 {remote}/{target} 的共同祖先（兩者沒有共同歷史，或 clone 太淺，CI 要設 GIT_DEPTH: 0）"
+)
+CPPCHECK_FAILED_MESSAGE = "cppcheck 結束碼 {code}：\n{output}"
 
 
 class ConfigError(Exception):
@@ -340,6 +362,35 @@ def pre_push_changes(repo_root, config, remote_name, push_lines):
         checked_paths = add_changes(changes, repo_root, (base, local_sha), names, config)
         differing_paths |= working_tree_differences(repo_root, (local_sha,), checked_paths)
     return changes, differing_paths
+
+
+def fetched_merge_base(repo_root, target_branch):
+    """CI 的 clone 只有要建置的分支，目標分支要自己取；本機的目標分支可能落後，所以一律用 origin 上的。"""
+    remote_ref = f"refs/remotes/{REMOTE_NAME}/{target_branch}"
+    fetch = subprocess.run(["git", "fetch", "--quiet", "--no-tags", REMOTE_NAME,
+                            f"+refs/heads/{target_branch}:{remote_ref}"],
+                           cwd=repo_root, capture_output=True, check=False)
+    if fetch.returncode != 0:
+        error = fetch.stderr.decode("utf-8", errors="replace").strip()
+        raise ConfigError(FETCH_FAILED_MESSAGE.format(remote=REMOTE_NAME, target=target_branch, error=error))
+    base = run_git(repo_root, "merge-base", "HEAD", remote_ref)
+    if base is None:
+        raise ConfigError(NO_MERGE_BASE_MESSAGE.format(remote=REMOTE_NAME, target=target_branch))
+    return base.strip()
+
+
+def branch_changes(repo_root, config, label):
+    """回傳 (改動的行, 工作目錄和 HEAD 不同的路徑)。只刪除行的檔案沒有要檢查的行，不列入。"""
+    target_branch = config.get(TARGET_BRANCH_KEY)
+    if not target_branch:
+        raise ConfigError(NO_TARGET_BRANCH_MESSAGE)
+    base = fetched_merge_base(repo_root, target_branch)
+    print(f"{label}：" + BRANCH_BASE_MESSAGE.format(remote=REMOTE_NAME, target=target_branch, base=base[:8]))
+    names = run_git(repo_root, "diff", "-M", "--name-status", "--diff-filter=ACMR", "-z", base, "HEAD")
+    changes = {}
+    checked_paths = add_changes(changes, repo_root, (base, "HEAD"), names, config)
+    differing_paths = working_tree_differences(repo_root, ("HEAD",), checked_paths)
+    return {path: lines for path, lines in changes.items() if lines}, differing_paths
 
 
 def blank_comments_and_strings(code):
@@ -537,7 +588,7 @@ def parse_cppcheck_output(output, project_dir):
     return results
 
 
-def run_cppcheck(cppcheck_path, repo_root, project, relative_paths):
+def run_cppcheck(cppcheck_path, repo_root, project, relative_paths, is_strict):
     project_dir = project["project_dir"]
     include_dirs, defines = compiler_settings(repo_root, project)
     arguments = [
@@ -551,6 +602,10 @@ def run_cppcheck(cppcheck_path, repo_root, project, relative_paths):
     arguments += [posixpath.relpath(relative_path, project_dir) for relative_path in relative_paths]
     result = subprocess.run(arguments, cwd=repo_root / project_dir, capture_output=True, check=False)
     remove_dump_files(repo_root, relative_paths)
+    # 有回報項目時 cppcheck 的結束碼仍是 0（沒有用 --error-exitcode），不是 0 代表它沒有跑完
+    if is_strict and result.returncode != 0:
+        output = (result.stdout + result.stderr).decode("utf-8", errors="replace").strip()
+        raise ConfigError(CPPCHECK_FAILED_MESSAGE.format(code=result.returncode, output=output))
     return parse_cppcheck_output(result.stderr.decode("utf-8", errors="replace"), project_dir)
 
 
@@ -590,9 +645,11 @@ def reported_rule(result):
     return None
 
 
-def cppcheck_findings(repo_root, config, changes, hook_name):
+def cppcheck_findings(repo_root, config, changes, hook_name, is_strict):
     cppcheck_path = find_cppcheck(repo_root)
     if cppcheck_path is None:
+        if is_strict:
+            raise ConfigError(CPPCHECK_MISSING_MESSAGE.format(hook=hook_name))
         print(CPPCHECK_MISSING_MESSAGE.format(hook=hook_name), file=sys.stderr)
         return [], []
     findings = []
@@ -602,7 +659,7 @@ def cppcheck_findings(repo_root, config, changes, hook_name):
         project_paths = [path for path in changes if path.startswith(project_prefix)]
         if not project_paths:
             continue
-        for result in run_cppcheck(cppcheck_path, repo_root, project, project_paths):
+        for result in run_cppcheck(cppcheck_path, repo_root, project, project_paths, is_strict):
             rule = reported_rule(result)
             if result.check_id in CPPCHECK_INCOMPLETE_IDS:
                 incomplete.append(result)
@@ -633,7 +690,9 @@ def report_differing_paths(hook_name, differing_paths):
     return EXIT_BLOCK
 
 
-def collect_changes(hook_name, repo_root, config, hook_arguments):
+def collect_changes(hook_name, repo_root, config, label, hook_arguments):
+    if hook_name == MODE_BRANCH:
+        return branch_changes(repo_root, config, label)
     if hook_name == HOOK_PRE_COMMIT:
         return pre_commit_changes(repo_root, config)
     if hook_name == MODE_WORKING_TREE:
@@ -643,15 +702,15 @@ def collect_changes(hook_name, repo_root, config, hook_arguments):
 
 
 def print_manual_result(hook_name, label, message):
-    """只有手動執行的 working-tree 模式印結果，讓人分得出檢查過和沒檢查；git hook 通過時不輸出。"""
-    if hook_name == MODE_WORKING_TREE:
+    """只有 MANUAL_MODES（不是 git hook 的模式）印結果，讓人分得出檢查過和沒檢查；git hook 通過時不輸出。"""
+    if hook_name in MANUAL_MODES:
         print(f"{label}：{message}")
 
 
-def requested_repo(arguments):
-    """回傳 working-tree 模式的 --repo 值；沒給時是 None。其他引數、缺值都由 argparse 結束程式（結束碼 2）：
+def requested_repo(mode, arguments):
+    """回傳手動模式的 --repo 值；沒給時是 None。其他引數、缺值都由 argparse 結束程式（結束碼 2）：
     打錯的選項被忽略時，檢查的會是目前目錄。"""
-    parser = argparse.ArgumentParser(prog=f"check_changes.py {MODE_WORKING_TREE}", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=f"check_changes.py {mode}", allow_abbrev=False)
     parser.add_argument(REPO_OPTION)
     return parser.parse_args(arguments).repo
 
@@ -676,8 +735,9 @@ def find_repo_copy(repo_root):
 
 def main(argv):
     hook_name = argv[1]
-    is_manual = hook_name == MODE_WORKING_TREE
-    requested = requested_repo(argv[2:]) if is_manual else None
+    is_manual = hook_name in MANUAL_MODES
+    is_branch = hook_name == MODE_BRANCH
+    requested = requested_repo(hook_name, argv[2:]) if is_manual else None
     found_root = find_repo_root(requested)
     if requested is not None and found_root is None:
         print(BAD_REPO_MESSAGE.format(hook=hook_name, path=requested), file=sys.stderr)
@@ -686,18 +746,20 @@ def main(argv):
     label = f"{hook_name}（{found_root.as_posix()}）" if is_manual and found_root else hook_name
     config = load_config(repo_root)
     if config is None:
+        if is_branch:
+            raise ConfigError(NO_BRANCH_CONFIG_MESSAGE)
         print_manual_result(hook_name, label, NO_CONFIG_MESSAGE)
         return EXIT_PASS
     repo_copy = find_repo_copy(repo_root) if found_root else None
     if repo_copy:
         # 要在讀 stdin 之前轉交：pre-push 的內容由副本自己讀
         return subprocess.run([sys.executable, str(repo_copy), *argv[1:]], check=False).returncode
-    changes, differing_paths = collect_changes(hook_name, repo_root, config, argv[2:])
+    changes, differing_paths = collect_changes(hook_name, repo_root, config, label, argv[2:])
     if differing_paths:
         return report_differing_paths(hook_name, differing_paths)
     if not changes:
         print_manual_result(hook_name, label, NO_CHANGES_MESSAGE)
-        if is_manual and requested is None:
+        if hook_name == MODE_WORKING_TREE and requested is None:
             print(WRONG_FOLDER_HINT, file=sys.stderr)
         return EXIT_PASS
     findings = []
@@ -705,7 +767,7 @@ def main(argv):
         findings += banned_findings(repo_root, relative_path, lines)
     for warning_line in duplicate_define_lines(repo_root, config, changes, label):
         print(warning_line, file=sys.stderr)
-    found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, label)
+    found_by_cppcheck, incomplete = cppcheck_findings(repo_root, config, changes, label, is_branch)
     exit_code = report(label, findings + found_by_cppcheck, incomplete)
     if exit_code == EXIT_PASS:
         print_manual_result(hook_name, label, PASS_MESSAGE.format(count=len(changes)))
@@ -719,10 +781,11 @@ if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv))
     except ConfigError as error:
-        print(INCOMPLETE_HEADER.format(hook=hook, config=CONFIG_FILE_NAME), file=sys.stderr)
+        header = BRANCH_ERROR_HEADER if hook == MODE_BRANCH else INCOMPLETE_HEADER
+        print(header.format(hook=hook, config=CONFIG_FILE_NAME), file=sys.stderr)
         print(f"  {error}", file=sys.stderr)
         sys.exit(EXIT_BLOCK)
     except Exception as error:
-        # 檢查程式本身的錯誤不擋住 commit／push，但要讓人看到這次沒有檢查
+        # 檢查程式本身的錯誤不擋住 commit／push，但要讓人看到這次沒有檢查；branch 模式是 CI，沒檢查就是失敗
         print(INTERNAL_ERROR_MESSAGE.format(hook=hook, error=repr(error)), file=sys.stderr)
-        sys.exit(EXIT_PASS)
+        sys.exit(EXIT_BLOCK if hook == MODE_BRANCH else EXIT_PASS)
