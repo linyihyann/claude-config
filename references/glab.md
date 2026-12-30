@@ -26,8 +26,7 @@
 
 - 開 MR：用 `skills/open-mr/open_mr.py create`（先檢查，再 push、`glab api -X POST projects/:id/merge_requests` 開出），不直接下 `glab mr create`；它帶 `source_branch`、`target_branch`、`title`、`description`，不設定自動合併
 - 查能不能合併：`glab api "projects/:id/merge_requests/<iid>"` 的 `merge_status`（例如 `can_be_merged`）。`glab mr view -F json` 沒有 `merge_status`，它的 `detailed_merge_status` 在 GitLab 14.6 一律是空字串（這個欄位 15.6 才加入）
-- 確認 pipeline 通過後合併，並刪來源分支：`glab api -X PUT "projects/:id/merge_requests/<iid>/merge" -f sha=<測過的 head sha> -f should_remove_source_branch=true`。`sha` 要和來源分支現在的 head 相同，不同時 GitLab 拒絕合併，所以合併的一定是測過的那一版
-- repo 沒有 CI 時直接合併：同一個路徑，不帶 `sha` 也可以
+- 合併：用 `python D:/claude-config/skills/ci-fix/merge_mr.py`（參數見 `skills/ci-fix/SKILL.md` 第 6 步），檢查全過才呼叫合併 API，repo 沒有 CI 時也用它；不直接下 `glab api -X PUT .../merge`
 - 通過後自動合併（`-f merge_when_pipeline_succeeds=true`）目前流程不用：push 新 commit 後會不會保留這個設定沒有查證（GitLab 14.6）
 
 ## 改 issue／MR 的內文

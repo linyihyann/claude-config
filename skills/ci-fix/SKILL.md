@@ -101,7 +101,16 @@ python D:/claude-config/skills/ci-fix/wait_pipeline.py <iid> --sha <head sha> [-
 
 第 5 項不成立時：在來源分支的 worktree 執行 `git merge origin/<目標分支>`（不 rebase、不 force push），有衝突就停下回報；沒有衝突就跑 `pr-checklist.md` 相關項目、push，回到第 1 步監看新的 sha。這一輪不算修正輪數。
 
-合併：照 `glab.md`「MR」的指令，帶 `sha=<測過的 head sha>` 與 `should_remove_source_branch=true`；GitLab 在 sha 不符時拒絕，合併的一定是測過的那一版。合併後再查一次 `state` 是 `merged`，進第 7 步。repo 沒有 CI 時沒有 pipeline 可看，直接合併。
+檢查與合併一律用腳本做，不自己下合併的 API（自己下時，檢查沒過而指令寫在同一行仍會照樣合併）：
+
+```
+python D:/claude-config/skills/ci-fix/merge_mr.py <iid> --sha <測過的 head sha> --no-manual-items [--project <專案 id>]
+```
+
+- `--no-manual-items` 代表第 4 項：起點記錄有人工項目時不執行這支
+- 其餘四項與只改文件的例外由腳本檢查，任一項 `FAIL` 就不合併；全部 `PASS` 才帶 `sha` 與 `should_remove_source_branch=true` 合併，並確認 `state` 是 `merged`。只改文件的 MR 合併後，腳本取消來源分支還沒跑完的 pipeline
+- 結束碼 0 才進第 7 步；1 照 `FAIL` 那一項處理；3 是 glab 失敗（包括 GitLab 拒絕合併），停下回報
+- `--dry-run` 只檢查不合併
 
 ## 7. 確認 MR 已合併，再清理 worktree 與分支
 
