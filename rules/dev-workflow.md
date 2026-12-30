@@ -17,24 +17,24 @@
 
 | 步驟 | model | effort | 在哪裡設定 |
 |---|---|---|---|
-| 1. 追問 | Opus | high | 主對話，用 `/model` 切 |
-| 2. 原型 | Opus | medium | 主對話，用 `/model` 切 |
-| 3. spec | Opus | high | 主對話，用 `/model` 切 |
-| 4. ticket | Opus | high | 主對話，用 `/model` 切 |
-| 5. 紅 | Sonnet | high | `agents/fw-test-writer.md` |
-| 6. 綠 | Sonnet | high | `agents/fw-code-writer.md` |
-| 6. 綠之後寫 mutant | Sonnet | high | `agents/fw-mutant-writer.md` |
-| 7. 審查 | Opus | high | `agents/fw-reviewer.md` |
+| 1. 追問 | Opus | low | 主對話，用 `/model` 切 |
+| 2. 原型 | Opus | low | 主對話，用 `/model` 切 |
+| 3. spec | Opus | low | 主對話，用 `/model` 切 |
+| 4. ticket | Opus | low | 主對話，用 `/model` 切 |
+| 5. 紅 | Sonnet | medium | `agents/fw-test-writer.md` |
+| 6. 綠 | Sonnet | medium | `agents/fw-code-writer.md` |
+| 6. 綠之後寫 mutant | Sonnet | medium | `agents/fw-mutant-writer.md` |
+| 7. 審查 | Opus | medium | `agents/fw-reviewer.md` |
 | 8. PR | Sonnet | medium | 主對話 |
-| 5～8. `/implement-spec` 的主對話 | Sonnet | high | 主對話 |
-| `/issue-triage` 的主對話 | Opus | medium | 主對話，用 `/model` 切 |
-| `/issue-implement` 的主對話 | Sonnet | high | 主對話，用 `/model` 切 |
-| `/issue-bench` 的主對話 | Opus | medium | 主對話，用 `/model` 切 |
+| 5～8. `/implement-spec` 的主對話 | Sonnet | medium | 主對話 |
+| `/issue-triage` 的主對話 | Opus | low | 主對話，用 `/model` 切 |
+| `/issue-implement` 的主對話 | Sonnet | medium | 主對話，用 `/model` 切 |
+| `/issue-bench` 的主對話 | Opus | low | 主對話，用 `/model` 切 |
 
 - 第 5～7 步的 model 與 effort 寫在定義檔的 frontmatter，主對話不用切；改設定時改定義檔，不在 prompt 裡指定
 - 第 1～4 步在主對話，進入這一步時先比對目前的 model 與 effort 和表上的設定：不一樣就停下來，告知使用者用 `/model` 切到表上的設定，等使用者切好或明確說不切，才開始做這一步；一樣就不停、不提醒。第 8 步不一樣時只用一句話提醒，照常往下做
 - 第 5～7 步交給 subagent 時，model 與 effort 由定義檔自動切換，進入這幾步不用比對、不用提醒
-- 三個 `/issue-*` 指令的主對話設定由使用者 2026-12-24 指定；開始時比對，不一樣就照第 1～4 步的做法停下來請使用者切。`issue-triager`、`bench-log-analyst` 的設定寫在 `agents/` 各自的定義檔
+- 三個 `/issue-*` 指令的主對話設定由使用者指定；開始時比對，不一樣就照第 1～4 步的做法停下來請使用者切。`issue-triager`、`bench-log-analyst` 的設定寫在 `agents/` 各自的定義檔
 - 第 1～4 步看不出目前的 effort 時，照實說明看不出來，請使用者確認，不當作一樣
 - 第 1 步做完、決定已經交接後，用 /clear 開新對話，再依表上的設定做第 2～4 步（都是 Opus）：避免後面每一步都重送很長的追問對話。第 4 步做完、/clear 之後才切到 Sonnet（第 5～8 步的主對話），不在同一個對話來回切換
 
@@ -45,7 +45,7 @@
 - issue 沒有寫預期行為或依據：先補進 issue，再從第 5 步開始；不拿對話裡的說法當 `fw-test-writer` 的依據
 - 沒改 `.c`／`.h` 的工作（文件、設定、rules）：不走第 5～7 步，改完直接到第 8 步
 - 做 ticket 之前先看它的 Parent：有 Parent spec 的 ticket，和同一個 repo 裡同一份 spec 的其他 ticket 算同一件工作，第 7 步審查與第 8 步 MR 等這些 ticket 都做完才做一次，不論是不是用 `/implement-spec`；交接文件寫的時機與這條不同時，以這條為準。spec 的 ticket 分散在幾個 repo 時，每個 repo 各自一個 MR，跨 repo 的 ticket 不互相等；要在某張 ticket 紅綠完成後先審，要使用者明說
-- spec 底下的 ticket 都開好了，要一次做完：使用者輸入 `/implement-spec #<spec>`，由 skill 依依賴圖一張一張做第 5、6 步，合進同一條整合分支，第 7 步只在全部做完後對整條分支做一次，第 8 步開一個 MR。主對話的 model／effort 照表上「`/implement-spec` 的主對話」；依據：主對話要列每張 ticket 的情境清單，漏列的代價和第 4 步漏寫邊界一樣，所以 effort 用 high（推測，跑過幾份 spec 再依審查退回的次數調整）
+- spec 底下的 ticket 都開好了，要一次做完：使用者輸入 `/implement-spec #<spec>`，由 skill 依依賴圖一張一張做第 5、6 步，合進同一條整合分支，第 7 步只在全部做完後對整條分支做一次，第 8 步開一個 MR。主對話的 model／effort 照表上「`/implement-spec` 的主對話」；依據見 `references/dev-workflow-reasons.md` 的「model 與 effort」
 - 零散的 issue 由 `/issue-triage` 整理、加上 `ready` 後，使用者輸入 `/issue-implement <目標分支>` 分批做第 5～8 步。一批算一件工作：審查一次、開一個 MR，不等別的 repo（使用者 2026-12-24 決定）。各份規則裡 `/implement-spec` 的例外（mutant 的時機、ticket 分支的刪除、一個 MR），對 `/issue-implement` 的一批同樣適用
 - 有 `bench` 的 issue（只剩實測）累積幾張後，使用者輸入 `/issue-bench <目標分支>` 上台架；通過才合併等待中的 MR
 
