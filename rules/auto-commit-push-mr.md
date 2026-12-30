@@ -8,9 +8,9 @@
 - commit 訊息照 `C:\Users\02172\.claude\projects\C--Users-02172\memory\commit-message-style.md` 的格式（這份記憶只在家目錄的對話載入，其他專案要自己讀）；一筆 commit 只放同一件事，不相關的變更分開 commit
 - MR 描述照 `pr` skill 寫（最後一段「韌體專案的補充」說明欄位與填法）；改到 `.c`／`.h` 的分支，描述最後接 `fw-review` 的審查紀錄
 - 一件工作開一個 MR，不是一個 commit 開一個 MR：同一件工作（或同一個對話裡相關的幾件小事）的 commit 累積在同一條分支，全部做完才 push、開 MR。commit 照上一條分開，MR 不分開。用 `/implement-spec` 做的一份 spec 算一件工作：所有 ticket 合進同一條整合分支，開一個 MR（使用者 2026-11-27 決定：每個 MR 合併到發行約 70 分鐘，一張 ticket 一個 MR 時，後面的 ticket 要等前一張合併）
-- 開 MR 時不設定「通過後自動合併」。開出後載入 `ci-fix` skill，用背景指令監看這個 MR 的 pipeline（等待不占對話 token）：全部通過、沒有衝突，才由 Claude 合併（指令見 `glab.md` 的「MR」）；失敗時讀 log、修正、push 同一條分支，最多 3 輪；確認 MR 已合併後，才清理 worktree 與分支。repo 沒有 CI 時開出後直接合併。流程、停止條件、回報內容都寫在 `skills/ci-fix/SKILL.md`。`hooks/remind_ci_fix.py` 在 MR 開出後提醒這件事，看到提醒就照做。原因：使用者 2026-11-27 要求 pipeline 都通過、確認過再合併，失敗時自動修到通過；自動合併設定在 push 新 commit 後會不會保留沒有查證，也不保證合併的是測過的那一版
+- 開 MR 時不設定「通過後自動合併」。開出後載入 `ci-fix` skill，用背景指令監看這個 MR 的 pipeline（等待不占對話 token）：全部通過、沒有衝突，才由 Claude 用 `skills/ci-fix/merge_mr.py` 合併；失敗時讀 log、修正、push 同一條分支，最多 3 輪；確認 MR 已合併後，才清理 worktree 與分支。repo 沒有 CI 時開出後直接合併。流程、停止條件、回報內容都寫在 `skills/ci-fix/SKILL.md`。`hooks/remind_ci_fix.py` 在 MR 開出後提醒這件事，看到提醒就照做。原因：使用者 2026-11-27 要求 pipeline 都通過、確認過再合併，失敗時自動修到通過；自動合併設定在 push 新 commit 後會不會保留沒有查證，也不保證合併的是測過的那一版
 - 只改文件的變更不等、不重跑 pipeline（使用者 2026-12-25 決定）。「文件」指 `.md`、`.html`、圖片檔，以及發行 commit 改的 `CHANGELOG.md`、`VERSION`；用 `git diff --name-only` 列出檔案，有任何一個其他檔案就不適用：
-  - MR 的全部改動只有文件：開出後不監看，`merge_status` 是 `can_be_merged` 就帶 `sha` 合併，再取消這個 MR 來源分支還在跑或排隊的 pipeline。GitLab 因為 pipeline 沒通過而拒絕合併時，照上一條監看
+  - MR 的全部改動只有文件：開出後不監看，直接執行 `merge_mr.py`（它在 `merge_status` 是 `can_be_merged` 時帶 `sha` 合併，再取消這個 MR 來源分支還在跑或排隊的 pipeline）。GitLab 因為 pipeline 沒通過而拒絕合併時，照上一條監看
   - 目標分支在 MR 開出後只多了文件：不併入、不重跑，直接合併
   - pipeline 通過後來源分支只再推了文件：不等新的 pipeline，帶新的 head `sha` 合併
   - 下一條的不合併情況照舊；合併後目標分支自己觸發的 pipeline 不取消（發行在那一條）
