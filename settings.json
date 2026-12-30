@@ -24,6 +24,11 @@
             "type": "command",
             "command": "f=\"$HOME/.claude/hooks/check_mutation_schedules.py\"; [ -f \"$f\" ] && python \"$f\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_board_test_analysis.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
           }
         ]
       }
@@ -34,6 +39,23 @@
           {
             "type": "command",
             "command": "f=\"$HOME/.claude/hooks/check_reply_language.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_board_test_analysis.py\"; [ -f \"$f\" ] && python \"$f\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "bench-log-analyst",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$HOME/.claude/hooks/check_board_test_analysis.py\"; [ -f \"$f\" ] && python \"$f\"",
             "timeout": 30
           }
         ]
