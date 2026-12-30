@@ -110,7 +110,8 @@ TYPES = {
     "mutant-equivalent": ("mutant 等價、編不過或沒有測試打得死", ""),
     "find-mismatch": (
         "mutant 的 find 對不到、不唯一或沒有執行碼",
-        "寫完 mutant 檔執行 python D:/claude-config/skills/coding-rules/tools/check_mutant_find.py <repo>；"
+        "Edit／Write 改 mutant json 或 .c／.h 後 hook 自動檢查 find；用腳本改檔時自己執行 "
+        "python D:/claude-config/skills/coding-rules/tools/check_mutant_find.py <repo>；"
         "改巨集值時 find 落在使用巨集的那一行"),
     "header-rule": (
         "標頭的常數、型別、註解不合規則",

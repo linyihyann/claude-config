@@ -2,7 +2,7 @@
 
 ## Edit／Write 之後
 
-用 Edit／Write 改 `.c`／`.h` 之後，`hooks/check_after_edit.py` 會檢查這次新加入的禁用函式；專案有 `.clang-format` 時，也會排版這次改動的行（`.clang-format-ignore` 列出的檔案不排）。hook 回報問題時依訊息修正，不用關閉檢查的方式繞過；hook 排版過的檔案，再修改前以檔案目前的內容為準。
+用 Edit／Write 改 `.c`／`.h` 之後，`hooks/check_after_edit.py` 會檢查這次新加入的禁用函式；專案有 `.clang-format` 時，也會排版這次改動的行（`.clang-format-ignore` 列出的檔案不排）。repo 有 `tools/test/mutants/` 時，也檢查指向這個檔的 mutant，`find` 是否仍剛好對到一處（紅綠中途的提示，改完再處理）。hook 回報問題時依訊息修正，不用關閉檢查的方式繞過；hook 排版過的檔案，再修改前以檔案目前的內容為準。
 
 ## commit／push 之前
 

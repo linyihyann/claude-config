@@ -1,6 +1,7 @@
 """check_mutant_find.py 的測試：python -m unittest discover -s skills/coding-rules/tools -p "test_check_mutant_find.py" """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,6 +98,74 @@ class CheckMutantFindTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("{")
         self.assertEqual(self.run_hook(path).returncode, 0)
+
+
+class HookAfterSourceEditTest(unittest.TestCase):
+    """改正式程式之後，hook 回報指向這個檔、find 已經對不到或不唯一的 mutant。"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = folder.name
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        os.makedirs(os.path.join(self.repo, "tools", "test", "mutants"))
+        self.source = self.write_file("a.c", "int one = 1;\n")
+
+    def write_file(self, name, text):
+        path = os.path.join(self.repo, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def write_mutant(self, find, source="a.c", mutant_id="m0"):
+        mutant = {"id": mutant_id, "file": source, "find": find, "replace": "x", "kills": ["t"], "why": "w"}
+        self.write_file(os.path.join("tools", "test", "mutants", mutant_id + ".json"), json.dumps({"mutants": [mutant]}))
+
+    def run_hook(self, new_string="b"):
+        payload = {"tool_name": "Edit",
+                   "tool_input": {"file_path": self.source, "old_string": "a", "new_string": new_string}}
+        return subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True, text=True,
+                              encoding="utf-8", check=False)
+
+    def test_a_find_the_edit_removed_is_reported(self):
+        self.write_mutant("int two")
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("m0", result.stderr)
+        self.assertIn("0 處", result.stderr)
+
+    def test_a_find_the_edit_duplicated_is_reported(self):
+        self.write_file("a.c", "int one = 1;\nint one = 1;\n")
+        self.write_mutant("one = 1")
+        self.assertIn("2 處", self.run_hook().stderr)
+
+    def test_finds_that_still_match_once_say_nothing(self):
+        self.write_mutant("one = 1")
+        result = self.run_hook()
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_mutants_of_other_files_are_not_checked(self):
+        self.write_file("b.c", "int two = 2;\n")
+        self.write_mutant("gone", source="b.c")
+        self.assertEqual(self.run_hook().returncode, 0)
+
+    def test_an_unreadable_catalog_does_not_hide_the_others(self):
+        self.write_file(os.path.join("tools", "test", "mutants", "a-broken.json"), "{")
+        self.write_mutant("int two")
+        self.assertIn("m0", self.run_hook().stderr)
+
+    def test_banned_function_and_broken_find_are_both_reported(self):
+        self.write_mutant("int two")
+        result = self.run_hook(new_string="strcpy(to, from);")
+        self.assertIn("strcpy", result.stderr)
+        self.assertIn("m0", result.stderr)
+
+    @unittest.skipUnless(shutil.which("clang-format"), "沒有 clang-format")
+    def test_finds_are_checked_after_formatting(self):
+        self.write_file(".clang-format", "BasedOnStyle: LLVM\n")
+        self.write_file("a.c", "int  one = 1;\n")
+        self.write_mutant("int  one")
+        self.assertIn("m0", self.run_hook().stderr)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ coding-rules 規定既有程式碼不整批改。repo 有 .coding-rules.json 時
 和 commit／push 前的檢查（tools/check_changes.py）範圍相同。排版只在專案有 .clang-format 時進行（--fallback-style=none），
 專案在 .clang-format-ignore 列出的檔案不排，而且只排和 HEAD 不同的行，不動既有的程式。
 改 tools/test/mutants/*.json 之後，檢查這個檔每個 mutant 的 find 剛好對到一處（tools/check_mutant_find.py）：
-原本要等 mutate.py --coverage 才發現（2026-12-23 統計 14 筆）。
+原本要等 mutate.py --coverage 才發現（2026-12-23 統計 14 筆）。改 .c／.h 之後也檢查指向這個檔的 mutant：
+改正式程式弄壞既有 mutant 的 find，只靠「改完記得跑檢查」仍一再發生。
 hook 本身出錯時一律放行，檢查失敗不應該擋住工作。
 """
 import fnmatch
@@ -48,6 +49,10 @@ BANNED_MESSAGE = (
     "字串改用 snprintf 或指定長度的 memcpy，記憶體改用固定大小的陣列，修正後再繼續。"
 )
 FORMATTED_MESSAGE = "{path} 這次改動的行已依專案的 .clang-format 排版，再修改前以檔案目前的內容為準。"
+BROKEN_FIND_MESSAGE = (
+    "{path} 目前有 {count} 個既有 mutant 的 find 對不到或不唯一。同一段還沒改完就先改完；改完仍是這樣時，"
+    "更新 mutant json 的 find，不能改 mutant 檔的（只改正式程式的 subagent）在回報列出 id：\n{problems}"
+)
 
 
 def run_command(arguments, working_dir, timeout_s):
@@ -160,14 +165,23 @@ def format_changed_lines(repo_root, file_path, relative_path):
     return file_path.read_bytes() != content_before
 
 
-def report(display_path, banned_names, is_formatted):
+def shown_problems(problems):
+    return "\n".join(problems[:MAX_MUTANT_PROBLEMS])
+
+
+def report(display_path, banned_names, is_formatted, broken_finds):
     messages = []
+    errors = []
     if is_formatted:
         messages.append(FORMATTED_MESSAGE.format(path=display_path))
     if banned_names:
         names = NAME_SEPARATOR.join(banned_names)
-        messages.append(BANNED_MESSAGE.format(path=display_path, names=names))
-        print("\n".join(messages), file=sys.stderr)
+        errors.append(BANNED_MESSAGE.format(path=display_path, names=names))
+    if broken_finds:
+        errors.append(BROKEN_FIND_MESSAGE.format(
+            path=display_path, count=len(broken_finds), problems=shown_problems(broken_finds)))
+    if errors:
+        print("\n".join(messages + errors), file=sys.stderr)
         return EXIT_REPORT_TO_CLAUDE
     if messages:
         context = {"hookEventName": HOOK_EVENT_NAME, "additionalContext": "\n".join(messages)}
@@ -180,8 +194,7 @@ def report_mutant_file(file_path):
     problems = check_mutant_find.problems_in(repo_root, [file_path])[1]
     if not problems:
         return EXIT_ALLOW
-    shown = problems[:MAX_MUTANT_PROBLEMS]
-    print(f"{file_path.name} 有 {len(problems)} 個問題，修正後再繼續：\n" + "\n".join(shown), file=sys.stderr)
+    print(f"{file_path.name} 有 {len(problems)} 個問題，修正後再繼續：\n" + shown_problems(problems), file=sys.stderr)
     return EXIT_REPORT_TO_CLAUDE
 
 
@@ -204,7 +217,9 @@ def main():
     checks_banned = relative_path is None or is_firmware_source(repo_root, relative_path)
     banned_names = introduced_banned_calls(tool_input, repo_root, relative_path) if checks_banned else []
     is_formatted = relative_path is not None and format_changed_lines(repo_root, file_path, relative_path)
-    return report(file_path_text, banned_names, is_formatted)
+    # 排版會改到 find 含的行，所以排版之後才檢查
+    broken_finds = check_mutant_find.problems_for_source(repo_root, relative_path) if relative_path else []
+    return report(file_path_text, banned_names, is_formatted, broken_finds)
 
 
 if __name__ == "__main__":
