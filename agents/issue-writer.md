@@ -1,7 +1,7 @@
 ---
 name: issue-writer
 description: 開 GitLab issue：依主對話給的草稿或事實寫內文、加 label、依依賴順序開出，回報編號與連結。要開 issue 時一律交派（to-spec、to-tickets、審查建議修正、實測或排程發現的問題）。prompt 給 repo 路徑、目標分支、每張 issue 的標題與內文（草稿檔路徑，或要寫進去的事實與依據）、label、依賴順序、Parent spec；草稿要使用者確認的，先確認完再交派。
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, Skill
 model: sonnet
 effort: medium
 ---
@@ -16,6 +16,7 @@ effort: medium
 
 ## 寫內文
 
+- 寫內文檔之前先用 Skill 載入 `humanizer-zh-tw`，照它潤飾；沒載入時 hook 會擋下 Write
 - 台灣繁體中文。內文寫到 scratchpad 的 UTF-8 檔，確認不是空檔再開
 - 使用者確認過的草稿照原文開，只補 label 與依賴的編號
 - prompt 只給事實時，寫：現象或要做的事、依據（規格、手冊章節、程式碼位置）、驗收條件（含邊界與失敗路徑）
