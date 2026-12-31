@@ -3,7 +3,7 @@
 需要在板子上確認的測試，一律寫成 HIL 測試（pytest 實機測試），放在 repo 的 `tools/board_test/`，不用臨時腳本加人看 log 當作正式結果：
 
 - 實機測試交 `bench-runner`（Opus／low，`agents/bench-runner.md`）執行，主對話不自己碰板子：主對話排測試計畫、取得使用者確認、轉達要使用者動手的步驟、寫回結果（使用者 2026-12-30 指定）。使用者確認測試計畫後直接交派，不另外問要不要開 agent；`hooks/check_board_writes.py` 擋下其他對話與 agent 寫板子的指令，被擋時改交 `bench-runner`
-- 開始前先讀 repo 的 `tools/board_test/`（沒有時看 bootloader repo 的，`conftest.py` 檔頭有用法），有現成的就用，沒有才新增一支
+- 開始前先讀 repo 的 `tools/board_test/`（用法看裡面的 `README.md`），有現成的就用，沒有才新增一支。bootloader、basestation、controller 這個資料夾的共用程式是 ci-common `toolkit/board-test/` 的副本，要改共用部分先改 ci-common
 - 新增的測試符合下面全部：
   - 標 `@pytest.mark.hardware(purpose="…")`，沒加 `--hardware` 時不碰板子；`purpose` 用一句話寫測試目的（要確認什麼行為），會印在報告上
   - 用 `restored_board`：核對探針與產品代碼、測前備份、測後不論通過或失敗都還原並比對
@@ -11,7 +11,7 @@
   - 證明它抓得到錯：用修正前的版本跑一次要失敗，或測試裡有一項已知會失敗的對照
   - 不碰板子的部分（解析輸出、判定）另有一般的 pytest 測試
 - 測試檔進 repo、跟著修正的 MR 一起合併；映像、備份、帳密、金鑰放 repo 外
-- 每次跑實機測試都要有測試結果報告，內容包含測試目的；報告與 log 都放 `D:\04. Test Report\<repo>-<日期>-<時間>\`，含金鑰的 flash 備份不放進去：bootloader 的 `tools/board_test/hw_report.py` 在加 `--hardware` 時自動寫 `report.html`、`output.log` 與 `gdb\`（GDB 原始 log），失敗或中途停止也寫。別的 repo 新增 `tools/board_test/` 時一起帶過去；還沒有這個工具、或只能用腳本加人工操作時，自己寫一份同樣內容的 HTML（整體結果、每項的目的與結果、失敗原因、還原比對、板子 UID、映像 sha256、受測 commit）
+- 每次跑實機測試都要有測試結果報告，內容包含測試目的；報告與 log 都放 `D:\04. Test Report\<repo>-<日期>-<時間>\`，含金鑰的 flash 備份不放進去：共用的 `tools/board_test/hw_report.py` 在加 `--hardware` 時自動寫 `report.html`、`output.log`、`result.json` 與 `gdb\`（GDB 原始 log），失敗或中途停止也寫。別的 repo 新增 `tools/board_test/` 時從 ci-common `toolkit/board-test/` 帶過去；還沒有這個工具、或只能用腳本加人工操作時，自己寫一份同樣內容的 HTML（整體結果、每項的目的與結果、失敗原因、還原比對、板子 UID、映像 sha256、受測 commit）
 - 結果和預期不同（失敗、沒跑成、中途斷掉）時一定要交 `bench-log-analyst` 分析，由 hook `hooks/check_board_test_analysis.py` 讀報告資料夾的 `result.json` 檢查，沒分析就擋下。本來就該失敗的對照（例如修正前的版本）加 `--expect-failure "<原因>"`，不要求分析；加了卻通過時仍要分析
 - 跑完在回覆寫出報告的完整路徑；`/issue-bench` 的 `session.md` 也寫上這個路徑
 - 結果寫進 issue 或 MR 時，附 pytest 的摘要行與還原的比對結果
