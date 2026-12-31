@@ -191,15 +191,15 @@ glab api "projects/ci%2Ffirmware-workflow/issues?state=opened&per_page=100"
 flowchart TD
     A["一個 open issue"] --> D{"Blocked by 裡<br/>還有 open 的 issue？"}
     D -- 有 --> E["不排；回覆裡寫卡在哪個 issue"]
-    D -- 沒有 --> F{"有 P1／P2／P3？"}
+    D -- 沒有 --> F{"有 P1～P4？"}
     F -- 沒有 --> G["不排；回覆裡請使用者加 label"]
-    F -- 有 --> H["依 P1 → P2 → P3 排<br/>同一級照 iid 由小到大"]
+    F -- 有 --> H["依 P1 → P2 → P3 → P4 排<br/>同一級照 iid 由小到大"]
     H --> I{"排滿 5 個工作天？"}
     I -- 否 --> H
     I -- 是 --> J["其餘寫進回覆的不排入理由"]
 ```
 
-- **順序看 label**：`P1` → `P2` → `P3`，取代原本「`workflow-adoption-plan.md` → `TEAM-ROLLOUT.md` → 測試框架」的固定順序。同一級照 `iid` 由小到大（先開的先排）；使用者要調整順序時改 P label，不在週報裡另外排
+- **順序看 label**：`P1` → `P2` → `P3` → `P4`（P 值的意思是艾森豪矩陣，見 `D:\claude-config\references\priority-matrix.md`），取代原本「`workflow-adoption-plan.md` → `TEAM-ROLLOUT.md` → 測試框架」的固定順序。同一級照 `iid` 由小到大（先開的先排）；使用者要調整順序時改 P label，不在週報裡另外排
 - **Blocked by 還沒關的不排**：內文 `## Blocked by` 列的 issue 還有 open 的，下週還不能開始
 - **沒有 P label 的不排**：在回覆裡列出來，請使用者加 label
 - 例子：`ci/firmware-workflow` 有 #3（P1）、#5（P1，Blocked by #3）、#4（P2）、#7（P2）。排出的順序是 #3 → #4 → #7；#5 等 #3 關掉才能排
