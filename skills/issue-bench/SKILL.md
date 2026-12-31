@@ -83,7 +83,7 @@ disable-model-invocation: true
 
 **全部通過，只要實測**：在回覆列出每條的結果，請使用者看過；使用者同意後才關 issue、拿掉 `bench`。這是「只透過 MR 關 issue」的例外，所以留言一定要有受測 SHA。
 
-**沒過**：原 issue 與 MR 都留著不動，`bench` 保留。另開修正 issue（不加 `ready`），寫現象、原始輸出的摘要、已排除的原因；用 `tools/put_description.py` 在原 issue 的 `## Blocked by` 加上它。有 MR 時，修正 issue 要寫明問題在那個 MR 的改動裡、還是目標分支本來就有：在 MR 裡的，要在 MR 的來源分支修，請使用者決定現在修還是關掉 MR。
+**沒過**：原 issue 與 MR 都留著不動，`bench` 保留。另開修正 issue（不加 `ready`），寫現象、原始輸出的摘要、已排除的原因；用 `tools/put_description.py` 在原 issue 的 `## Blocked by` 加上它。有 MR 時，修正 issue 要寫明問題在那個 MR 的改動裡、還是目標分支本來就有：在 MR 裡的，要在 MR 的來源分支修，請使用者決定現在修還是關掉 MR。交給 `issue-writer` 的事實要寫明修正 issue 擋不擋 MR 合併（`priority-matrix.md` 的緊急條件）。
 
 **沒測到**：留言，`bench` 保留。
 
