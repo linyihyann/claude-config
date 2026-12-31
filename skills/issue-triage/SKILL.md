@@ -15,6 +15,7 @@ disable-model-invocation: true
 - `ready`：整理過、可以開始改程式。同時有 `needs-hardware` 時，MR 要等實測通過才合併
 - `bench`：只剩實測
 - `external`：等外部的資料或動作
+- `P1`～`P4`：優先順序，判斷條件在 `D:\claude-config\references\priority-matrix.md`
 
 ## 1. 取 issue
 
@@ -24,9 +25,10 @@ disable-model-invocation: true
 - 沒有分支 label 的一併整理：從內文與要改的檔案在哪條分支存在，建議目標分支，在第 3 步請使用者決定；確認後在第 4 步加上分支 label。建議的不是這次的目標分支時只決定分支，不加 `ready`
 - 標「前置都已完成」的優先整理：它等的條件已經成立
 - 略過並列出原因：已有 `integrated`、`ready`、`bench`、`external`；本身是 spec；`## Parent` 指向 spec 的 ticket（由 `/implement-spec` 做）
+- 略過的 issue 裡沒有 `P1`～`P4` label 的（`integrated` 與 spec 本身除外），只判優先：第 2 步照樣分組交派，prompt 寫明「只判優先」
 - 指名的 issue 沒有分支 label 時，先問使用者目標分支，附上建議，一次問完
 
-做完的條件：每張開著、在範圍內的 issue 都歸為「要整理」或「略過」。
+做完的條件：每張開著、在範圍內的 issue 都歸為「要整理」或「略過」，要判優先的另外列出。
 
 ## 2. 交 `issue-triager`
 
@@ -41,14 +43,15 @@ disable-model-invocation: true
 - 抽查：分類是 `已過時` 的每一張，和其他類各至少一張，主對話自己讀證據的那一行。不符時整組重派
 - 跨組比對：重複、先後順序、改到同一個檔案
 - 同一個決定影響好幾張 issue 時，合併成一題
+- 跨組的前置關係會改變緊急與否，照 `priority-matrix.md` 重算；已有 `P1`～`P4` label 的開著的 issue 一起重算
 
 在回覆列出：
 
-1. 每張一列的表：編號、標題、分類、一句理由；略過的寫張數與原因
+1. 每張一列的表，照 P1→P4→未定排序：優先、編號、標題、分類、一句理由（含重要與緊急的依據）；只判優先與優先改變的也列入，分類欄寫「—」；略過的寫張數與原因
 2. 要使用者決定的題目，編號；每題附選項、好處與代價、建議與原因
-3. 確認後會寫進 GitLab 的內容：補充的驗收條件（完整文字）、要加的 label、建議關閉的 issue 與證據
+3. 確認後會寫進 GitLab 的內容：補充的驗收條件（完整文字）、要加的 label（含 `P1`～`P4`）、建議關閉的 issue 與證據
 
-做完的條件：表上的張數等於第 1 步「要整理」的張數。
+做完的條件：表上分類不是「—」的張數等於第 1 步「要整理」的張數，要判優先的每一張也都在表上。
 
 ## 4. 確認後寫回
 
@@ -56,6 +59,7 @@ disable-model-invocation: true
 
 - 補充的驗收條件與使用者的決定寫進 issue 內文，用 `tools/put_description.py`；決定寫明日期
 - `可以做`、`先改再實測` 加 `ready`；`只要實測` 加 `bench`；`等外部` 加 `external`。`needs-hardware`／`no-hardware` 和判斷不同時改正。label 不存在時先建
+- 每張加上清單裡的 `P1`～`P4`，拿掉舊的；「未定」的不加
 - 使用者沒回答的題目，那張 issue 不加 `ready`；決定要先做別的工作（例如先改檢查工具）才能開始的也不加，在內文寫明前置
 - `已過時`：使用者在這次確認裡同意關閉的才關，先留言寫出證據
 - issue 的文字照 `rules/auto-commit-push-mr.md` 的「Issue」

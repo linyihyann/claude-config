@@ -46,7 +46,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Labels**: `no-hardware` or `needs-hardware`, the priority `P1`/`P2`/`P3`, and the target branch name (`D:\claude-config\rules\auto-commit-push-mr.md`, section `Issue`)
+- **Labels**: `no-hardware` or `needs-hardware`, the priority `P1`–`P4`, and the target branch name (`D:\claude-config\rules\auto-commit-push-mr.md`, section `Issue`)
 
 Ask the user:
 
@@ -108,7 +108,7 @@ In either form, avoid specific file paths or code snippets: they go stale fast. 
 ## Firmware repos
 
 - Write ticket titles and bodies in Traditional Chinese with Taiwan usage; keep the template's English section headings.
-- **Labels.** `needs-hardware` when any acceptance criterion needs a person at the hardware (flashing a board, a HIL run, a bench measurement); `no-hardware` otherwise. Split a ticket so the host-verifiable part lands as its own `no-hardware` ticket when that keeps both slices complete. Ask the user for each ticket's priority `P1`/`P2`/`P3` in step 4.
+- **Labels.** `needs-hardware` when any acceptance criterion needs a person at the hardware (flashing a board, a HIL run, a bench measurement); `no-hardware` otherwise. Split a ticket so the host-verifiable part lands as its own `no-hardware` ticket when that keeps both slices complete. Propose each ticket's priority `P1`–`P4` from `D:\claude-config\references\priority-matrix.md` with its importance and urgency basis; the user confirms in step 4.
 - **Acceptance criteria cover the edges.** Every ticket's criteria state, with a basis (spec section, manual, the user's decision), what happens at each boundary value (lower and upper limits) and on each failure path the change touches: input too short or malformed, a packet or reply dropped, a timeout, a retry after a partial success. A case the source spec leaves open becomes a question to the user in step 4, and the answer goes into the criteria. Reason: a case decided here costs one answer; the same case found by `fw-review` costs a new red, green and review round.
 - **A shared convention names every caller.** When a ticket makes callers follow one convention of a shared helper (call form, flag, output file naming), the criteria list every caller of that helper, found with Grep, each with its own expected behavior, not only the function the ticket names. Reason: a caller the ticket does not name keeps the old form, and only review finds it.
 - **Projects.** Each ticket lives in the project whose code it changes; cross-project work goes to `ci/firmware-workflow` (see the tracker doc's **Where an issue lives**). A blocker in another project is written `- <group>/<project>#<number>`.
