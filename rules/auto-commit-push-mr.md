@@ -43,7 +43,7 @@ GitLab issue 的操作也由 Claude 直接做（issue 開在哪個 project、lab
 - 開 issue 時（`to-spec`、`to-tickets`、審查建議修正另開的都算），除了原本的 label，再加分支名稱的 label：這張 issue 的改動要合併進去的目標分支，label 名稱和分支完全相同（例如 `AB_Bank`、`LoRa_Security`、`Auto_Update`、`LoRa_Collision`、`main`）。取目標分支是因為開 issue 時功能分支還不存在。要合併進好幾條分支時每條各加一個；目標分支還沒決定時先問使用者；project 沒有這個 label 時先建。原因：使用者 2026-12-23 要求開 ticket 時除了原有的 label 還要加上分支名稱
 - controller、basestation、bootloader 的 bug issue 再加一個來源 label，只加一個：`found:host-test`（主機端測試）、`found:review`（審查）、`found:ci`、`found:hardware`（實機）、`found:field`（現場）。標的是第一次在哪裡發現，不是哪裡造成。依據要能寫進 issue 內文；看不出來就不加，不猜。不是 bug 的 issue（新功能、實驗、實機驗證工作）不加。原因：要比較「實機、現場才發現」的比例有沒有下降（ci/firmware-workflow#53）
 - issue 的標題、內文、留言、label 不寫 Claude、AI、agent 這類字眼：issue 是整個團隊看的，只寫要做什麼、怎麼驗證，不寫由誰或什麼工具做（使用者 2026-11-10 要求）
-- 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR。例外：MR 的目標不是預設分支（例如 `AB_Bank`、`LoRa_Collision`、`LoRa_Security`、`Auto_Update`）時 GitLab 不會關，合併後由 Claude 關掉 MR 描述裡 `Closes` 列的 issue（見上面「對話開始」一條）；只做實測、沒有 MR 的 issue，每條驗收條件都有實測紀錄（留言寫明受測的 commit）、使用者看過結果同意後，由 Claude 直接關（見 `skills/issue-bench/SKILL.md`；原因：沒有改動可以開 MR，不關會一直累積）
+- 關 issue：只透過 MR 描述寫 `Closes #N`，MR 合併時由 GitLab 關掉；不直接關 issue。這樣每個關掉的 issue 都對得到解決它的 MR。例外：併進另一張 issue 的，內容搬過去、留言「併入 #N」後由 Claude 直接關（使用者確認過合併方案）；MR 的目標不是預設分支（例如 `AB_Bank`、`LoRa_Collision`、`LoRa_Security`、`Auto_Update`）時 GitLab 不會關，合併後由 Claude 關掉 MR 描述裡 `Closes` 列的 issue（見上面「對話開始」一條）；只做實測、沒有 MR 的 issue，每條驗收條件都有實測紀錄（留言寫明受測的 commit）、使用者看過結果同意後，由 Claude 直接關（見 `skills/issue-bench/SKILL.md`；原因：沒有改動可以開 MR，不關會一直累積）
 
 ## 卡住的 CI job
 

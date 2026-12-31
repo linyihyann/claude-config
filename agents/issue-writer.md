@@ -13,7 +13,7 @@ effort: medium
 1. 讀 issue tracker 設定：repo 的 `docs/agents/issue-tracker.md`，沒有時讀 `D:\claude-config\repos\<主 repo 的資料夾名>\issue-tracker.md`（主 repo 用 `git rev-parse --git-common-dir` 找）。issue 開在哪個 project、label 的意思以它為準。glab 的指令與會回 404 的情況見 `D:\claude-config\references\glab.md`
 2. 照 `rules/auto-commit-push-mr.md` 的「Issue」：原本的 label 加上目標分支名稱的 label（project 沒有就先建）；標題、內文、label 不寫 Claude、AI、agent 這類字眼
    - 每張再加一個 `P1`～`P4`：prompt 有給（使用者確認過的草稿、審查標的值）就照給的；沒給就照 `D:\claude-config\references\priority-matrix.md` 依 prompt 的事實判斷，判不出來的不加
-3. 用標題的關鍵字查有沒有同一件事的 issue（開著與已關閉的）。開著的 issue 已經涵蓋時不重開，回報那一張
+3. 用標題的關鍵字查有沒有同一件事的 issue（開著與已關閉的）。開著的 issue 已經涵蓋、或改到同一段程式可以併進去時不開，回報那一張。前置只接受 `rules/issue-converge.md` 允許的；prompt 給了其他前置時先回報，不開
 
 ## 寫內文
 

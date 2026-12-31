@@ -13,7 +13,7 @@
 
 - 順序：使用者 2026-11-17 確認。第 3、4 步不能省：`fw-test-writer` 的預期結果要有依據、`fw-review` 要對照 issue 的 spec 找漏做與多做、MR 要寫 `Closes #N`，三件事都要有 issue 才做得到。原型放在 spec 之前，是為了在寫 spec、開 ticket 之前確認做法可不可行
 - model 或 effort 和表上不同時停下來，不只提醒（使用者 2026-11-18）：只提醒的話會直接往下做，等於沒切；第 5～7 步由定義檔自動切換，不用提醒。第 8 步只提醒不停（使用者 2026-12-22 決定）：到這一步時判斷都已做完，停下來會讓工作停在一半，也和 `auto-commit-push-mr.md` 的直接執行相反
-- 第 4 步寫邊界與失敗路徑、第 5 步先列情境清單、沒有必須修正時建議修正另開 issue（使用者要求減少紅、綠、審查之間的來回）：審查退回多半是因為 issue 沒寫邊界與失敗路徑、測試只涵蓋 prompt 寫到的情境、建議修正也在同一個 MR 修而多一次再審。有必須修正時本來就要補審，所以小的建議修正改成一起修（使用者 2026-12-24 決定，數字見 `after-review.md` 第 7 步）
+- 第 4 步寫邊界與失敗路徑、第 5 步先列情境清單、建議修正和必須修正同一輪修完、整輪只補審一次（使用者要求減少紅、綠、審查之間的來回）：審查退回多半是因為 issue 沒寫邊界與失敗路徑、測試只涵蓋 prompt 寫到的情境。建議修正原本另開 issue 以省一次補審，結果 issue 一直長出來，2026-12-31 使用者要求收斂，改成在同一個 MR 處理完（見 `after-review.md` 第 7 步）
 - 第 5 步用 Sonnet：`fw-test-writer` 是最花 token 的一步（大任務一次 10～23M cache read），換 Sonnet 省最多；測試寫弱時還有情境清單、Opus 審查、排程的 mutation 把關。改回 Opus 的條件：審查常退回缺測試、情境沒涵蓋，或排程常出現 `SURVIVED`
 - 綠之後交 `fw-mutant-writer`，限新增行為或改了判斷邏輯時：補上新功能沒人寫 mutant、新測試打死既有 mutant 的 `kills` 沒人更新的缺口，不補要等排程才發現。mutant 的 `find` 要比對正式程式，新功能要等綠之後才寫得出來；由寫測試的一方出 mutant，容易挑自己測試抓得到的改法。除了 `--reach`（見 `subagent-dispatch.md`）只跑 `--coverage`（使用者要求 mutation 不影響開發時間），`SURVIVED`、`COLLATERAL` 由排程發現後另開 MR。model 用 Sonnet：結果由 `mutate.py` 機械判定，審查還有 Opus 再看；這是推測，審查常抓到 mutant 沒抓到的測試漏洞時改回 Opus
 - 第 1 步要留紀錄時改用 `/grill-with-docs`：使用者決定採用 ADR（`docs/adr/`）與術語表（`GLOSSARY.md`），讓團隊看得到專案層級的決定；只用 `grilling` 不會產生 ADR
