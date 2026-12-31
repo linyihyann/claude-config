@@ -4,9 +4,10 @@
 #23 的前置已關閉、#8 沒有分支 label，都沒有人發現。
 
 用法（在 repo 裡執行；ci-common 用 --project 130）：
-    python issue_status.py [--branch <目標分支>] [--project <id 或編碼過的路徑>]
+    python issue_status.py [--branch <目標分支>] [--priority P1～P4] [--project <id 或編碼過的路徑>]
 
 - `--branch`：只列這條分支與沒有分支 label 的，其他分支印張數
+- `--priority`：只列有這個 label 的；沒有任何 P label 的另外列出編號，讓人知道要先整理
 - 分類：可開工、前置未完成、要整理（缺 label，或前置要人讀內文判斷）、進行中
 - 前置讀 `## Blocked by` 與 `## 前置` 段落；關閉或有 `integrated` 算完成，查不到不算完成
 - 內文裡其他地方寫的條件看不出來，標「要讀內文」
@@ -25,13 +26,14 @@ GLAB_FALLBACK = r"C:\Users\02172\AppData\Local\Programs\glab\glab.exe"
 PAGE_SIZE = 100  # GitLab API 的 per_page 上限
 UNDER_WAY_LABELS = ("integrated", "bench", "external")
 CATEGORIES = ("可開工", "前置未完成", "要整理", "進行中")
+PRIORITIES = ("P1", "P2", "P3", "P4")
 
 BLOCKER_HEADING = r"Blocked by|前置條件|前置"
 ORDER_HEADING = r"先後順序"
 REFERENCE = re.compile(r"([\w.-]+(?:/[\w.-]+)+)?#(\d+)")
 NO_BLOCKER = re.compile(r"(none|無|沒有)\b", re.IGNORECASE)
 
-Row = namedtuple("Row", "iid title category branches notes")
+Row = namedtuple("Row", "iid title category branches notes priorities")
 
 
 def real_fetch(path):
@@ -143,7 +145,8 @@ def classify(issue, branch_names, states):
         category = "可開工"
     else:
         category = "要整理"
-    return Row(issue["iid"], issue["title"], category, branches, notes)
+    priorities = [name for name in PRIORITIES if name in labels]
+    return Row(issue["iid"], issue["title"], category, branches, notes, priorities)
 
 
 def read_branch_names(project, fetch):
@@ -166,8 +169,9 @@ def collect(project, fetch, branch_names=None):
     return sorted(classify(issue, branch_names, states) for issue in issues)
 
 
-def report(rows, branch):
-    shown = [row for row in rows if not branch or not row.branches or branch in row.branches]
+def report(rows, branch, priority=None):
+    in_branch = [row for row in rows if not branch or not row.branches or branch in row.branches]
+    shown = [row for row in in_branch if not priority or priority in row.priorities]
     lines = []
     for category in CATEGORIES:
         group = [row for row in shown if row.category == category]
@@ -178,7 +182,18 @@ def report(rows, branch):
             if row.notes:
                 lines.append(f"    {'；'.join(row.notes)}")
 
-    lines.append(f"開著 {len(rows)} 張；其他分支 {len(rows) - len(shown)} 張沒有列出")
+    left_out = []
+    if branch or not priority:
+        left_out.append(f"其他分支 {len(rows) - len(in_branch)} 張")
+
+    if priority:
+        unprioritised = [row for row in in_branch if not row.priorities]
+        left_out.append(f"其他優先 {len(in_branch) - len(shown) - len(unprioritised)} 張")
+        if unprioritised:
+            numbers = "、".join(f"#{row.iid}" for row in unprioritised)
+            lines.append(f"沒有 P label {len(unprioritised)} 張：{numbers}")
+
+    lines.append(f"開著 {len(rows)} 張；{'、'.join(left_out)}沒有列出")
     return "\n".join(lines)
 
 
@@ -186,6 +201,7 @@ def main(argv=None, fetch=real_fetch):
     parser = argparse.ArgumentParser(description="列出開著的 issue 能不能開工、缺什麼")
     parser.add_argument("--project", default=":id")
     parser.add_argument("--branch")
+    parser.add_argument("--priority", choices=PRIORITIES)
     args = parser.parse_args(argv)
     try:
         branch_names = read_branch_names(args.project, fetch)
@@ -196,7 +212,7 @@ def main(argv=None, fetch=real_fetch):
     except Exception as error:  # noqa: BLE001
         print(f"issue_status：GitLab 讀不到：{error}", file=sys.stderr)
         return 2
-    print(report(rows, args.branch))
+    print(report(rows, args.branch, args.priority))
     return 0
 
 

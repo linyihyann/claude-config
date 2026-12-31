@@ -2,11 +2,12 @@
 name: issue-triage
 description: 整理 GitLab 上零散的 issue：對照程式碼分類、補驗收條件，一次問完要決定的事，確認後加上 label 交給後面的流程。
 disable-model-invocation: true
+argument-hint: <repo> [#N …]
 ---
 
 # Issue Triage
 
-輸入：`/issue-triage <目標分支>`，或 `/issue-triage #N #M …`。只處理目前這個 repo。目標：讓通過的 issue 之後能自動做完，中途不用再問使用者，所以要使用者決定的事都在這裡問完。
+輸入：`/issue-triage <repo>`，或 `/issue-triage <repo> #N #M …`。`<repo>` 的寫法與路徑見 `D:\claude-config\references\issue-repos.md`，一次只處理一個 repo。目標：讓通過的 issue 之後能自動做完，中途不用再問使用者，所以要使用者決定的事都在這裡問完。
 
 使用者確認（第 4 步）之前不寫 GitLab。使用者說「試跑」時做到第 3 步為止。
 
@@ -19,21 +20,20 @@ disable-model-invocation: true
 
 ## 1. 取 issue
 
-先在 repo 裡執行 `python D:/claude-config/tools/issue_status.py --branch <目標分支>`（指名 issue 時不帶 `--branch`），取得範圍與每張缺什麼。再讀 `D:\claude-config\references\glab.md`，每張要整理的 issue 的內文與留言（`issues/<iid>/notes`，略過 `system`）存成一個檔案放 scratchpad；要決定的事常寫在留言裡。
+先在 repo 裡執行 `python D:/claude-config/tools/issue_status.py`，取得範圍與每張缺什麼。再讀 `D:\claude-config\references\glab.md`，每張要整理的 issue 的內文與留言（`issues/<iid>/notes`，略過 `system`）存成一個檔案放 scratchpad；要決定的事常寫在留言裡。
 
-- 指定目標分支時，取 label 和分支名稱相同的；label 名稱和分支名稱寫法不同（例如 `Auto Update` 與 `Auto_Update`）時也取，並在清單指出
-- 沒有分支 label 的一併整理：從內文與要改的檔案在哪條分支存在，建議目標分支，在第 3 步請使用者決定；確認後在第 4 步加上分支 label。建議的不是這次的目標分支時只決定分支，不加 `ready`
+- 取這個 repo 全部開著的 issue（指名時只取指名的），每張的目標分支看它的分支 label；label 名稱和分支名稱寫法不同（例如 `Auto Update` 與 `Auto_Update`）時也算，並在清單指出
+- 沒有分支 label 的一併整理：從內文與要改的檔案在哪條分支存在，建議目標分支，照建議的分支整理，在第 3 步請使用者決定；確認後在第 4 步加上分支 label。使用者選了別的分支時，只加分支 label、不加 `ready`（程式碼對照的不是那條分支）
 - 標「前置都已完成」的優先整理：它等的條件已經成立
 - 略過並列出原因：已有 `integrated`、`ready`、`bench`、`external`；本身是 spec；`## Parent` 指向 spec 的 ticket（由 `/implement-spec` 做）
 - 略過的 issue 裡沒有 `P1`～`P4` label 的（`integrated` 與 spec 本身除外），只判優先：第 2 步照樣分組交派，prompt 寫明「只判優先」
-- 指名的 issue 沒有分支 label 時，先問使用者目標分支，附上建議，一次問完
 
 做完的條件：每張開著、在範圍內的 issue 都歸為「要整理」或「略過」，要判優先的另外列出。
 
 ## 2. 交 `issue-triager`
 
-1. 開唯讀用的 worktree：`git worktree add --detach <scratchpad>/triage-<分支> origin/<目標分支>`（先 `git fetch`）。主工作樹可能落後或停在別的分支
-2. 依改到的模組分組，每組 3～5 張（推測值，還沒有量測依據）；看不出模組的自成一組
+1. 每條目標分支各開一個唯讀用的 worktree：`git worktree add --detach <scratchpad>/triage-<分支> origin/<分支>`（先 `git fetch`）。主工作樹可能落後或停在別的分支
+2. 同一條分支的依改到的模組分組，每組 3～5 張（推測值，還沒有量測依據）；看不出模組的自成一組
 3. 每組開一個 `issue-triager`，同一則訊息平行開。prompt 只寫：worktree 路徑、目標分支、GitLab 專案、這組的 issue 編號與內文檔路徑、同一批其他 issue 的編號與標題（用來找重複）
 
 做完的條件：每張要整理的 issue 都有一份格式完整的回報。

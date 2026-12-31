@@ -63,7 +63,7 @@ flowchart TD
 </pre></div>
 
 <h2>第 1 段：<code>/issue-triage</code> 整理 <span class="tag done">可以使用</span></h2>
-<p>輸入 <code>/issue-triage AB_Bank</code>，或指定編號 <code>/issue-triage #71 #79</code>。加上「試跑」時只產出清單，不改 GitLab。</p>
+<p>輸入 <code>/issue-triage basestation</code>，或指定編號 <code>/issue-triage basestation #71 #79</code>。加上「試跑」時只產出清單，不改 GitLab。</p>
 <p>下圖是使用者、主對話、agent 之間的往來。</p>
 <div class="fig"><pre class="mermaid">
 sequenceDiagram
@@ -72,7 +72,7 @@ sequenceDiagram
   participant T as issue-triager
   participant G as GitLab
   rect rgb(241, 245, 249)
-  U->>M: /issue-triage 目標分支
+  U->>M: /issue-triage repo
   M->>G: 讀 issue 內文與留言
   M->>T: 每組 3～5 張，平行交派
   T-->>M: 分類、證據、缺的條件、問題
@@ -97,7 +97,7 @@ sequenceDiagram
 <p>已有 <code>integrated</code>、<code>ready</code>、<code>bench</code>、<code>external</code> 的 issue 會略過。spec 底下的 ticket 仍由 <code>/implement-spec</code> 做。</p>
 
 <h2>第 2 段：<code>/issue-implement</code> 自動做 <span class="tag done">可以使用</span></h2>
-<p>輸入 <code>/issue-implement AB_Bank</code>，或指定編號。取有 <code>ready</code> 的 issue，依序分成程式、文件、實機三類，每批最多 8 張。8 張是推測值，試跑後再調整。</p>
+<p>輸入 <code>/issue-implement basestation P1</code>，或指定編號。取有 <code>ready</code> 與該 P label 的 issue，依序分成程式、文件、實機三類，每批最多 8 張。8 張是推測值，試跑後再調整。</p>
 <p>每批審查一次、開一個 MR，不等別的 repo。</p>
 <p>下圖是一批 issue 的做法，後半段沿用 <code>/implement-spec</code>。</p>
 <div class="fig"><pre class="mermaid">
@@ -125,7 +125,7 @@ flowchart TD
 </ul>
 
 <h2>第 3 段：<code>/issue-bench</code> 上台架 <span class="tag done">可以使用</span></h2>
-<p>輸入 <code>/issue-bench AB_Bank</code>，或指定編號。取有 <code>bench</code> 的 issue。累積幾張要實測的 issue 後，把接線與韌體版本相同的排在同一場。</p>
+<p>輸入 <code>/issue-bench basestation P1</code>，或指定編號。取有 <code>bench</code> 與該 P label 的 issue。累積幾張要實測的 issue 後，把接線與韌體版本相同的排在同一場。</p>
 <p>下圖是一場實測的順序。</p>
 <div class="fig"><pre class="mermaid">
 flowchart TD
