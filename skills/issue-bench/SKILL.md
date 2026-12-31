@@ -2,11 +2,12 @@
 name: issue-bench
 description: 把只剩實測的 issue（label 有 bench）排成一場台架測試：備份、燒錄、逐張測、還原，結果寫回 issue，通過的合併 MR 或關閉。
 disable-model-invocation: true
+argument-hint: <repo> <P1-P4> | <repo> #N …
 ---
 
 # Issue Bench
 
-輸入：`/issue-bench <目標分支>`，或 `/issue-bench #N #M …`。只處理目前這個 repo。目標：每張 issue 的驗收條件都有實機紀錄，板子回到測試前的內容。
+輸入：`/issue-bench <repo> <P1～P4>`（例如 `/issue-bench bootloader P1`），或 `/issue-bench <repo> #N #M …`。`<repo>` 的寫法與路徑見 `D:\claude-config\references\issue-repos.md`。缺 repo 或缺 P 時問使用者，不猜。目標：每張 issue 的驗收條件都有實機紀錄，板子回到測試前的內容。
 
 主對話的 model／effort 見 `rules/dev-workflow.md` 的表，不一樣時先停下來請使用者切。
 
@@ -18,7 +19,7 @@ disable-model-invocation: true
 
 ## 1. 取 issue、決定受測版本
 
-讀 `D:\claude-config\references\glab.md`，用 `glab api` 逐頁取開著、有 `bench` 的 issue，讀內文與留言。指定目標分支時取 label 和分支名稱相同的；`## Blocked by` 還有 issue 沒關的略過。每張屬於其中一種：
+讀 `D:\claude-config\references\glab.md`，用 `glab api` 逐頁取開著、有 `bench` 的 issue，讀內文與留言。指定 P 時取有那個 P label 的；有 `bench` 但沒有 P label 的列出編號，回報要先跑 `/issue-triage`。取到的 issue 在等 MR 時，同一個 MR 描述 `Closes` 的其他 `bench` issue 不論 P 一起取（全部通過才能合併），在計畫裡標明。每張的目標分支看它的分支 label；`## Blocked by` 還有 issue 沒關的略過。每張屬於其中一種：
 
 - **等 MR**：有開著的 MR 在描述寫 `Closes #N`。受測版本是 MR 的 head。`origin/<目標分支>` 不是它的祖先時，先照 `ci-fix` 第 6 步把目標分支合進來、等 pipeline 通過，再用新的 head；順序反過來的話，合併的就不是測過的那一版
 - **只要實測**：沒有 MR。受測版本是 `origin/<目標分支>` 的 HEAD

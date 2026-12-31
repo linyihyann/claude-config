@@ -198,6 +198,27 @@ class OutputTest(unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn("AB_Bnak", err)
 
+    PRIORITISED = [issue(1, ["AB_Bank", "ready", "P1"]), issue(2, ["AB_Bank", "ready", "P2"]),
+                   issue(3, ["LoRa_Security", "ready", "P1"]), issue(4, ["AB_Bank", "ready"])]
+
+    def test_priority_filter_lists_only_that_priority_on_every_branch(self):
+        code, out, _ = self.run_main(["--priority", "P1"], FakeGitLab(self.PRIORITISED).fetch)
+        self.assertEqual(code, 0)
+        self.assertIn("#1 ", out)
+        self.assertIn("#3 ", out)
+        self.assertNotIn("#2 ", out)
+        self.assertNotIn("#4 ", out)
+        self.assertIn("開著 4 張；其他優先 1 張沒有列出", out)
+
+    def test_priority_filter_names_issues_without_priority(self):
+        _, out, _ = self.run_main(["--priority", "P1"], FakeGitLab(self.PRIORITISED).fetch)
+        self.assertIn("沒有 P label 1 張：#4", out)
+
+    def test_unknown_priority_is_rejected(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_main(["--priority", "P5"], FakeGitLab(self.PRIORITISED).fetch)
+        self.assertEqual(raised.exception.code, 2)
+
     def test_gitlab_failure_is_an_error_not_an_empty_list(self):
         def broken(path):
             raise RuntimeError("timeout")
