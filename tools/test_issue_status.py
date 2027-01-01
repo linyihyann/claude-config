@@ -227,5 +227,59 @@ class OutputTest(unittest.TestCase):
         self.assertIn("timeout", err)
 
 
+def untriaged(issues, **kwargs):
+    return status.find_untriaged(FakeGitLab(issues).fetch("projects/:id/issues"),
+                                 ["main", "AB_Bank", "LoRa_Security"], **kwargs)
+
+
+class CheckTriagedTest(unittest.TestCase):
+    """依據：skills/issue-triage 第 4 步的完成條件（使用者 2027-01-02：不允許未決）。"""
+
+    def test_one_next_step_branch_and_priority_passes(self):
+        for next_step in ("ready", "bench", "external"):
+            with self.subTest(next_step=next_step):
+                self.assertEqual(untriaged([issue(1, ["AB_Bank", "P2", next_step])]), {})
+
+    def test_missing_labels_are_listed(self):
+        self.assertEqual(untriaged([issue(1)]),
+                         {1: ["缺下一步 label", "缺分支 label", "缺 P label"]})
+
+    def test_two_of_a_kind_are_listed(self):
+        found = untriaged([issue(1, ["AB_Bank", "LoRa_Security", "P1", "P2", "ready", "external"])])
+        self.assertEqual(found, {1: ["下一步 label 有 2 個", "分支 label 有 2 個", "P label 有 2 個"]})
+
+    def test_integrated_spec_and_ticket_are_exempt(self):
+        found = untriaged([issue(1, ["integrated"]), issue(2),
+                           issue(3, description="## Parent\r\n\r\n#2\r\n")])
+        self.assertEqual(found, {})
+
+    def test_parent_in_another_project_does_not_exempt_same_number(self):
+        found = untriaged([issue(2), issue(3, description=f"## Parent\n{BOOT}#2\n")])
+        self.assertEqual(list(found), [2])
+
+    def test_skip_and_only_limit_the_scope(self):
+        issues = [issue(1), issue(2), issue(3)]
+        self.assertEqual(list(untriaged(issues, skip={2})), [1, 3])
+        self.assertEqual(list(untriaged(issues, only={2})), [2])
+
+
+class CheckTriagedCommandTest(unittest.TestCase):
+    def run_check(self, issues, *extra):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = status.main(["--check-triaged", *extra], fetch=FakeGitLab(issues).fetch)
+        return code, out.getvalue()
+
+    def test_untriaged_issue_fails(self):
+        code, text = self.run_check([issue(7, ["AB_Bank", "P1"])])
+        self.assertEqual(code, 1)
+        self.assertIn("#7 缺下一步 label", text)
+
+    def test_all_triaged_passes(self):
+        code, text = self.run_check([issue(7, ["AB_Bank", "P1", "ready"]), issue(8)], "--skip", "8")
+        self.assertEqual(code, 0)
+        self.assertIn("沒有漏標", text)
+
+
 if __name__ == "__main__":
     unittest.main()

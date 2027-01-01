@@ -12,6 +12,9 @@
 - 前置讀 `## Blocked by` 與 `## 前置` 段落；關閉或有 `integrated` 算完成，查不到不算完成
 - 內文裡其他地方寫的條件看不出來，標「要讀內文」
 - GitLab 讀不到、分支不存在：不印表，結束碼 2
+- `--check-triaged`：`/issue-triage` 收尾用，列出還沒分到下一步的 issue，有的話結束碼 1。
+  `integrated`、`## Parent` 指向的 spec 與它的 ticket 不查；沒有開著 ticket 的 spec 用 `--skip` 排除，
+  指名整理時用 `--only`
 """
 import argparse
 import json
@@ -25,6 +28,7 @@ from urllib.parse import quote
 GLAB_FALLBACK = r"C:\Users\02172\AppData\Local\Programs\glab\glab.exe"
 PAGE_SIZE = 100  # GitLab API 的 per_page 上限
 UNDER_WAY_LABELS = ("integrated", "bench", "external")
+NEXT_STEP_LABELS = ("ready", "bench", "external")
 CATEGORIES = ("可開工", "前置未完成", "要整理", "進行中")
 PRIORITIES = ("P1", "P2", "P3", "P4")
 
@@ -109,11 +113,19 @@ def blocker_notes(text, states):
     return notes, None
 
 
+def description_of(issue):
+    return (issue["description"] or "").replace("\r\n", "\n")
+
+
+def branches_of(labels, branch_names):
+    return [name for name in branch_names
+            if name in labels or name.replace("_", " ") in labels]
+
+
 def classify(issue, branch_names, states):
     labels = issue["labels"]
-    description = (issue["description"] or "").replace("\r\n", "\n")
-    branches = [name for name in branch_names
-                if name in labels or name.replace("_", " ") in labels]
+    description = description_of(issue)
+    branches = branches_of(labels, branch_names)
     notes = []
     if not branches:
         notes.append("缺分支 label")
@@ -151,6 +163,46 @@ def classify(issue, branch_names, states):
 
 def read_branch_names(project, fetch):
     return [branch["name"] for branch in fetch_all(fetch, f"projects/{project}/repository/branches")]
+
+
+def parent_numbers(issue):
+    """`## Parent` 指到的同一個專案的編號。"""
+    return {iid for path, iid in references(section(description_of(issue), "Parent") or "") if not path}
+
+
+def find_untriaged(issues, branch_names, only=None, skip=()):
+    """{iid: 缺什麼}；每張要剛好一個下一步 label、一個分支 label、一個 P label。"""
+    specs = set().union(*(parent_numbers(issue) for issue in issues))
+    found = {}
+    for issue in sorted(issues, key=lambda each: each["iid"]):
+        iid, labels = issue["iid"], issue["labels"]
+        is_out_of_scope = (only and iid not in only) or iid in skip
+        is_ticket = bool(references(section(description_of(issue), "Parent") or ""))
+        if is_out_of_scope or is_ticket or iid in specs or "integrated" in labels:
+            continue
+
+        counts = (("下一步 label", len([name for name in NEXT_STEP_LABELS if name in labels])),
+                  ("分支 label", len(branches_of(labels, branch_names))),
+                  ("P label", len([name for name in PRIORITIES if name in labels])))
+        problems = [f"缺{' ' if name[0].isascii() else ''}{name}" if count == 0 else f"{name} 有 {count} 個"
+                    for name, count in counts if count != 1]
+        if problems:
+            found[iid] = problems
+    return found
+
+
+def check_triaged(project, fetch, branch_names, only, skip):
+    issues = fetch_all(fetch, f"projects/{project}/issues?state=opened")
+    found = find_untriaged(issues, branch_names, only, skip)
+    for iid, problems in found.items():
+        print(f"#{iid} {'；'.join(problems)}")
+
+    print(f"漏標 {len(found)} 張" if found else "沒有漏標")
+    return 1 if found else 0
+
+
+def numbers(text):
+    return {int(part.lstrip("#")) for part in text.split(",")}
 
 
 def collect(project, fetch, branch_names=None):
@@ -202,12 +254,17 @@ def main(argv=None, fetch=real_fetch):
     parser.add_argument("--project", default=":id")
     parser.add_argument("--branch")
     parser.add_argument("--priority", choices=PRIORITIES)
+    parser.add_argument("--check-triaged", action="store_true")
+    parser.add_argument("--only", type=numbers)
+    parser.add_argument("--skip", type=numbers, default=set())
     args = parser.parse_args(argv)
     try:
         branch_names = read_branch_names(args.project, fetch)
         if args.branch and args.branch not in branch_names:
             print(f"issue_status：遠端沒有分支 {args.branch}", file=sys.stderr)
             return 2
+        if args.check_triaged:
+            return check_triaged(args.project, fetch, branch_names, args.only, args.skip)
         rows = collect(args.project, fetch, branch_names)
     except Exception as error:  # noqa: BLE001
         print(f"issue_status：GitLab 讀不到：{error}", file=sys.stderr)
