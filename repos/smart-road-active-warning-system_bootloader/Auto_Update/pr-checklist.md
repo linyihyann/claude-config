@@ -20,6 +20,7 @@ Run from the repo root unless the item says otherwise. Items 4-6 need `HOSTCC` s
 | 7 Firmware builds | `cmake --build --preset BASE` | 改路徑 `V3_nonTrustZone_changegroup/` |
 | 8 Copies in other repos | `Copies in other repos` | 改路徑 `V3_nonTrustZone_changegroup/` |
 | 10 Changed lines | `python tools/ci/check_changes.py branch` | 改 `.c`／`.h` |
+| 11 Stack usage | `python tools/ci/check_stack_usage.py` | 改路徑 `V3_nonTrustZone_changegroup/` |
 
 ## 說明
 
@@ -35,5 +36,7 @@ Run from the repo root unless the item says otherwise. Items 4-6 need `HOSTCC` s
 9. **Mutants** (`test:mutation`, scheduled only): not run before opening a merge request, not even `mutate.py --filter` or `--changed` on the changed files (decided 2026-11-26; applies to every project, 2026-12-22). This branch has no mutation schedule (bootloader has only schedule 6 on `AB_Bank`, 2026-12-22), so mutants get no verdict on `Auto_Update` until one is added. Report this item as `未跑：只由排程跑（本分支沒有排程）`. When a test was added or changed, `fw-mutant-writer` updates the `kills` of the existing mutants on that `.c` from the spec (2026-11-27 four `COLLATERAL` in pipelines 1589 and 1592 came from missing `kills`); a `find` that no longer matches is caught by `--coverage` in item 6.
 
 10. **Changed lines** (`changed-lines:check`): `python tools/ci/check_changes.py branch`, after committing. It compares with the common ancestor of `origin/<target_branch>` in `.coding-rules.json` and needs cppcheck (`git config codingrules.cppcheck`). Done when it exits 0.
+
+11. **Stack usage** (`test:stack-usage`): from the repo root, `python tools/ci/check_stack_usage.py`, after the Debug build of item 7. Done when it exits 0. A merge can raise the deepest call chain with no conflict (2027-01-02, merging `LoRa_Security`: 1680 → 1712 bytes, over `_Min_Stack_Size`).
 
 Items 1-7 were run on 2026-11-25 against `origin/AB_Bank` at `fc820f2`: lint 0 commits, toolchain exit 0, 220 of 220 tests passed, CRAP 197 functions none above 30, `mutate.py --coverage` every test named by a mutant, Debug and BASE both built.
